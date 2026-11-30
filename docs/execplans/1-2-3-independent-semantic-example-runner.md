@@ -355,7 +355,11 @@ after EP-M3).
 - Observation: the roadmap exporter rejects ticked detail checkboxes
   (`scripts/export_roadmap.py`, around line 130: "detail checkboxes are not
   tracked; tick the task instead"). Impact: only task 1.2.3 is ticked; the
-  detail is evidenced by its completion artefacts.
+  detail is evidenced by its completion artefacts. Upstream mapsplice already
+  exports a detail's `open` or `done` state, but its `complete` command cannot
+  address an unnumbered detail;
+  [leynos/mapsplice#268](https://github.com/leynos/mapsplice/issues/268)
+  requests that, after which the detail can be ticked truthfully.
 - Observation: the kernel's write loop uses plain `+`, and the root manifest
   sets no `overflow-checks` override, so a seeded kernel fault panics in the
   test profile rather than returning a wrong value. Impact: the `Panicked`
