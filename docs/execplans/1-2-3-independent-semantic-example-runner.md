@@ -328,7 +328,11 @@ after EP-M3).
   reader. The reference crate exists with no dependency of any kind; OIB-1 to
   OIB-3 are checked by `tests/workspace_reference_boundary.rs` with their
   fixture and in-memory controls; all 75 golden cases decode and round-trip.
-- [ ] `EP-M2` Route identity on prepared plans and engines.
+- [x] (2026-11-30) `EP-M2` Route identity on prepared plans and engines.
+  `src/plan/route.rs` holds `ExecutorId`, `KernelId` and `Route`;
+  `NativeExecutor::id()` and `PreparedPlan::route()` are public; `kernel_of`
+  is an exhaustive match beside the engine's `run`. `make verus-kernel` passes
+  unchanged (20 verified, every seeded mutant rejected).
 - [ ] `EP-M3` SC-12 vertical slice: reference, harness, controls, property.
 - [ ] Decision gate G1 after EP-M3.
 - [ ] `EP-M4` Reference port of the remaining contract families (M4a to M4c).
@@ -382,6 +386,14 @@ after EP-M3).
   `tests/workspace_reference_boundary.rs` binary, as DL-11 anticipated, and it
   joins the `nested-cargo` group and the `warm-workspace-reads` script in
   `.config/nextest.toml`.
+- Observation: the committed
+  `tools/verifier-fixtures/verus-kernel/provenance.json` records the z3 binary
+  that produced it, so a local `make install-verus` regenerates that field with
+  the repository-local `.verus/z3/z3` path and a different digest. Impact: the
+  regeneration is a local environment fact rather than part of this task, so
+  the file was reverted after the EP-M2 regression run and remains as
+  committed. The kernel identity and every other field are unchanged, which is
+  what the route test binds.
 - Observation: the golden-case round trip cannot compare against the source
   JSON byte for byte, because the document formats floats through Python's
   `repr` (`1e+16`, `9007199254740992.0`) where Rust renders them differently.

@@ -22,6 +22,8 @@ use std::{
 };
 
 use combobulate_kernel::elementwise_add::{AddFailure, add_i64_into};
+use route::route_of;
+pub use route::{ExecutorId, KernelId, Route};
 use schedule::Walk;
 
 use crate::{
@@ -55,6 +57,24 @@ impl NativeExecutor {
     /// The engine that evaluates a schedule step by step, in order.
     #[must_use]
     pub const fn sequential() -> Self { Self {} }
+
+    /// The stable identity of this engine.
+    ///
+    /// A refused expression never produces a plan, so this is the only way a
+    /// caller can name the engine that turned it down.
+    ///
+    /// ```
+    /// use combobulate::{ExecutorId, NativeExecutor};
+    ///
+    /// let engine = NativeExecutor::sequential();
+    /// assert_eq!(
+    ///     engine.id(),
+    ///     ExecutorId::NativeSequential,
+    ///     "the engine reports the identity a route report names"
+    /// );
+    /// ```
+    #[must_use]
+    pub const fn id(&self) -> ExecutorId { ExecutorId::NativeSequential }
 
     /// Builds the sequence of steps that evaluates `root`.
     ///
@@ -188,6 +208,40 @@ impl PreparedPlan {
             .run(&self.steps, self.root)
             .map(Array::from_shared)
     }
+
+    /// The route this plan takes: its engine and its distinct kernel bodies.
+    ///
+    /// The value is derived from the same steps [`PreparedPlan::execute`] hands
+    /// to the engine, so a report cannot describe a route the plan does not
+    /// run. E006's `.explain()` will add per-step detail; this is the identity
+    /// a differential harness needs.
+    ///
+    /// ```
+    /// use combobulate::{Array, NativeExecutor, add, identity};
+    ///
+    /// let xs = Array::from_i64(vec![1, 2, 3]);
+    /// let input_only = xs
+    ///     .expr()
+    ///     .then(&identity())
+    ///     .prepare(&NativeExecutor::sequential())
+    ///     .expect("an input has no shape to disagree about");
+    /// assert!(
+    ///     input_only.route().kernels().is_empty(),
+    ///     "an input-only plan dispatches to no kernel"
+    /// );
+    ///
+    /// let sum = add()
+    ///     .apply(&xs.expr(), &xs.expr())
+    ///     .prepare(&NativeExecutor::sequential())
+    ///     .expect("equal shapes agree");
+    /// assert_eq!(
+    ///     sum.route().kernels().len(),
+    ///     1,
+    ///     "an addition step dispatches to the verified kernel"
+    /// );
+    /// ```
+    #[must_use]
+    pub fn route(&self) -> Route { route_of(self.engine.id(), &self.steps) }
 }
 
 impl Debug for PreparedPlan {
@@ -241,6 +295,19 @@ fn sum(left: &[i64], right: &[i64]) -> Result<Arc<Vec<i64>>, ExpressionError> {
     })?;
     Ok(Arc::new(out))
 }
+
+/// The kernel body [`dispatch_add`] runs, named for the route report.
+///
+/// It sits beside the dispatch function so the two cannot drift: a unit test
+/// checks that this symbol equals the `"symbol"` in the Verus provenance
+/// record, which is the identity the proof binds (V14). A route report and the
+/// provenance record therefore name the same executable body.
+///
+/// The route itself reads [`KernelId::add`], so this constant's only reader is
+/// that test; the parallel declaration is what makes the pairing visible at the
+/// dispatch site rather than only in the route module.
+#[cfg(test)]
+const ADD_KERNEL: KernelId = KernelId::add();
 
 /// Runs the verified kernel for the catalogue's `add` entry (V001).
 ///
@@ -327,6 +394,7 @@ impl AExpr {
     }
 }
 
+mod route;
 mod schedule;
 #[cfg(test)]
 mod tests;

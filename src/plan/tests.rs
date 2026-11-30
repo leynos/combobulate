@@ -3,7 +3,7 @@
 use combobulate_kernel::elementwise_add::AddFailure;
 use rstest::rstest;
 
-use super::{NativeExecutor, dispatch_add};
+use super::{ADD_KERNEL, ExecutorId, KernelId, NativeExecutor, dispatch_add};
 use crate::{
     array::Array,
     error::{Failure, Stage},
@@ -285,6 +285,115 @@ fn a_plan_renders_its_step_kinds_and_no_elements() {
     assert!(
         ["111", "444"].iter().all(|value| !rendered.contains(value)),
         "the view must not print operand buffers, got {rendered}"
+    );
+}
+
+/// RI-1: a prepared plan reports the engine it was prepared for.
+#[test]
+fn route_names_the_sequential_engine() {
+    let plan = expr_of(3)
+        .prepare(&engine())
+        .expect("an input has no shape to disagree about");
+    assert_eq!(
+        plan.route().executor(),
+        ExecutorId::NativeSequential,
+        "a plan's route must name the engine that will run it"
+    );
+    assert_eq!(
+        plan.route().executor(),
+        engine().id(),
+        "the route's engine must be the id the engine itself reports"
+    );
+}
+
+/// RI-1: an input-only plan dispatches to no kernel.
+#[test]
+fn input_only_plan_reports_no_kernel() {
+    let plan = expr_of(4)
+        .then(&identity())
+        .prepare(&engine())
+        .expect("an identity has no shape to disagree about");
+    assert!(
+        plan.route().kernels().is_empty(),
+        "an input-only plan runs no kernel body, so its route must name none"
+    );
+}
+
+/// RI-1: two addition steps report one distinct kernel, in first-use order.
+#[test]
+fn repeated_additions_report_one_distinct_kernel() {
+    let shared = add().apply(&expr_of(2), &expr_of(2));
+    let plan = add()
+        .apply(&shared, &shared)
+        .prepare(&engine())
+        .expect("equal shapes agree");
+    assert_eq!(
+        plan.route().kernels(),
+        &[KernelId::add()][..],
+        "a plan with two additions dispatches to one distinct kernel body"
+    );
+}
+
+/// RI-1: the reported kernel symbol is the one the Verus record binds.
+///
+/// The provenance record's `"symbol"` is what the proof names, so a route
+/// report that disagreed with it would claim a verified kernel the executable
+/// does not necessarily call (V14).
+#[test]
+fn kernel_symbol_matches_the_verus_provenance_record() {
+    let recorded = recorded_kernel_symbol().expect("the provenance record must be readable");
+    assert_eq!(
+        ADD_KERNEL.symbol(),
+        recorded,
+        "the route's kernel symbol must be the one the Verus provenance record binds"
+    );
+    assert_eq!(
+        KernelId::add().symbol(),
+        recorded,
+        "the public kernel identity must name the same body as the private constant"
+    );
+    assert_eq!(
+        ADD_KERNEL.operation(),
+        OperationId::ADD,
+        "the kernel identity must name the operation whose steps it implements"
+    );
+}
+
+/// The `"symbol"` the Verus provenance record binds.
+fn recorded_kernel_symbol() -> Result<String, Box<dyn std::error::Error>> {
+    let root = cap_std::fs_utf8::Dir::open_ambient_dir(
+        camino::Utf8Path::new(env!("CARGO_MANIFEST_DIR")),
+        cap_std::ambient_authority(),
+    )?;
+    let text = root.read_to_string("tools/verifier-fixtures/verus-kernel/provenance.json")?;
+    let record: serde_json::Value = serde_json::from_str(&text)?;
+    record
+        .get("identity")
+        .and_then(|identity| identity.get("symbol"))
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned)
+        .ok_or_else(|| "the provenance record must name the kernel symbol".into())
+}
+
+/// RI-1: the route's rendering names the executor and each kernel.
+#[test]
+fn a_route_renders_its_executor_and_kernels() {
+    let plan = add()
+        .apply(&expr_of(2), &expr_of(2))
+        .prepare(&engine())
+        .expect("equal shapes agree");
+    assert_eq!(
+        plan.route().to_string(),
+        "native.sequential [combobulate_kernel::elementwise_add::add_i64_into]",
+        "a route must render as its executor followed by its kernel symbols"
+    );
+    let input_only = expr_of(2)
+        .prepare(&engine())
+        .expect("an input has no shape to disagree about");
+    assert_eq!(
+        input_only.route().to_string(),
+        "native.sequential",
+        "a route with no kernel must not render an empty bracket pair"
     );
 }
 
