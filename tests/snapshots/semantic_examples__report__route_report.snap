@@ -1,0 +1,79 @@
+---
+source: tests/semantic_examples/report.rs
+expression: report
+---
+EX21 SC-01 reference-only -                                                              NotEvaluated
+EX22 SC-01 reference-only -                                                              NotEvaluated
+EX23 SC-02 reference-only -                                                              NotEvaluated
+EX24 SC-02 reference-only -                                                              NotEvaluated
+EX25 SC-02 reference-only -                                                              NotEvaluated
+EX26 SC-02 reference-only -                                                              NotEvaluated
+EX27 SC-02 reference-only -                                                              NotEvaluated
+EX28 SC-02 reference-only -                                                              NotEvaluated
+EX29 SC-02 reference-only -                                                              NotEvaluated
+EX30 SC-02 reference-only -                                                              NotEvaluated
+EX31 SC-02 reference-only -                                                              NotEvaluated
+EX32 SC-02 reference-only -                                                              NotEvaluated
+EX33 SC-02 reference-only -                                                              NotEvaluated
+EX34 SC-03 reference-only -                                                              NotEvaluated
+EX35 SC-03 reference-only -                                                              NotEvaluated
+EX36 SC-03 reference-only -                                                              NotEvaluated
+EX37 SC-03 reference-only -                                                              NotEvaluated
+EX38 SC-04 reference-only -                                                              NotEvaluated
+EX39 SC-04 reference-only -                                                              NotEvaluated
+EX40 SC-04 reference-only -                                                              NotEvaluated
+EX41 SC-04 reference-only -                                                              NotEvaluated
+EX42 SC-04 reference-only -                                                              NotEvaluated
+EX43 SC-04 reference-only -                                                              NotEvaluated
+EX44 SC-04 reference-only -                                                              NotEvaluated
+EX45 SC-04 reference-only -                                                              NotEvaluated
+EX46 SC-04 reference-only -                                                              NotEvaluated
+EX47 SC-04 reference-only -                                                              NotEvaluated
+EX48 SC-05 reference-only -                                                              NotEvaluated
+EX49 SC-05 reference-only -                                                              NotEvaluated
+EX50 SC-05 reference-only -                                                              NotEvaluated
+EX51 SC-06 reference-only -                                                              NotEvaluated
+EX52 SC-06 reference-only -                                                              NotEvaluated
+EX53 SC-06 reference-only -                                                              NotEvaluated
+EX54 SC-06 reference-only -                                                              NotEvaluated
+EX55 SC-06 reference-only -                                                              NotEvaluated
+EX56 SC-06 reference-only -                                                              NotEvaluated
+EX57 SC-06 reference-only -                                                              NotEvaluated
+EX58 SC-06 reference-only -                                                              NotEvaluated
+EX59 SC-06 reference-only -                                                              NotEvaluated
+EX60 SC-07 reference-only -                                                              NotEvaluated
+EX61 SC-07 reference-only -                                                              NotEvaluated
+EX62 SC-07 reference-only -                                                              NotEvaluated
+EX63 SC-07 reference-only -                                                              NotEvaluated
+EX64 SC-07 reference-only -                                                              NotEvaluated
+EX65 SC-07 reference-only -                                                              NotEvaluated
+EX66 SC-07 reference-only -                                                              NotEvaluated
+EX67 SC-07 reference-only -                                                              NotEvaluated
+EX68 SC-08 reference-only -                                                              NotEvaluated
+EX69 SC-08 reference-only -                                                              NotEvaluated
+EX70 SC-09 reference-only -                                                              NotEvaluated
+EX71 SC-09 reference-only -                                                              NotEvaluated
+EX72 SC-02 reference-only -                                                              NotEvaluated
+EX73 SC-02 reference-only -                                                              NotEvaluated
+EX74 SC-11 reference-only -                                                              NotEvaluated
+EX75 SC-11 reference-only -                                                              NotEvaluated
+EX76 SC-11 reference-only -                                                              NotEvaluated
+EX77 SC-11 reference-only -                                                              NotEvaluated
+EX78 SC-11 reference-only -                                                              NotEvaluated
+EX79 SC-11 reference-only -                                                              NotEvaluated
+EX80 SC-11 reference-only -                                                              NotEvaluated
+EX81 SC-11 reference-only -                                                              NotEvaluated
+EX82 SC-11 reference-only -                                                              NotEvaluated
+EX83 SC-11 reference-only -                                                              NotEvaluated
+EX84 SC-01 reference-only -                                                              NotEvaluated
+EX85 SC-01 reference-only -                                                              NotEvaluated
+EX86 SC-08 reference-only -                                                              NotEvaluated
+EX87 SC-04 reference-only -                                                              NotEvaluated
+EX88 SC-04 reference-only -                                                              NotEvaluated
+EX89 SC-12 ran            native.sequential [combobulate_kernel::elementwise_add::add_i64_into] agrees
+EX90 SC-12 ran            native.sequential [combobulate_kernel::elementwise_add::add_i64_into] agrees
+EX91 SC-12 ran            native.sequential [combobulate_kernel::elementwise_add::add_i64_into] agrees
+EX92 SC-12 ran            native.sequential [combobulate_kernel::elementwise_add::add_i64_into] agrees
+EX93 SC-12 ran            native.sequential [combobulate_kernel::elementwise_add::add_i64_into] agrees
+EX94 SC-12 refused        native.sequential (refused)                                    agrees
+EX95 SC-12 refused        native.sequential (refused)                                    agrees

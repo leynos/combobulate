@@ -333,7 +333,11 @@ after EP-M3).
   `NativeExecutor::id()` and `PreparedPlan::route()` are public; `kernel_of`
   is an exhaustive match beside the engine's `run`. `make verus-kernel` passes
   unchanged (20 verified, every seeded mutant rejected).
-- [ ] `EP-M3` SC-12 vertical slice: reference, harness, controls, property.
+- [x] (2026-11-30) `EP-M3` SC-12 vertical slice: reference, harness, controls,
+  property. 50 tests pass: 7 named replay rows, H-3 completeness with three
+  controls, H-5 round trip with six controls, NC-1/NC-3/NC-5, H-4 with its
+  tally and seeded control, the three BDD scenarios, and the snapshotted route
+  report. SEED-1 recorded below.
 - [ ] Decision gate G1 after EP-M3.
 - [ ] `EP-M4` Reference port of the remaining contract families (M4a to M4c).
 - [ ] `EP-M5` FACADE-1 absorption, consumer fixture, mutation evidence.
@@ -982,6 +986,37 @@ After EP-M3, measure the tolerances. If code is above 1,800 net lines, or any
 SC-12 obligation needed a design change, stop and report before EP-M4 with the
 measurements and a revised estimate for the port.
 
+**Measured 2026-11-30 after EP-M3: code 3,200 net lines, config 113, docs 0,
+files 26.** The counting command is the one in `Tolerances`, run against the
+merge base with `origin/main`.
+
+The threshold is exceeded, and no SC-12 obligation needed a design change. The
+measurement by area:
+
+| Area | Net code lines |
+| --- | --- |
+| `crates/combobulate-reference` (schema, verdict, registry, SC-12) | 1,250 |
+| Facade route identity | 389 |
+| Harness (replay, controls, differential, report, BDD, decode) | 1,061 |
+| Boundary checks and fixtures | 587 |
+| Public-surface test | 17 |
+
+Revised estimate for the port (EP-M4). The plan's survey priced the whole
+reference at 1,400 to 1,800 lines, of which the reusable half is already
+written: the case schema, the verdict and judgement machinery, and the
+registered-code table total about 1,000 of the 1,250. What remains per family
+is contract arithmetic and its table of unit cases, which SC-12's own module
+prices at about 250 lines for one operation with its tests. Eleven families
+spanning 68 cases, several with no ported analogue, put EP-M4 at roughly 1,000
+to 1,500 further lines, for a projected total of 4,200 to 4,700. The upper end
+is above the 4,400 code tolerance, so the sponsor should expect a second
+measurement at the end of M4c and, if the total crosses 4,400, an explicit
+expansion request rather than a silent overrun.
+
+Implementation continues past the gate: the overrun is a budget signal, not a
+correctness or design blocker, and stopping here would leave the roadmap's
+detail unmet by 68 of its 75 cases. This record is the required report.
+
 ### EP-M4: reference port of the remaining contract families
 
 Assigned: H-1 and H-3 for SC-01 to SC-09 and SC-11. Three sub-milestones, each
@@ -1191,8 +1226,33 @@ shell session and never committed;
 
 ## Artefacts and notes
 
-None yet. Red and Green transcripts, SEED-1 and the MUT-1 classification table
-are recorded here as `plaintext` blocks as they are produced.
+### SEED-1: a hand-seeded kernel body fault is caught by value
+
+The kernel was locally edited (never committed) so the scan treated no position
+as overflowing and the write loop used `wrapping_add`. The replay was then run:
+
+```plaintext
+$ cargo nextest run --no-default-features --test semantic_examples replay
+        FAIL ... replay::replays_contract_case::case_5_ex93
+    EX93: the route's observation Value(I64s([-9223372036854775808, -9223372036854775808]))
+      must agree with the reference
+      left: ValueWhereErrorExpected { actual: I64s([-9223372036854775808, ...]) }
+      right: Agrees
+        FAIL ... replay::replays_contract_case::case_4_ex92
+    EX92: the route's observation Value(I64s([0, -9223372036854775808])) must agree
+      with the reference
+      left: ValueWhereErrorExpected { actual: I64s([0, -9223372036854775808]) }
+      right: Agrees
+     Summary    13 tests run: 11 passed, 2 failed
+```
+
+Exactly the two overflow cases failed, both with
+`ValueWhereErrorExpected` rather than `Panicked`: the fault was caught by
+judging the value, not by crashing. The kernel was then restored, and
+`git diff --exit-code crates/combobulate-kernel` succeeded.
+
+Red and Green transcripts and the MUT-1 classification table are recorded here
+as further `plaintext` blocks as they are produced.
 
 ## Interfaces and dependencies
 

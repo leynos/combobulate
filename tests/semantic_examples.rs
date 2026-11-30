@@ -17,9 +17,21 @@
 //!
 //! The suite runs no subprocess, so it is not in nextest's `nested-cargo` group.
 
+#[path = "semantic_examples/bdd.rs"]
+mod bdd;
+#[path = "semantic_examples/controls.rs"]
+mod controls;
 #[path = "semantic_examples/decode.rs"]
 mod decode;
+#[path = "semantic_examples/differential.rs"]
+mod differential;
+#[path = "semantic_examples/replay.rs"]
+mod replay;
+#[path = "semantic_examples/report.rs"]
+mod report;
 #[path = "semantic_examples/round_trip.rs"]
 mod round_trip;
+#[path = "semantic_examples/route/mod.rs"]
+mod route;
 #[path = "semantic_examples/scalar.rs"]
 mod scalar;
