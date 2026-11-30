@@ -69,21 +69,8 @@ fn reference_accepts_the_route(world: &World) {
 #[then("the reference accepts the recorded expectation")]
 fn reference_accepts_the_record(world: &World) {
     let case = case_of(world);
-    let verdict = evaluate(&case.case);
-    if !verdict.is_evaluated() {
-        // A family the reference does not port yet states no expectation at
-        // all. That is not acceptance and not rejection, and the replay counts
-        // it as unverified; once the family is ported this branch is dead and
-        // the assertion below is the whole step.
-        assert!(
-            super::replay::PENDING_CONTRACTS.contains(&case.case.contract()),
-            "{}: the reference has no verdict, so its contract must be one it has not ported",
-            case.case.id()
-        );
-        return;
-    }
     assert_eq!(
-        verdict.judge(&recorded_observation(case)),
+        evaluate(&case.case).judge(&recorded_observation(case)),
         Judgement::Agrees,
         "{}: the reference must agree with the recorded expectation",
         case.case.id()

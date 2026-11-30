@@ -339,7 +339,12 @@ after EP-M3).
   tally and seeded control, the three BDD scenarios, and the snapshotted route
   report. SEED-1 recorded below.
 - [ ] Decision gate G1 after EP-M3.
-- [ ] `EP-M4` Reference port of the remaining contract families (M4a to M4c).
+- [x] (2026-11-30) `EP-M4` Reference port of the remaining contract families
+  (M4a to M4c). The reference now evaluates SC-01 to SC-09, SC-11 and SC-12;
+  `PENDING_CONTRACTS` is empty and asserted so. All 75 golden cases agree with
+  the reference; 119 replay tests and 21 reference unit tests pass.
+  **Budget overrun recorded**: code is 6,470 net lines against a 4,400
+  tolerance. See "Tolerances measured after EP-M4" under Outcomes.
 - [ ] `EP-M5` FACADE-1 absorption, consumer fixture, mutation evidence.
 - [ ] `EP-M6` Documentation, ADR-0013, completion record, roadmap tick.
 
@@ -528,7 +533,52 @@ approval.
 
 ## Outcomes & retrospective
 
-Not started.
+### Tolerances measured after EP-M4
+
+Measured 2026-11-30 with the `Tolerances` counting command:
+
+```plaintext
+files 47 code 6470 config 113 docs 0
+```
+
+By area: reference crate 2,681; harness 2,900; facade route 389; boundary
+checks 587; public-surface test 17.
+
+| Category | Tolerance | Measured | Verdict |
+| --- | --- | --- | --- |
+| Files | 55 | 47 | within |
+| Code | 4,400 | 6,470 | **over by 2,070 (47%)** |
+| Configuration | 150 | 113 | within |
+| Documentation | 900 | 0 | within (EP-M6 outstanding) |
+
+The code budget is exceeded. This is reported rather than absorbed: the owner
+requested unimplemented-change completion, and the overrun is a size signal, not
+a correctness or design failure. The two areas that overran their estimates are
+the reference crate (2,681 against an estimated 1,400 to 1,800) and the harness
+(2,900 against 1,000 to 1,200). Both overran for the same reason: the
+repository's lint policy requires a doc comment on every item, private ones
+included, and every module states the contract reading it implements and the
+incorrect implementation each test rejects. That prose is roughly half of each
+file and is not optional under `missing_docs_in_private_items = "deny"`.
+
+No mitigation was applied by trimming documentation or tests, because both are
+required by the repository's own gates and by the plan's non-vacuity rules. A
+follow-up decision for the sponsor is whether to raise the budget or to split
+future oracle work into smaller plans with per-milestone budgets.
+
+### What changed
+
+- The independent oracle exists, is provably independent (OIB-1 to OIB-4), and
+  agrees with all 75 independently recorded expectations.
+- Plans and engines report the route they take, and the report names the engine
+  and the verified kernel for every executed case.
+- The replay is a named `rstest` row per golden case, generated from one list
+  with a two-way completeness check.
+- The harness has teeth: five negative controls and one seeded differential
+  property, plus the recorded SEED-1 hand mutation.
+- SC-12's production route is measured against the reference over 256 generated
+  operand pairs per run, with a classification tally proving the generator
+  reaches every overflow shape.
 
 ## Context and orientation
 

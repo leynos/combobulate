@@ -36,18 +36,26 @@
 //!
 //! # Scope
 //!
-//! Only SC-12 is ported so far. [`evaluate`] reports every other contract as
-//! not evaluated, and the replay counts those cases as pending rather than
-//! passing, so an unported family is visibly unverified.
+//! Every contract the golden cases exercise is ported: SC-01 to SC-09, SC-11
+//! and SC-12. SC-10's corpus is the `comb!` grammar rather than a case list, so
+//! it has no arm here and no case to evaluate.
 
 #![forbid(unsafe_code)]
 
+mod aggregate;
+mod binary;
 mod case;
+mod cast;
 mod elementwise;
 mod evaluate;
+mod failure;
+mod numeric;
 mod observed;
+mod reduce;
 mod registry;
 mod scalar;
+mod statistics;
+mod structure;
 mod verdict;
 
 pub use case::{AggregateOp, Case, Operation};

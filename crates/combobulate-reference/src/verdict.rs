@@ -32,15 +32,12 @@ pub(crate) enum Expectation {
         /// The position the contract requires, when it names one.
         position: Option<usize>,
     },
-    /// The case belongs to a contract this crate does not evaluate yet.
-    NotEvaluated,
 }
 
 /// The contract's requirement for one case.
 ///
 /// The type is opaque, as OIB-4 requires: it is met by evaluating a case, never
-/// by constructing one. It states an expectation only when
-/// [`Verdict::is_evaluated`] is `true`.
+/// by constructing one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Verdict {
     /// What the contract requires.
@@ -53,19 +50,6 @@ impl Verdict {
     /// Crate-private on purpose: this is the constructor OIB-4 keeps out of the
     /// public surface.
     pub(crate) const fn new(expectation: Expectation) -> Self { Self { expectation } }
-
-    /// A verdict for a case whose contract this crate does not evaluate yet.
-    pub(crate) const fn not_evaluated() -> Self { Self::new(Expectation::NotEvaluated) }
-
-    /// Whether this verdict states an expectation at all.
-    ///
-    /// `false` means the case belongs to a contract the reference does not port
-    /// yet. The replay must not count such a case as passing: a pending case is
-    /// unverified, however plausible its recorded expectation.
-    #[must_use]
-    pub const fn is_evaluated(&self) -> bool {
-        !matches!(self.expectation, Expectation::NotEvaluated)
-    }
 
     /// Compares what a route reported with what the contract requires.
     ///
@@ -96,7 +80,6 @@ impl Verdict {
     #[must_use]
     pub fn judge(&self, observed: &Observed) -> Judgement {
         match (&self.expectation, observed) {
-            (Expectation::NotEvaluated, _) => Judgement::NotEvaluated,
             (_, Observed::Panicked) => Judgement::Panicked,
             (Expectation::Value(expected), Observed::Value(actual)) => {
                 value_judgement(expected, actual)
@@ -219,8 +202,6 @@ pub enum Judgement {
         /// The route the library reported for the plan it ran.
         reported: String,
     },
-    /// The case belongs to a contract this crate does not evaluate yet.
-    NotEvaluated,
 }
 
 impl Judgement {
@@ -272,7 +253,6 @@ impl Display for Judgement {
                     "RouteMismatch: declared {declared}, reported {reported}"
                 )
             }
-            Self::NotEvaluated => formatter.write_str("NotEvaluated"),
         }
     }
 }

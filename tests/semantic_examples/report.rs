@@ -202,23 +202,12 @@ fn assert_no_case_panicked(entries: &[Entry]) {
     );
 }
 
-/// Asserts every entry that could be judged was, and that it agreed.
+/// Asserts every entry agrees with the reference.
 ///
-/// A reference-only entry in an unported family has no expectation to meet:
-/// [`Judgement::NotEvaluated`] is the honest record of that, and it is never
-/// counted as a pass. Every other entry — executed or refused — must agree.
+/// A reference-only entry is still judged against the document's recorded
+/// expectation, so it agrees or it does not; it is never a pass on a route.
 fn assert_every_judgement_agrees(entries: &[Entry]) {
     for entry in entries {
-        let is_unported = matches!(entry.judgement, Judgement::NotEvaluated);
-        if is_unported {
-            assert!(
-                matches!(entry.observation, Observation::Unsupported),
-                "{} has no expectation but a production route observed it, so its family must \
-                 have been ported",
-                entry.id
-            );
-            continue;
-        }
         assert!(
             entry.judgement.is_agreement(),
             "{} must agree, got {}",
@@ -228,9 +217,13 @@ fn assert_every_judgement_agrees(entries: &[Entry]) {
     }
 }
 
-/// The report marks only unported families as reference only.
+/// Only the cases outside SC-12 are reference only.
+///
+/// A case is reference only because no production route exists for its
+/// operation, not because the reference declined it; every one of them is still
+/// judged against the document's recorded expectation.
 #[test]
-fn a_reference_only_entry_belongs_to_an_unported_family() {
+fn a_reference_only_entry_belongs_to_an_unrouted_operation() {
     for entry in entries() {
         if matches!(entry.observation, Observation::Unsupported) {
             assert_ne!(
