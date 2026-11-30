@@ -1,0 +1,19 @@
+[package]
+name = "combobulate-reference"
+version = "0.1.0"
+edition.workspace = true
+description = "Independent scalar reference evaluator for the semantic contracts"
+license = "ISC"
+# Test-only and never shipped: the independence boundary (OIB-1, ADR-0013)
+# requires this crate to declare no dependency of any kind, so its evidence
+# cannot be reached from, or reach, the production crates.
+publish = false
+repository.workspace = true
+homepage.workspace = true
+
+# Deliberately no `[dependencies]`, `[build-dependencies]` or
+# `[dev-dependencies]` table, and no `build` key: OIB-1 is checked by
+# `tests/workspace_boundaries.rs`, and an added table would fail it.
+
+[lints]
+workspace = true

@@ -1,4 +1,9 @@
 //! Dependency-direction predicates over `cargo metadata --no-deps` output.
+//!
+//! Every predicate is a pure function of the parsed metadata, so a live read
+//! and a canned fixture answer the same question the same way. That is what
+//! lets a boundary test pair its live check with a control that would fail if
+//! the predicate stopped seeing the edge it exists to reject.
 
 use serde::Deserialize;
 
@@ -13,14 +18,24 @@ pub(crate) const KERNEL: &str = "combobulate-kernel";
 /// The procedural-macro package.
 pub(crate) const MACROS: &str = "combobulate-macros";
 
+/// The test-only independent reference evaluator.
+///
+/// It is a workspace member so its unit tests and lints run, but it is not a
+/// shipped crate: only the root package's dev-dependencies may name it
+/// (OIB-2, ADR-0013).
+pub(crate) const REFERENCE: &str = "combobulate-reference";
+
 /// Every member package declared by the workspace root.
-pub(crate) const MEMBERS: &[&str] = &[FACADE, KERNEL, MACROS];
+pub(crate) const MEMBERS: &[&str] = &[FACADE, KERNEL, MACROS, REFERENCE];
 
 /// A package declared by `cargo metadata --no-deps`.
 #[derive(Debug, Deserialize)]
 pub(crate) struct Package {
     /// Cargo package name.
     pub(crate) name: String,
+    /// The package's manifest path, which a build-script check reads.
+    #[serde(default)]
+    pub(crate) manifest_path: Option<String>,
     /// Build targets, used to recognize procedural-macro crates.
     #[serde(default)]
     pub(crate) targets: Vec<Target>,
@@ -76,20 +91,29 @@ pub(crate) fn package_names(metadata: &Metadata) -> Vec<String> {
         .collect()
 }
 
-/// Returns the dependency names the kernel declares, of every kind and target.
+/// Returns the dependency names one declared package depends on, of every kind
+/// and target.
 ///
-/// A target-specific or backend edge still appears here, so an empty result is
-/// the kernel-isolation claim VO-1 asks for.
-pub(crate) fn kernel_dependency_names(metadata: &Metadata) -> Vec<String> {
-    package(metadata, KERNEL)
+/// A target-specific or backend edge still appears here, so an empty result for
+/// the kernel is the kernel-isolation claim VO-1 asks for. `package` naming
+/// nothing is an empty result, which keeps a fixture that omits a package no
+/// more permissive than a live read that has it: the caller asserts presence
+/// separately.
+pub(crate) fn dependency_names(metadata: &Metadata, package: &str) -> Vec<String> {
+    package_of(metadata, package)
         .into_iter()
-        .flat_map(|kernel| {
-            kernel
+        .flat_map(|found| {
+            found
                 .dependencies
                 .iter()
                 .map(|dependency| dependency.name.clone())
         })
         .collect()
+}
+
+/// Returns the dependency names the kernel declares, of every kind and target.
+pub(crate) fn kernel_dependency_names(metadata: &Metadata) -> Vec<String> {
+    dependency_names(metadata, KERNEL)
 }
 
 /// Reports backend dependencies the kernel declares.
@@ -121,6 +145,26 @@ pub(crate) fn direction_violations(metadata: &Metadata) -> Vec<String> {
     violations
 }
 
+/// Reports every dependency edge that names the reference crate, as
+/// `(from, kind)`.
+///
+/// OIB-2 asks that the only such edge come from the root package with kind
+/// `dev`; this projection is the evidence, so a caller can assert both halves of
+/// that sentence without re-walking the graph.
+pub(crate) fn reference_edges(metadata: &Metadata) -> Vec<(String, Option<String>)> {
+    metadata
+        .packages
+        .iter()
+        .flat_map(|package| {
+            package
+                .dependencies
+                .iter()
+                .filter(|dependency| dependency.name == REFERENCE)
+                .map(|dependency| (package.name.clone(), dependency.kind.clone()))
+        })
+        .collect()
+}
+
 /// Reports whether the facade declares a normal dependency on `name`.
 pub(crate) fn facade_depends_normally_on(metadata: &Metadata, name: &str) -> bool {
     package(metadata, FACADE).is_some_and(|facade| {
@@ -129,6 +173,11 @@ pub(crate) fn facade_depends_normally_on(metadata: &Metadata, name: &str) -> boo
             .iter()
             .any(|dependency| dependency.name == name && dependency.kind.is_none())
     })
+}
+
+/// Finds one package by name, with the parameter named for what it looks up.
+fn package_of<'a>(metadata: &'a Metadata, name: &str) -> Option<&'a Package> {
+    metadata.packages.iter().find(|found| found.name == name)
 }
 
 /// Classifies one declared edge, returning a message when it breaks a rule.
@@ -203,7 +252,7 @@ fn is_macro_edge_to_kernel(package: &Package, dependency: &Dependency) -> bool {
     dependency.name == KERNEL && is_procedural_macro(package)
 }
 
-/// Reports whether the package is one of the three workspace members.
+/// Reports whether the package is one of the workspace's member crates.
 fn is_member(package: &Package) -> bool { is_member_name(&package.name) }
 
 /// Reports whether `name` names a workspace member.

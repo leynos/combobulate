@@ -1,0 +1,42 @@
+{
+  "packages": [
+    {
+      "name": "combobulate",
+      "targets": [
+        {
+          "kind": ["lib"]
+        }
+      ],
+      "dependencies": [
+        {
+          "name": "combobulate-kernel",
+          "kind": null,
+          "target": null
+        },
+        {
+          "name": "combobulate-reference",
+          "kind": null,
+          "target": null
+        }
+      ]
+    },
+    {
+      "name": "combobulate-kernel",
+      "targets": [
+        {
+          "kind": ["lib"]
+        }
+      ],
+      "dependencies": []
+    },
+    {
+      "name": "combobulate-reference",
+      "targets": [
+        {
+          "kind": ["lib"]
+        }
+      ],
+      "dependencies": []
+    }
+  ]
+}

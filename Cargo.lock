@@ -414,6 +414,7 @@ dependencies = [
  "cardinality-probe",
  "combobulate-kernel",
  "combobulate-macros",
+ "combobulate-reference",
  "combobulate-test-macros",
  "googletest",
  "insta",
@@ -436,6 +437,10 @@ version = "0.1.0"
 
 [[package]]
 name = "combobulate-macros"
+version = "0.1.0"
+
+[[package]]
+name = "combobulate-reference"
 version = "0.1.0"
 
 [[package]]

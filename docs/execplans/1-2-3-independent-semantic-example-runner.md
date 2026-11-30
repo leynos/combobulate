@@ -323,8 +323,11 @@ after EP-M3).
 - [x] (2026-11-28) Expert review by three reviewers (verification and oracle
   independence; Rust API and test architecture; governance and scope) applied;
   see the revision note.
-- [ ] Plan approved by the user.
-- [ ] `EP-M1` Oracle independence boundary and golden-case reader.
+- [x] (2026-11-30) Plan approved by the user.
+- [x] (2026-11-30) `EP-M1` Oracle independence boundary and golden-case
+  reader. The reference crate exists with no dependency of any kind; OIB-1 to
+  OIB-3 are checked by `tests/workspace_reference_boundary.rs` with their
+  fixture and in-memory controls; all 75 golden cases decode and round-trip.
 - [ ] `EP-M2` Route identity on prepared plans and engines.
 - [ ] `EP-M3` SC-12 vertical slice: reference, harness, controls, property.
 - [ ] Decision gate G1 after EP-M3.
@@ -364,6 +367,28 @@ after EP-M3).
   sets no `overflow-checks` override, so a seeded kernel fault panics in the
   test profile rather than returning a wrong value. Impact: the `Panicked`
   observation and MUT-1's classification.
+- Observation: OIB-1 (no dependency of any kind) also excludes `rstest` from
+  the reference crate, so its unit tests are plain `#[test]` functions looping
+  over a case table rather than `#[rstest]` parameterizations. Impact: the
+  reference's own tests report every row in one failure message instead of one
+  nextest case per row; the harness, which may depend on `rstest`, keeps the
+  named-row form the plan specifies.
+- Observation: the reference crate's own documentation has to *name* the
+  tokens OIB-3 forbids in order to state the boundary. Impact: the OIB-3 scan
+  strips comments before matching, and a control asserts that a real
+  `include_str!` after a comment is still caught.
+- Observation: `tests/workspace_boundaries.rs` would pass the 400-line limit
+  once the OIB checks were added to it. Impact: the checks live in a new
+  `tests/workspace_reference_boundary.rs` binary, as DL-11 anticipated, and it
+  joins the `nested-cargo` group and the `warm-workspace-reads` script in
+  `.config/nextest.toml`.
+- Observation: the golden-case round trip cannot compare against the source
+  JSON byte for byte, because the document formats floats through Python's
+  `repr` (`1e+16`, `9007199254740992.0`) where Rust renders them differently.
+  Impact: H-5 compares a *canonical* re-encoding — every F64 as its bit
+  pattern, every I64 as a plain integer or an `i64` tag — decoded back to the
+  original operand, which is the property that actually rules out loss. The
+  strict error grammar and the registered-code check are unaffected.
 
 ## Decision log
 
@@ -464,6 +489,16 @@ approval.
   `nested-cargo` group, and holds the metadata fixtures. If it would pass 400
   lines, the checks move to a new `tests/workspace_reference_boundary.rs` added
   to both nextest filters.
+- DL-13. Decision: the reference crate's public surface is the approved type
+  list plus `AggregateOp`, `BinaryOp`, `Dtype`, `RefFailure`,
+  `elementwise_add`, `evaluate`, `is_registered_code` and
+  `registered_error_codes`. `Operation` carries its operands inside its
+  variants rather than in a separate operand field, so a case whose modifiers
+  contradict its operation cannot be built. Rationale: the plan's sketch marks
+  the operand and operation contents `/* ... */`, and a total representation of
+  the 27 operations needs the sub-enumerations to stay exhaustive without
+  stringly-typed data. The additions are test-only, `publish = false`, and no
+  shipped crate can name them (OIB-2).
 - DL-12. Decision: ADR-0013 records the independence boundary, the public
   route observation and the default-member change, and ADR-0010 receives an
   amendment banner and section stating that it governs the three *shipped*
