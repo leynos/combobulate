@@ -351,8 +351,10 @@ after EP-M3).
   unchanged (51 tests pass). The native consumer prints
   `route: native.sequential [combobulate_kernel::elementwise_add::add_i64_into]`
   through the public API, and its snapshot is updated (9 tests pass).
-- [ ] `EP-M5` mutation evidence (MUT-1): the `cargo-mutants` run is recorded
-  under Artefacts and notes.
+- [x] (2026-12-01) `EP-M5` mutation evidence (MUT-1). 23 mutants: 14 caught
+  (13 by judgement, 1 by panic), 1 missed and triaged as outside the replay's
+  scope, 8 unviable because they substitute `Default::default()` for a type
+  without one. Recorded under Artefacts and notes.
 - [x] (2026-12-01) `EP-M6` Documentation, ADR-0013, completion record, roadmap
   tick. ADR-0013 is written and ADR-0010 amended; the technical design, users'
   guide, developers' guide (including a new `## Semantic-example replay`
@@ -1321,8 +1323,61 @@ rather than `Panicked`: the fault was caught by judging the value, not by
 crashing. The kernel was then restored, and
 `git diff --exit-code crates/combobulate-kernel` succeeded.
 
-Red and Green transcripts and the MUT-1 classification table are recorded here
-as further `plaintext` blocks as they are produced.
+### MUT-1: a fault in the optimized body is caught by value
+
+Recorded 2026-12-01 with cargo-mutants 27.1.0:
+
+```sh
+cargo mutants --test-tool nextest --no-default-features \
+  --file crates/combobulate-kernel/src/elementwise_add.rs \
+  --file src/plan/mod.rs --test-package combobulate \
+  -- --test semantic_examples
+```
+
+23 mutants were generated. 14 were caught, 1 was missed, 8 were unviable, and
+none timed out. `mutants.out*` was deleted afterwards.
+
+Classification of the caught mutants, by how the replay noticed them:
+
+| Mutated item                                        | Count | Caught by |
+| --------------------------------------------------- | ----- | --------- |
+| `NativeExecutor::run` replaced by a constant vector | 4     | judgement |
+| `slot` replaced by a constant vector                | 4     | judgement |
+| `sum` replaced by a constant vector                 | 4     | judgement |
+| `dispatch_add` replaced by `Ok(())`                 | 1     | judgement |
+| `child_frames` replaced by `vec![]`                 | 1     | panic     |
+
+The judgement column is the classification the plan asks for: those mutants
+failed with `ValueMismatch` or `ValueWhereErrorExpected`, which is the harness
+detecting a wrong result rather than crashing. `dispatch_add` returning
+`Ok(())` is the sharpest of them: the kernel runs, publishes its zeroed
+destination, and the reference rejects every value case that expected a sum.
+
+The single panic was `child_frames` returning no frames, which leaves a step
+without a slot; `schedule::slot_of` panics by design because a missing step is
+a preparation bug, and the panic is what reports it.
+
+Triage of the two other categories:
+
+- **Missed (1):** `<impl Debug for PreparedPlan>::fmt` replaced by
+  `Ok(Default::default())`. The `Debug` rendering is outside the replay's
+  contract: the replay never formats a plan, and the rendering is covered by
+  `plan::tests::a_plan_renders_its_step_kinds_and_no_elements`, a unit test in
+  the library target that the `--test semantic_examples` selection does not
+  run. Recorded as a known scope limit of MUT-1 rather than a coverage gap in
+  the replay.
+- **Unviable (8):** every one substitutes `Default::default()` for a type that
+  has no `Default` (`PreparedPlan`, `Array`, `Route`, `Frame`), or replaces
+  `ExecutorId` with `Default::default()`. The mutated crate does not compile,
+  so no behaviour was produced to test. This is the expected outcome for a
+  return-type substitution on a type without a default.
+
+The kernel's own file produced no viable mutant in this run. Its scan and write
+loops are guarded by `#[expect(clippy::indexing_slicing)]` blocks and Verus
+annotations that cargo-mutants' textual operators do not readily rewrite; the
+kernel's mutation evidence is the seeded Verus mutant suite that
+`make verus-kernel` runs, not this table. SEED-1 above is the hand-made
+kernel-body fault, and it was caught by value.
 
 ## Interfaces and dependencies
 
