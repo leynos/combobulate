@@ -184,3 +184,43 @@ impl BinaryOp {
         Self::Xor,
     ];
 }
+
+#[cfg(test)]
+mod tests {
+    //! The dtype each scalar shape reports, and the name each dtype renders.
+
+    use super::{Dtype, Scalar};
+
+    #[test]
+    fn every_scalar_shape_reports_its_dtype() {
+        let cases = [
+            (Scalar::Null, None),
+            (Scalar::Bool(true), Some(Dtype::Bool)),
+            (Scalar::I64(0), Some(Dtype::I64)),
+            (Scalar::F64(0), Some(Dtype::F64)),
+        ];
+        for (scalar, expected) in cases {
+            assert_eq!(
+                scalar.dtype(),
+                expected,
+                "{scalar:?} must report the dtype it holds, and a null none"
+            );
+        }
+    }
+
+    #[test]
+    fn every_dtype_name_round_trips_through_its_lookup() {
+        for dtype in [Dtype::I64, Dtype::F64, Dtype::Bool] {
+            assert_eq!(
+                Dtype::from_name(dtype.name()),
+                Some(dtype),
+                "a dtype's own name must resolve back to it"
+            );
+        }
+        assert_eq!(
+            Dtype::from_name("U8"),
+            None,
+            "an unknown name resolves to nothing"
+        );
+    }
+}

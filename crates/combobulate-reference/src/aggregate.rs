@@ -34,18 +34,24 @@ pub(crate) struct Aggregate<'a> {
 }
 
 /// Evaluates one aggregate.
+///
+/// The empty lane, the mean and the reducing aggregates are decided from one
+/// non-empty slice, so the "empty" and "mean" cases cannot be checked twice and
+/// leave an arm no input can reach.
 pub(crate) fn evaluate(aggregate: &Aggregate<'_>) -> ContractResult {
     check_identity_dtype(aggregate)?;
     let Some(values) = null_policy(aggregate.input, aggregate.skip_nulls) else {
         return Ok(Operand::Scalar(Scalar::Null));
     };
-    if values.is_empty() {
+    let Some((last, rest)) = values.split_last() else {
         return empty_result(aggregate);
-    }
-    if aggregate.op == AggregateOp::Mean {
-        return Ok(mean(&values));
-    }
-    reduce_with(aggregate.op, &values)
+    };
+    // The mean is not a right reduction of a binary operation: it sums and then
+    // divides, so it is computed separately.
+    reducer(aggregate.op).map_or_else(
+        || Ok(mean(&values)),
+        |reducer| reduce_with(reducer, *last, rest),
+    )
 }
 
 /// The binary operation an aggregate reduces with.
@@ -57,8 +63,6 @@ const fn reducer(op: AggregateOp) -> Option<BinaryOp> {
         AggregateOp::All => Some(BinaryOp::And),
         AggregateOp::Minimum => Some(BinaryOp::Min),
         AggregateOp::Maximum => Some(BinaryOp::Max),
-        // The mean is not a right reduction of a binary operation: it sums and
-        // then divides, so it is computed separately.
         AggregateOp::Mean => None,
     }
 }
@@ -141,19 +145,15 @@ fn registered_identity(op: AggregateOp, dtype: Dtype) -> Option<Scalar> {
 /// Reduces a non-empty lane with the aggregate's binary operation, right
 /// associated.
 ///
-/// A failure from one application is propagated unchanged: an overflow stays an
-/// overflow and a dtype mismatch stays a dtype mismatch, rather than being
-/// flattened into one code the contract did not ask for.
-fn reduce_with(op: AggregateOp, values: &[Scalar]) -> ContractResult {
-    let Some(reducer) = reducer(op) else {
-        return failed("EmptyReduction");
-    };
-    let Some((last, rest)) = values.split_last() else {
-        return failed("EmptyReduction");
-    };
-    let mut accumulator = *last;
+/// The lane arrives as its last element plus the rest, so the function cannot be
+/// called on an empty lane and needs no failure arm for one. A failure from a
+/// single application is propagated unchanged: an overflow stays an overflow and
+/// a dtype mismatch stays a dtype mismatch, rather than being flattened into one
+/// code the contract did not ask for.
+fn reduce_with(reducer: BinaryOp, last: Scalar, rest: &[Scalar]) -> ContractResult {
+    let mut accumulator = last;
     for value in rest.iter().rev() {
-        accumulator = operand_scalar(&binary::evaluate(reducer, *value, accumulator)?)?;
+        accumulator = binary::scalar_of(&binary::evaluate(reducer, *value, accumulator)?)?;
     }
     Ok(Operand::Scalar(accumulator))
 }
@@ -165,7 +165,7 @@ fn reduce_with(op: AggregateOp, values: &[Scalar]) -> ContractResult {
 fn mean(values: &[Scalar]) -> Operand {
     let converted: Vec<Scalar> = values
         .iter()
-        .map(|value| Scalar::F64(to_f64_bits(*value)))
+        .map(|value| Scalar::F64(numeric::as_f64_bits(*value)))
         .collect();
     let sum = right_sum(&converted);
     let count = numeric::from_count(values.len());
@@ -181,7 +181,7 @@ fn right_sum(values: &[Scalar]) -> u64 {
     let mut accumulator = numeric::ZERO_BITS;
     let mut first = true;
     for value in values {
-        let bits = to_f64_bits(*value);
+        let bits = numeric::as_f64_bits(*value);
         accumulator = if first {
             first = false;
             bits
@@ -192,22 +192,161 @@ fn right_sum(values: &[Scalar]) -> u64 {
     accumulator
 }
 
-/// The F64 bit pattern a scalar contributes to a mean.
-///
-/// A null cannot reach here: the null policy has already run.
-const fn to_f64_bits(value: Scalar) -> u64 {
-    match value {
-        Scalar::F64(bits) => bits,
-        Scalar::I64(number) => numeric::from_i64(number),
-        Scalar::Bool(flag) => numeric::from_bool(flag),
-        Scalar::Null => numeric::ZERO_BITS,
-    }
-}
+#[cfg(test)]
+mod tests {
+    //! The aggregate branches the golden cases do not reach.
+    //!
+    //! SC-02 registers an identity per aggregate, and the golden cases pin only
+    //! some of them. These rows cover the rest: the product's two identities,
+    //! `any` and `all` over a non-empty lane, a mean over I64 values, and the
+    //! maximum, which no recorded case reduces with.
 
-/// Unwraps a scalar operand, which every binary operation returns.
-const fn operand_scalar(operand: &Operand) -> Result<Scalar, crate::failure::ContractFailure> {
-    match operand {
-        Operand::Scalar(value) => Ok(*value),
-        Operand::I64s(_) => Err(crate::failure::ContractFailure::code("DtypeMismatch")),
+    use super::{Aggregate, evaluate};
+    use crate::{
+        case::AggregateOp,
+        scalar::{Dtype, Operand, Scalar},
+    };
+
+    /// Evaluates one aggregate of I64 values with no identity and no skip.
+    fn of(op: AggregateOp, values: &[i64]) -> Result<Operand, crate::failure::ContractFailure> {
+        evaluate(&Aggregate {
+            op,
+            input: &values.iter().copied().map(Scalar::I64).collect::<Vec<_>>(),
+            dtype: Dtype::I64,
+            identity: None,
+            skip_nulls: false,
+        })
+    }
+
+    #[test]
+    fn a_product_reduces_with_multiplication() {
+        assert_eq!(
+            of(AggregateOp::Product, &[2, 3, 4]).expect("the product fits"),
+            Operand::Scalar(Scalar::I64(24)),
+            "the product multiplies the lane rather than summing it"
+        );
+    }
+
+    #[test]
+    fn a_maximum_reduces_with_the_maximum_operation() {
+        assert_eq!(
+            of(AggregateOp::Maximum, &[2, 9, 4]).expect("a maximum over I64 values is defined"),
+            Operand::Scalar(Scalar::I64(9)),
+            "the maximum keeps the largest element, not the last"
+        );
+    }
+
+    #[test]
+    fn an_empty_product_is_one_and_an_empty_sum_is_zero() {
+        assert_eq!(
+            of(AggregateOp::Product, &[]).expect("the registered identity applies"),
+            Operand::Scalar(Scalar::I64(1))
+        );
+        assert_eq!(
+            of(AggregateOp::Sum, &[]).expect("the registered identity applies"),
+            Operand::Scalar(Scalar::I64(0))
+        );
+    }
+
+    #[test]
+    fn any_and_all_reduce_over_a_non_empty_boolean_lane() {
+        let aggregate = |op: AggregateOp, values: &[bool]| {
+            evaluate(&Aggregate {
+                op,
+                input: &values.iter().copied().map(Scalar::Bool).collect::<Vec<_>>(),
+                dtype: Dtype::Bool,
+                identity: None,
+                skip_nulls: false,
+            })
+        };
+        assert_eq!(
+            aggregate(AggregateOp::Any, &[false, true]).expect("any reduces"),
+            Operand::Scalar(Scalar::Bool(true))
+        );
+        assert_eq!(
+            aggregate(AggregateOp::All, &[true, false]).expect("all reduces"),
+            Operand::Scalar(Scalar::Bool(false))
+        );
+        assert_eq!(
+            aggregate(AggregateOp::Any, &[]).expect("the registered identity applies"),
+            Operand::Scalar(Scalar::Bool(false))
+        );
+        assert_eq!(
+            aggregate(AggregateOp::All, &[]).expect("the registered identity applies"),
+            Operand::Scalar(Scalar::Bool(true))
+        );
+    }
+
+    #[test]
+    fn an_empty_f64_product_is_one() {
+        assert_eq!(
+            evaluate(&Aggregate {
+                op: AggregateOp::Product,
+                input: &[],
+                dtype: Dtype::F64,
+                identity: None,
+                skip_nulls: false,
+            })
+            .expect("the registered identity applies"),
+            Operand::Scalar(Scalar::F64(crate::numeric::from_bool(true))),
+            "an empty F64 product is 1.0, not 1"
+        );
+    }
+
+    #[test]
+    fn a_mean_over_i64_values_converts_before_dividing() {
+        assert_eq!(
+            of(AggregateOp::Mean, &[1, 2, 4]).expect("the mean is exact here"),
+            Operand::Scalar(Scalar::F64(crate::numeric::bits_of(7.0 / 3.0))),
+            "the mean sums in F64 and divides by the count"
+        );
+    }
+
+    #[test]
+    fn a_mean_over_booleans_converts_each_value() {
+        let input = [Scalar::Bool(true), Scalar::Bool(false)];
+        assert_eq!(
+            evaluate(&Aggregate {
+                op: AggregateOp::Mean,
+                input: &input,
+                dtype: Dtype::Bool,
+                identity: None,
+                skip_nulls: false,
+            })
+            .expect("a mean over booleans is defined by conversion"),
+            Operand::Scalar(Scalar::F64(crate::numeric::bits_of(0.5)))
+        );
+    }
+
+    #[test]
+    fn a_mean_whose_identity_is_an_f64_is_accepted_whatever_the_lane_dtype() {
+        // SC-02 checks the identity against the output dtype, and a mean's
+        // output is always F64.
+        assert_eq!(
+            evaluate(&Aggregate {
+                op: AggregateOp::Mean,
+                input: &[],
+                dtype: Dtype::I64,
+                identity: Some(Scalar::F64(crate::numeric::bits_of(9.0))),
+                skip_nulls: false,
+            })
+            .expect("an F64 identity matches the mean's output dtype"),
+            Operand::Scalar(Scalar::F64(crate::numeric::bits_of(9.0)))
+        );
+    }
+
+    #[test]
+    fn an_identity_of_the_lane_dtype_is_accepted_for_the_other_aggregates() {
+        assert_eq!(
+            evaluate(&Aggregate {
+                op: AggregateOp::Sum,
+                input: &[],
+                dtype: Dtype::I64,
+                identity: Some(Scalar::I64(5)),
+                skip_nulls: false,
+            })
+            .expect("an I64 identity matches an I64 sum"),
+            Operand::Scalar(Scalar::I64(5))
+        );
     }
 }

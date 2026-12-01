@@ -79,26 +79,36 @@ fn reference_accepts_the_record(world: &World) {
 
 #[then("the report records an executed observation on executor \"native.sequential\"")]
 fn reports_executed_on_native(world: &World) {
-    match observation_of(world) {
-        Observation::Ran { route, .. } => assert_eq!(
-            route.executor().name(),
-            "native.sequential",
-            "an executed case must name the engine that ran it"
-        ),
-        other => panic!("the report must record an executed observation, got {other:?}"),
-    }
+    let Observation::Ran { route, .. } = observation_of(world) else {
+        panic!(
+            "the report must record an executed observation, got {:?}",
+            observation_of(world)
+        );
+    };
+    assert_engine(route.executor().name(), "ran");
 }
 
 #[then("the report records a refused observation on executor \"native.sequential\"")]
 fn reports_refused_on_native(world: &World) {
-    match observation_of(world) {
-        Observation::Refused { executor, .. } => assert_eq!(
-            executor.name(),
-            "native.sequential",
-            "a refused case must name the engine that refused it"
-        ),
-        other => panic!("the report must record a refused observation, got {other:?}"),
-    }
+    let Observation::Refused { executor, .. } = observation_of(world) else {
+        panic!(
+            "the report must record a refused observation, got {:?}",
+            observation_of(world)
+        );
+    };
+    assert_engine(executor.name(), "refused");
+}
+
+/// Asserts the engine a route reported is the one this release has.
+///
+/// The two `Then` steps name the same engine for different observation kinds, so
+/// the assertion and its message live here once and each step supplies the verb
+/// its scenario is about.
+fn assert_engine(reported: &str, verb: &str) {
+    assert_eq!(
+        reported, "native.sequential",
+        "a case the route {verb} must name the sequential engine"
+    );
 }
 
 #[then("the report records an unsupported observation")]

@@ -293,3 +293,6 @@ fn write_error_mismatch(
 fn write_position(formatter: &mut Formatter<'_>, position: Option<usize>) -> fmt::Result {
     position.map_or(Ok(()), |index| write!(formatter, " at {index}"))
 }
+
+#[cfg(test)]
+mod tests;

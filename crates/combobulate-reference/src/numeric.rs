@@ -168,6 +168,21 @@ const I64_UPPER_AS_F64: f64 = 9_223_372_036_854_775_808.0;
 )]
 pub(crate) const fn from_i64(number: i64) -> u64 { bits_of(number as f64) }
 
+/// The F64 bit pattern any scalar contributes to an F64 computation.
+///
+/// A null has no numeric value, so it contributes zero. Every caller has already
+/// applied its contract's null policy and so never sees one, but the helper is
+/// total so no caller needs an arm of its own for the case it cannot reach.
+#[must_use]
+pub(crate) const fn as_f64_bits(value: crate::scalar::Scalar) -> u64 {
+    match value {
+        crate::scalar::Scalar::Null => ZERO_BITS,
+        crate::scalar::Scalar::Bool(flag) => from_bool(flag),
+        crate::scalar::Scalar::I64(number) => from_i64(number),
+        crate::scalar::Scalar::F64(bits) => bits,
+    }
+}
+
 /// The F64 bit pattern a boolean converts to under SC-04.
 #[must_use]
 pub(crate) const fn from_bool(flag: bool) -> u64 { if flag { bits_of(1.0) } else { ZERO_BITS } }
@@ -190,6 +205,7 @@ mod tests {
         NEGATIVE_ZERO_BITS,
         ZERO_BITS,
         add,
+        as_f64_bits,
         bits_of,
         from_bool,
         from_i64,
@@ -241,6 +257,25 @@ mod tests {
             !is_in_i64_range(bits_of(I64_UPPER_AS_F64)),
             "2^63 is out of range, which is why the upper bound is exclusive"
         );
+    }
+
+    #[test]
+    fn any_scalar_contributes_an_f64_bit_pattern() {
+        use crate::scalar::Scalar;
+        let cases = [
+            (Scalar::Null, ZERO_BITS),
+            (Scalar::Bool(true), bits_of(1.0)),
+            (Scalar::Bool(false), ZERO_BITS),
+            (Scalar::I64(2), bits_of(2.0)),
+            (Scalar::F64(bits_of(-1.5)), bits_of(-1.5)),
+        ];
+        for (scalar, expected) in cases {
+            assert_eq!(
+                as_f64_bits(scalar),
+                expected,
+                "{scalar:?} must contribute the F64 bit pattern the contract states"
+            );
+        }
     }
 
     #[test]

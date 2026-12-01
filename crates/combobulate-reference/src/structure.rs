@@ -53,3 +53,41 @@ pub(crate) fn atomic_commit(
         Some(_) => Operand::I64s(destination.to_vec()),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    //! The structural branches the golden cases do not reach.
+    //!
+    //! SC-08's cardinality is the product of the frame's extents, so a frame
+    //! whose product leaves the I64 range has no representable answer.
+
+    use super::{atomic_commit, batch_axis};
+    use crate::scalar::{Operand, Scalar};
+
+    #[test]
+    fn a_frame_whose_cardinality_overflows_is_refused() {
+        assert_eq!(
+            batch_axis(&[usize::MAX, 2], 0)
+                .expect_err("the product has no representable cardinality")
+                .code,
+            "CountTooLarge"
+        );
+    }
+
+    #[test]
+    fn a_rank_one_frame_counts_its_own_extent() {
+        assert_eq!(
+            batch_axis(&[4], 0).expect("one axis over one extent is in range"),
+            Operand::Scalar(Scalar::I64(4))
+        );
+    }
+
+    #[test]
+    fn a_successful_commit_replaces_the_whole_destination() {
+        assert_eq!(
+            atomic_commit(&[1, 2, 3], &[7, 8], None),
+            Operand::I64s(vec![7, 8]),
+            "a successful commit publishes the output, not the destination"
+        );
+    }
+}

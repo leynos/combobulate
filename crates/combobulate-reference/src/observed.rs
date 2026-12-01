@@ -104,3 +104,63 @@ fn write_scalar(formatter: &mut Formatter<'_>, scalar: Scalar) -> fmt::Result {
         Scalar::F64(bits) => write!(formatter, "F64(0x{bits:016x})"),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    //! Rendering, over every observation and scalar shape.
+    //!
+    //! A report line is what a reader sees, so each variant has a pinned
+    //! rendering. The scalar cases matter because a signed zero and a NaN carry
+    //! no printable decimal that distinguishes them, which is why they render as
+    //! their bit pattern.
+
+    use super::Observed;
+    use crate::scalar::{Operand, Scalar};
+
+    #[test]
+    fn a_failure_renders_its_code_and_optional_position() {
+        assert_eq!(
+            Observed::error("ShapeAgreement").to_string(),
+            "ShapeAgreement"
+        );
+        assert_eq!(
+            Observed::error_at("IntegerOverflow", 7).to_string(),
+            "IntegerOverflow at 7"
+        );
+    }
+
+    #[test]
+    fn a_panic_renders_as_its_own_word() {
+        assert_eq!(Observed::Panicked.to_string(), "panicked");
+    }
+
+    #[test]
+    fn a_lane_renders_as_its_values() {
+        assert_eq!(
+            Observed::Value(Operand::I64s(vec![11, 22, 33])).to_string(),
+            "[11, 22, 33]"
+        );
+    }
+
+    #[test]
+    fn every_scalar_renders_distinguishably() {
+        let cases = [
+            (Scalar::Null, "null"),
+            (Scalar::Bool(true), "Bool(true)"),
+            (Scalar::Bool(false), "Bool(false)"),
+            (Scalar::I64(-3), "I64(-3)"),
+            (Scalar::F64(0), "F64(0x0000000000000000)"),
+            (
+                Scalar::F64(0x8000_0000_0000_0000),
+                "F64(0x8000000000000000)",
+            ),
+        ];
+        for (scalar, expected) in cases {
+            assert_eq!(
+                Observed::Value(Operand::Scalar(scalar)).to_string(),
+                expected,
+                "each scalar shape must render in a form that distinguishes it"
+            );
+        }
+    }
+}

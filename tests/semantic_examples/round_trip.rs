@@ -200,30 +200,30 @@ fn malformed_expectations_are_rejected(#[case] expectation: Value) {
     );
 }
 
-/// H-5: an unknown field is rejected, naming the field and the case.
-#[test]
-fn an_unknown_field_is_rejected() {
+/// H-5: an unknown field or operation is rejected, naming what was refused.
+///
+/// Both rows insert a key the vocabulary does not hold and require the
+/// diagnostic to quote it alongside the case identifier, so a reader learns
+/// which value caused the rejection rather than only that one occurred.
+#[rstest]
+#[case::unknown_field("surprise", json!(true))]
+#[case::unknown_operation("operation", json!("teleport"))]
+fn an_unknown_key_is_rejected(#[case] key: &str, #[case] value: Value) {
     let mut document = base_document();
-    let case = first_case_mut(&mut document);
-    case.insert(String::from("surprise"), json!(true));
+    first_case_mut(&mut document).insert(String::from(key), value);
     let message = rejection(&document);
     assert!(
-        message.contains("surprise") && message.starts_with("EX89:"),
-        "the rejection must name the unknown field and the case, got {message:?}"
+        message.contains(key) && message.starts_with("EX89:"),
+        "the rejection must name {key:?} and the case, got {message:?}"
     );
-}
-
-/// H-5: an unknown operation is rejected, naming the case.
-#[test]
-fn an_unknown_operation_is_rejected() {
-    let mut document = base_document();
-    let case = first_case_mut(&mut document);
-    case.insert(String::from("operation"), json!("teleport"));
-    let message = rejection(&document);
-    assert!(
-        message.contains("teleport") && message.starts_with("EX89:"),
-        "the rejection must name the unknown operation and the case, got {message:?}"
-    );
+    // The operation row additionally proves the value is quoted, not just the
+    // key: `teleport` appears only if the diagnostic renders what it found.
+    if key == "operation" {
+        assert!(
+            message.contains("teleport"),
+            "an unknown operation must be quoted, got {message:?}"
+        );
+    }
 }
 
 /// H-5: both expectations, or neither, is rejected.

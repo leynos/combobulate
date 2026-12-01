@@ -68,22 +68,7 @@ pub(super) fn divide(lhs: Scalar, rhs: Scalar) -> Operand {
     if lhs.is_null() || rhs.is_null() {
         return Operand::Scalar(Scalar::Null);
     }
-    let left = to_f64_bits(lhs);
-    let right = to_f64_bits(rhs);
+    let left = numeric::as_f64_bits(lhs);
+    let right = numeric::as_f64_bits(rhs);
     Operand::Scalar(Scalar::F64(numeric::div(left, right)))
-}
-
-/// The F64 bit pattern a scalar converts to for SC-05.
-///
-/// A Bool is not an arithmetic operand under SC-04, and SC-05 speaks of
-/// converting "each operand"; a Bool has an exact conversion to 0.0 or 1.0, so
-/// it is converted rather than refused.
-const fn to_f64_bits(scalar: Scalar) -> u64 {
-    match scalar {
-        Scalar::Bool(flag) => numeric::from_bool(flag),
-        Scalar::I64(number) => numeric::from_i64(number),
-        Scalar::F64(bits) => bits,
-        // Unreachable: the caller returns early for a null.
-        Scalar::Null => numeric::ZERO_BITS,
-    }
 }

@@ -232,29 +232,40 @@ pub(crate) fn completeness_diagnostics(
     listed: &[&str],
     pending: &[&str],
 ) -> Vec<String> {
-    let mut diagnostics = Vec::new();
-    diagnostics.extend(duplicate_diagnostics(listed, "listed"));
-    for case in cases {
-        let id = case.case.id();
-        if listed.contains(&id) {
-            if pending.contains(&case.case.contract()) {
-                diagnostics.push(format!(
-                    "{id} is listed but its contract {} is pending",
-                    case.case.contract()
-                ));
-            }
-        } else if !pending.contains(&case.case.contract()) {
-            diagnostics.push(format!(
-                "{id} is neither listed nor in a pending contract family, so it is unverified"
-            ));
-        }
-    }
-    for id in listed {
-        if !cases.iter().any(|case| case.case.id() == *id) {
-            diagnostics.push(format!("{id} is listed but the document does not hold it"));
-        }
-    }
+    let mut diagnostics = duplicate_diagnostics(listed, "listed");
+    diagnostics.extend(
+        cases
+            .iter()
+            .filter_map(|case| coverage_diagnostic(case, listed, pending)),
+    );
+    diagnostics.extend(
+        listed
+            .iter()
+            .filter(|id| !cases.iter().any(|case| case.case.id() == **id))
+            .map(|id| format!("{id} is listed but the document does not hold it")),
+    );
     diagnostics
+}
+
+/// Reports one case that the listed and pending sets do not cover consistently.
+///
+/// `None` means the case is covered exactly once: either listed, or owned by a
+/// pending family. A case that is both listed and pending is reported, because
+/// listing it would count an unverified case as verified.
+fn coverage_diagnostic(case: &DecodedCase, listed: &[&str], pending: &[&str]) -> Option<String> {
+    let id = case.case.id();
+    let is_listed = listed.contains(&id);
+    let is_pending = pending.contains(&case.case.contract());
+    match (is_listed, is_pending) {
+        (true, true) => Some(format!(
+            "{id} is listed but its contract {} is pending",
+            case.case.contract()
+        )),
+        (false, false) => Some(format!(
+            "{id} is neither listed nor in a pending contract family, so it is unverified"
+        )),
+        _ => None,
+    }
 }
 
 /// Reports identifiers that appear more than once in `ids`.

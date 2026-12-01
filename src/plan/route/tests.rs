@@ -86,3 +86,13 @@ fn a_route_renders_its_executor_and_kernels() {
         "a route with no kernel must not render an empty bracket pair"
     );
 }
+
+/// RI-1: a kernel identity renders as the symbol the proof record binds.
+#[test]
+fn a_kernel_renders_its_symbol() {
+    assert_eq!(
+        KernelId::add().to_string(),
+        KernelId::add().symbol(),
+        "a kernel's rendering must be the symbol a route report names"
+    );
+}

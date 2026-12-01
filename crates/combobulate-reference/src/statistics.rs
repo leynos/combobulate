@@ -82,13 +82,7 @@ const fn is_numeric(value: Scalar) -> bool { matches!(value, Scalar::I64(_) | Sc
 fn converted(values: &[Scalar]) -> Vec<u64> {
     values
         .iter()
-        .map(|value| match value {
-            Scalar::F64(bits) => *bits,
-            // The caller has already rejected anything that is not numeric, so
-            // an I64 is the only other possibility.
-            Scalar::I64(number) => numeric::from_i64(*number),
-            _ => numeric::ZERO_BITS,
-        })
+        .map(|value| numeric::as_f64_bits(*value))
         .collect()
 }
 
@@ -155,5 +149,44 @@ pub(crate) fn mean_count(count: i64) -> ContractResult {
         Ok(Operand::Scalar(Scalar::Bool(true)))
     } else {
         failed("CountTooLarge")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! The dispersion branches the golden cases do not reach.
+    //!
+    //! SC-11 rejects a non-numeric element before it counts anything, and that
+    //! is the one branch the recorded cases leave open.
+
+    use super::{Dispersion, evaluate};
+    use crate::scalar::{Operand, Scalar};
+
+    #[test]
+    fn a_non_numeric_element_is_a_dtype_mismatch() {
+        let result = evaluate(&Dispersion {
+            input: &[Scalar::Bool(true)],
+            ddof: 0,
+            skip_nulls: false,
+            is_deviation: false,
+        });
+        assert_eq!(
+            result.expect_err("a boolean is not a numeric element").code,
+            "DtypeMismatch"
+        );
+    }
+
+    #[test]
+    fn a_null_lane_propagates_before_any_statistic_is_computed() {
+        assert_eq!(
+            evaluate(&Dispersion {
+                input: &[Scalar::I64(1), Scalar::Null],
+                ddof: 0,
+                skip_nulls: false,
+                is_deviation: true,
+            })
+            .expect("a propagated null is not a failure"),
+            Operand::Scalar(Scalar::Null)
+        );
     }
 }

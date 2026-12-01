@@ -18,8 +18,8 @@ mod logic;
 mod tests;
 
 use crate::{
-    failure::ContractResult,
-    scalar::{BinaryOp, Dtype, Scalar},
+    failure::{ContractFailure, ContractResult},
+    scalar::{BinaryOp, Dtype, Operand, Scalar},
 };
 
 /// Applies one binary operation to two scalars.
@@ -30,6 +30,18 @@ pub(crate) fn evaluate(op: BinaryOp, lhs: Scalar, rhs: Scalar) -> ContractResult
         BinaryOp::Idiv | BinaryOp::Rem => integer::evaluate(op, lhs, rhs),
         BinaryOp::Min | BinaryOp::Max => extremum::evaluate(op, lhs, rhs),
         BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul => arithmetic::evaluate(op, lhs, rhs),
+    }
+}
+
+/// Projects a binary result back to the scalar a reduction accumulates.
+///
+/// A binary scalar operation always answers with a scalar, so a lane result
+/// cannot occur. The helper is still total, so an aggregate or a reduction needs
+/// no arm of its own for a shape it cannot meet.
+pub(crate) const fn scalar_of(operand: &Operand) -> Result<Scalar, ContractFailure> {
+    match operand {
+        Operand::Scalar(value) => Ok(*value),
+        Operand::I64s(_) => Err(ContractFailure::code("DtypeMismatch")),
     }
 }
 
