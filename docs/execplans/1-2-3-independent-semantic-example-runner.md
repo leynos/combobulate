@@ -533,10 +533,13 @@ approval.
   `repr` output (`1e+16`, `9007199254740992.0`, `inf`), and no Rust formatting
   of the same bits reproduces them in general; requiring string equality would
   demand reimplementing `repr`, which models the documentation tool rather than
-  the contract. Comparing the denoted value is strictly stronger for meaning:
-  it would catch a changed digit, a lost sign, or a normalized NaN payload. The
-  `i64` and `f64_bits` tags carry exact strings because those are the forms
-  where truncation is possible and where the string *is* the value.
+  the contract. Comparing the denoted binary64 value is what the contract
+  means. It does not follow that every changed decimal spelling changes that
+  value: several spellings can denote one binary64 value, so this comparison is
+  weaker than string equality at the spelling level and exact at the level the
+  case actually specifies. The `i64` and `f64_bits` tags carry exact strings
+  because those are the forms where truncation is possible and where the string
+  *is* the value.
 - DL-13. Decision: the reference crate's public surface is the approved type
   list plus `AggregateOp`, `BinaryOp`, `Dtype`, `RefFailure`, `elementwise_add`,
   `evaluate`, `is_registered_code` and `registered_error_codes`. `Operation`
@@ -560,9 +563,10 @@ approval.
 
 ### Open escalation: tolerance and interface gates (sponsor-owned)
 
-The 2026-12-01 ExecPlan completeness assessment recorded three governance
-points that implementation cannot settle for itself. They are recorded here as
-an open escalation rather than as satisfied gates.
+The ExecPlan completeness assessments recorded governance points that
+implementation cannot settle for itself, and the 2026-12-02 assessment added
+the amendment's acceptance to them. They are recorded here as an open
+escalation rather than as satisfied gates.
 
 1. **Decision gate G1.** Measured after EP-M3 at 3,200 net code lines against
    the gate's 1,800 threshold. The measurement, the per-area breakdown and a
@@ -570,14 +574,21 @@ an open escalation rather than as satisfied gates.
    because the overrun is a budget signal, not a correctness or design blocker,
    and the alternative left 68 of 75 cases unreplayed. That continuation is the
    report the gate asks for; approving it is the sponsor's decision.
-2. **Tolerances.** Final measurement `files 58 code 6501 config 133 docs 323`
-   against `55 / 4400 / 150 / 900`. The files and code categories are over. The
-   measurement and its causes are in "Tolerances measured after EP-M4".
+2. **Tolerances.** Delivered measurement
+   `files 72 code 8644 config 149 docs 378` against `55 / 4400 / 150 / 900`.
+   The files and code categories are over; the milestone-completion measurement
+   was `58 / 6501 / 133 / 323`, and the growth since is recorded in "Tolerances
+   measured after EP-M4".
 3. **Interface.** `KernelId::add()` is a public constructor beyond the items
    listed in "Interfaces and dependencies". It exists because the route tests
    and the harness need a `KernelId` value without constructing a plan, and
    `KernelId`'s fields are private. Removing it would mean exposing the fields
    instead, which is a larger surface.
+4. **Plan amendment.** DL-14 amends H-5's tag-comparison rule after the plan
+   was approved: decimal `f64` tags compare by denoted binary64 value rather
+   than by string. The amendment, its rationale and its non-vacuity control are
+   recorded in the Decision log and the Verification plan, but sponsor
+   acceptance of the amendment has not been recorded.
 
 Owner: the repository maintainer. Next action: approve each as an expansion, or
 direct the corresponding scope change. No code change is blocked on the
@@ -587,27 +598,33 @@ decision; the merge is.
 
 ### Tolerances measured after EP-M4
 
-Measured 2026-11-30 with the `Tolerances` counting command:
+Measured with the `Tolerances` counting command against the merge base:
 
 ```plaintext
-files 47 code 6470 config 113 docs 0
+files 72 code 8644 config 149 docs 378
 ```
 
-By area: reference crate 2,681; harness 2,900; facade route 389; boundary
-checks 587; public-surface test 17.
+By area at EP-M4: reference crate 2,681; harness 2,900; facade route 389;
+boundary checks 587; public-surface test 17.
 
-| Category      | Tolerance | After EP-M4 | After EP-M6 | Verdict                 |
-| ------------- | --------- | ----------- | ----------- | ----------------------- |
-| Files         | 55        | 47          | 58          | **over by 3**           |
-| Code          | 4,400     | 6,470       | 6,501       | **over by 2,101 (48%)** |
-| Configuration | 150       | 113         | 133         | within                  |
-| Documentation | 900       | 0           | 323         | within                  |
+| Category      | Tolerance | After EP-M4 | After EP-M6 | Delivered | Verdict                 |
+| ------------- | --------- | ----------- | ----------- | --------- | ----------------------- |
+| Files         | 55        | 47          | 58          | 72        | **over by 17**          |
+| Code          | 4,400     | 6,470       | 6,501       | 8,644     | **over by 4,244 (96%)** |
+| Configuration | 150       | 113         | 133         | 149       | within                  |
+| Documentation | 900       | 0           | 323         | 378       | within                  |
 
-The final measurement, with every milestone complete, is
-`files 58 code 6501 config 133 docs 323`. The file count is over by three as
-well, which follows from keeping one module per responsibility: the reference's
-eleven contract families, the harness's eight modules, and the new ADR each sit
-in their own file.
+The milestone-completion measurement, taken when EP-M6 closed, was
+`files 58 code 6501 config 133 docs 323`. The delivered tree is larger because
+work after the milestones was implementation work under the same scope: five
+modules were split to satisfy the 400-line limit, the coverage ratchet closed
+with new tests, and four assessment rounds added controls and repaired the
+scanner and the perturbation check. Every added file belongs to a contract
+family, a harness module, or a boundary check; none is new scope.
+
+The file count is over as well, which follows from keeping one module per
+responsibility: the reference's eleven contract families, the harness's eight
+modules, and the new ADR each sit in their own file.
 
 The code budget is exceeded. This is reported rather than absorbed: the owner
 requested unimplemented-change completion, and the overrun is a size signal,
