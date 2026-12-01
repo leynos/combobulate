@@ -129,24 +129,27 @@ fn and_then(left: Denotation, right: Denotation) -> Denotation {
     }
 }
 
-/// The model's `addv`, evaluated in `i128` so no step of the check can itself
-/// overflow.
+/// The model's `addv`, delegated to the shared independent reference.
+///
+/// The reference widens to `i128`, so no step of the check can itself overflow
+/// and disagree with the model it is checking. Its failure type carries both
+/// operand lengths and the least overflowing position, which is exactly the
+/// evidence this model's [`Outcome`] states, so the translation is a change of
+/// vocabulary rather than of meaning.
+///
+/// The reference is a test-only crate the root package alone may reach
+/// (OIB-2); using it here replaces a private duplicate of the same rule, which
+/// is what the plan's FACADE-1 absorption asks for.
 fn addv(left: &[i64], right: &[i64]) -> Denotation {
-    if left.len() != right.len() {
-        return Denotation::Failed(Outcome::Shape {
-            lhs_len: left.len(),
-            rhs_len: right.len(),
-        });
-    }
-    let mut sums = Vec::with_capacity(left.len());
-    for (position, (lhs, rhs)) in left.iter().zip(right).enumerate() {
-        let wide = i128::from(*lhs) + i128::from(*rhs);
-        match i64::try_from(wide) {
-            Ok(sum) => sums.push(sum),
-            Err(_) => return Denotation::Failed(Outcome::Overflow { position }),
+    match combobulate_reference::elementwise_add(left, right) {
+        Ok(sums) => Denotation::Values(sums),
+        Err(combobulate_reference::RefFailure::Shape { lhs_len, rhs_len }) => {
+            Denotation::Failed(Outcome::Shape { lhs_len, rhs_len })
+        }
+        Err(combobulate_reference::RefFailure::Overflow { position }) => {
+            Denotation::Failed(Outcome::Overflow { position })
         }
     }
-    Denotation::Values(sums)
 }
 
 /// The state of one pass collecting the model's static failures.

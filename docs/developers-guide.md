@@ -643,36 +643,110 @@ second reuses it.
 Rustdoc stays profile-independent: it documents the default feature set rather
 than checking conditional compilation, so it runs once.
 
+## Semantic-example replay
+
+`tests/semantic_examples.rs` replays every `contract_cases` entry in
+`spec/examples.json` as one `rstest` row per case, named `case_01_ex21` to
+`case_75_ex95`. Each row first checks that `crates/combobulate-reference`
+agrees with the expectation the document records, then compares the production
+route with the reference where the library has a route for the case. A route
+report is snapshotted at
+`tests/snapshots/semantic_examples__report__route_report.snap`; it names, for
+each case, whether the library ran it, refused it, panicked, or had no route
+for its operation.
+
+### Adding a golden case
+
+Add the case to `spec/examples.json` with its operation, operands, and exactly
+one expected value or error. Then list its identifier in the `listed_cases!`
+invocation in `tests/semantic_examples/replay.rs`: the list feeds both the
+`rstest` rows and `LISTED`, so the row and the completeness check cannot drift.
+`completeness_matches_the_document` fails in both directions, rejecting a case
+in the document that is neither listed nor in `PENDING_CONTRACTS`, and an
+identifier `LISTED` names that the document does not hold. A contract family
+the reference does not port yet belongs in `PENDING_CONTRACTS` and is never
+counted as passing; the live list is empty because every family is ported.
+
+Adding a case also changes the route report. Update the sets and counts the
+report's rule asserts, then review and accept the changed snapshot with
+`cargo insta review`. Run `make design-check` as well: the documentation model
+still owns the example's contract link and seeded mutations.
+
+### Coverage as routes land
+
+A case whose operation has no production route is replayed, but its observation
+is `reference-only`: the reference is judged against the document's recorded
+expectation and no route is claimed. The report says so per case rather than
+counting the case as a pass. When a route lands, the production adapter in
+`tests/semantic_examples/route/` gains the operation and the same case moves to
+`ran` or `refused`; the report then names the executor and the distinct kernel
+bodies. Coverage therefore grows one operation at a time, and the report keeps
+a checked contract distinct from a checked route.
+
+### Independence and re-use
+
+`crates/combobulate-reference` is test-only. It declares no dependency of any
+kind, has no build script, and is named by exactly one dependency edge: the
+root package's `dev-dependency`. No shipped crate may depend on it. The
+reference joins the workspace `default-members`, so `make test` and `make lint`
+run its unit tests and lints without `--workspace`. Extend it from the contract
+text in `spec/semantic-contracts.json`; never import, include, or copy a
+function body from `src/` or `crates/combobulate-kernel/`. Types and schemas
+may be shared, execution may not. The reference is never cited as evidence for
+a proof obligation and never stands in for a proof: its correctness evidence is
+agreement with the golden cases, and the independence evidence is the metadata
+and source checks in `tests/workspace_reference_boundary.rs`.
+
+### Mutation evidence
+
+Mutation evidence checks that the replay fails when the production side is
+mutated. Run:
+
+```sh
+cargo mutants --test-tool nextest --no-default-features \
+  --file crates/combobulate-kernel/src/elementwise_add.rs \
+  --file src/plan/mod.rs --test-package combobulate \
+  -- --test semantic_examples
+```
+
+`cargo-mutants` works in a scratch copy and leaves the tree unchanged. Delete
+`mutants.out*` afterwards, because it is not committed.
+
 ## Workspace layout and module ownership
 
-The workspace holds four crates, and dependency edges point one way. The facade
+The workspace holds three shipped crates plus two test-only ones, and
+dependency edges among the shipped crates point one way. The facade
 `combobulate` depends on both `combobulate-kernel` and `combobulate-macros`;
-`combobulate-test-macros` is a test-only dependency of the root package and is
-not on the facade's path. None of the three depends on another, and no macro
-crate ever reaches the kernel. `tests/workspace_boundaries.rs` asserts that
-shape against live `cargo metadata` and `cargo tree` output, so a new edge
-fails a test rather than being noticed at review.
+neither depends on the facade or on the other, and no macro crate ever reaches
+the kernel. `combobulate-test-macros` and `combobulate-reference` are dev-only
+dependencies of the root package and are not on the facade's path.
+`tests/workspace_boundaries.rs` asserts the shipped shape against live
+`cargo metadata` and `cargo tree` output, and
+`tests/workspace_reference_boundary.rs` checks the reference crate's
+independence rules, so a new edge fails a test rather than being noticed at
+review.
 
-| Path                                               | Role                                                         | Re-use boundary                                                |
-| -------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------- |
-| `crates/combobulate-kernel/`                       | `#![no_std]` without `alloc`; owns `TargetFacts`             | Target facts only; see the first policy below                  |
-| `crates/combobulate-macros/`                       | `proc-macro` crate; exports nothing until task 2.3.1         | Expansion boundary only; must not build `TargetFacts`          |
-| `crates/combobulate-test-macros/`                  | Test-only attributes that suppress macro-expansion lints     | Test code only; not re-exported and never a shipped dependency |
-| `src/lib.rs`                                       | Facade crate root                                            | Re-exports behind features; owns nothing below the facade      |
-| `src/profile.rs`                                   | `BuildProfile`                                               | Reports features and target facts only                         |
-| `src/array.rs`                                     | `Array`, `Dtype`, and shared I64 storage                     | Values and their construction; no operation knowledge          |
-| `src/expr/`                                        | `AExpr`, `Unary`, `Binary`, `OperationId`, `identity`, `add` | Graphs and their static facts; runs no kernel                  |
-| `src/plan/`                                        | `NativeExecutor`, `PreparedPlan`, the schedule walk          | Prepared execution; the only caller of the kernel dispatch     |
-| `src/error/`                                       | `Stage`, `Failure`, `ExpressionError`                        | Reporting a rejected expression; no recovery policy            |
-| `src/polars_backend.rs`                            | Crate-private Polars module, `cfg(feature = "polars")`       | Wiring target for the pinned release; claims no capability     |
-| `crates/combobulate-kernel/src/elementwise_add.rs` | Verified I64 addition; one kernel per file                   | Called only through the facade's crate-private dispatch        |
-| `scripts/verus_kernel.py`                          | Pipeline that runs the kernel proof and its mutants          | Runs Verus; verdict rules live in its sibling module           |
-| `scripts/verus_kernel_verdicts.py`                 | Decides a proof verdict from one log                         | Reads a log and nothing else                                   |
-| `scripts/verus_kernel_identity.py`                 | The DL-14 executable identity tuple                          | States what a proof record is about; reads no file             |
-| `scripts/docs_validation/trust_audit/`             | Trusted-item scanner behind the evidence gate                | The gate and the design check only                             |
-| `scripts/docs_validation/kani_log/`                | Kani log parser behind the evidence gate                     | The gate's I/O shell only; the decision function is pure       |
-| `scripts/docs_validation/toolchain_profiles.py`    | Pin checker for `spec/toolchain-profiles.json`               | Derives pins; other checks read the record instead of the pin  |
-| `scripts/docs_validation/candidate_deferral.py`    | Guard against a tick outrunning a deferred candidate         | Reads the roadmap export and D07's dispositions only           |
+| Path                                               | Role                                                         | Re-use boundary                                                     |
+| -------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `crates/combobulate-kernel/`                       | `#![no_std]` without `alloc`; owns `TargetFacts`             | Target facts only; see the first policy below                       |
+| `crates/combobulate-macros/`                       | `proc-macro` crate; exports nothing until task 2.3.1         | Expansion boundary only; must not build `TargetFacts`               |
+| `crates/combobulate-test-macros/`                  | Test-only attributes that suppress macro-expansion lints     | Test code only; not re-exported and never a shipped dependency      |
+| `crates/combobulate-reference/`                    | Test-only independent evaluator of the semantic contracts    | Dev-dependency of the root package only; never a shipped dependency |
+| `src/lib.rs`                                       | Facade crate root                                            | Re-exports behind features; owns nothing below the facade           |
+| `src/profile.rs`                                   | `BuildProfile`                                               | Reports features and target facts only                              |
+| `src/array.rs`                                     | `Array`, `Dtype`, and shared I64 storage                     | Values and their construction; no operation knowledge               |
+| `src/expr/`                                        | `AExpr`, `Unary`, `Binary`, `OperationId`, `identity`, `add` | Graphs and their static facts; runs no kernel                       |
+| `src/plan/`                                        | `NativeExecutor`, `PreparedPlan`, the schedule walk          | Prepared execution; the only caller of the kernel dispatch          |
+| `src/error/`                                       | `Stage`, `Failure`, `ExpressionError`                        | Reporting a rejected expression; no recovery policy                 |
+| `src/polars_backend.rs`                            | Crate-private Polars module, `cfg(feature = "polars")`       | Wiring target for the pinned release; claims no capability          |
+| `crates/combobulate-kernel/src/elementwise_add.rs` | Verified I64 addition; one kernel per file                   | Called only through the facade's crate-private dispatch             |
+| `scripts/verus_kernel.py`                          | Pipeline that runs the kernel proof and its mutants          | Runs Verus; verdict rules live in its sibling module                |
+| `scripts/verus_kernel_verdicts.py`                 | Decides a proof verdict from one log                         | Reads a log and nothing else                                        |
+| `scripts/verus_kernel_identity.py`                 | The DL-14 executable identity tuple                          | States what a proof record is about; reads no file                  |
+| `scripts/docs_validation/trust_audit/`             | Trusted-item scanner behind the evidence gate                | The gate and the design check only                                  |
+| `scripts/docs_validation/kani_log/`                | Kani log parser behind the evidence gate                     | The gate's I/O shell only; the decision function is pure            |
+| `scripts/docs_validation/toolchain_profiles.py`    | Pin checker for `spec/toolchain-profiles.json`               | Derives pins; other checks read the record instead of the pin       |
+| `scripts/docs_validation/candidate_deferral.py`    | Guard against a tick outrunning a deferred candidate         | Reads the roadmap export and D07's dispositions only                |
 
 *Table 1: Workspace modules, roles, and re-use boundaries.*
 
@@ -994,20 +1068,20 @@ is inert with `merman-cli`.
 The sponsor, `leynos`, owns every governance module below; the right-hand
 column says when each is meant to shrink or go.
 
-| Module                                         | Role                                             | Retirement or hand-over                                  |
-| ---------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------- |
-| `scripts/export_roadmap.py`                    | Canonical roadmap to JSON export and drift check | Replaced when leynos/mapsplice#144 ships a native export |
-| `scripts/generate_decisions.py`                | Decision register rendering                      | Stays                                                    |
-| `scripts/check_evidence.py`                    | Command-line evidence admission                  | Stays; Rust replay of its rules in task 1.2.4            |
-| `scripts/docs_validation/contracts.py`         | Semantic contract and bet/task validation        | Stays                                                    |
-| `scripts/docs_validation/decisions.py`         | Register integrity and document consistency      | Stays                                                    |
-| `scripts/docs_validation/adr_naming.py`        | Canonical ADR filename and title-slug rule       | Stays                                                    |
-| `scripts/docs_validation/roadmap_status.py`    | Component satisfaction and task closure          | Stays                                                    |
-| `scripts/docs_validation/freeze.py`            | Base-revision freeze of accepted records         | Stays                                                    |
-| `scripts/docs_validation/evidence_gate.py`     | The pure admission gate                          | Reference model until the Rust replay in task 1.2.4      |
-| `scripts/docs_validation/contract_examples.py` | Documentation model of the semantic contracts    | Superseded by `rstest` replay in task 1.2.3              |
-| `scripts/docs_validation/grammar.py`           | Documentation model of the `comb!` corpus        | Deleted after the `trybuild` replay in task 2.3.1        |
-| `scripts/docs_validation/preregistration.py`   | Acceptance-control registration and outcomes     | Stays                                                    |
+| Module                                         | Role                                             | Retirement or hand-over                                                                                                                                                      |
+| ---------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/export_roadmap.py`                    | Canonical roadmap to JSON export and drift check | Replaced when leynos/mapsplice#144 ships a native export                                                                                                                     |
+| `scripts/generate_decisions.py`                | Decision register rendering                      | Stays                                                                                                                                                                        |
+| `scripts/check_evidence.py`                    | Command-line evidence admission                  | Stays; Rust replay of its rules in task 1.2.4                                                                                                                                |
+| `scripts/docs_validation/contracts.py`         | Semantic contract and bet/task validation        | Stays                                                                                                                                                                        |
+| `scripts/docs_validation/decisions.py`         | Register integrity and document consistency      | Stays                                                                                                                                                                        |
+| `scripts/docs_validation/adr_naming.py`        | Canonical ADR filename and title-slug rule       | Stays                                                                                                                                                                        |
+| `scripts/docs_validation/roadmap_status.py`    | Component satisfaction and task closure          | Stays                                                                                                                                                                        |
+| `scripts/docs_validation/freeze.py`            | Base-revision freeze of accepted records         | Stays                                                                                                                                                                        |
+| `scripts/docs_validation/evidence_gate.py`     | The pure admission gate                          | Reference model until the Rust replay in task 1.2.4                                                                                                                          |
+| `scripts/docs_validation/contract_examples.py` | Documentation model of the semantic contracts    | Stays: design-time model and seeded-mutation check for `make design-check`; implementation conformance moved to the Rust replay (`tests/semantic_examples.rs`) in task 1.2.3 |
+| `scripts/docs_validation/grammar.py`           | Documentation model of the `comb!` corpus        | Deleted after the `trybuild` replay in task 2.3.1                                                                                                                            |
+| `scripts/docs_validation/preregistration.py`   | Acceptance-control registration and outcomes     | Stays                                                                                                                                                                        |
 
 *Table 2: Governance modules, ownership, and retirement.*
 
@@ -1129,8 +1203,9 @@ the tagged-scalar `contract_cases` in `spec/examples.json` (`{"f64": "-0.0"}`,
 `{"f64_bits": "0x..."}`, `{"i64": "..."}`), evaluated by
 `scripts/docs_validation/contract_examples.py`, and the `comb!` corpus in
 `spec/macro-grammar.json`, recognized by `scripts/docs_validation/grammar.py`.
-Both models describe the contracts, not the Rust code; tasks 1.2.3 and 2.3.1
-replay them as `rstest` cases and `trybuild` fixtures, after which the grammar
+Both models describe the contracts, not the Rust code; task 1.2.3 has replayed
+the semantic contracts as `rstest` cases in `tests/semantic_examples.rs`, and
+task 2.3.1 replays the grammar as `trybuild` fixtures, after which the grammar
 recognizer is deleted. `spec/kernel-contract.schema.json` does not fit
 primitive contracts: it declares a native kernel's capabilities, layout, and
 evidence status for one implementation. A kernel contract's `outcomes` use the

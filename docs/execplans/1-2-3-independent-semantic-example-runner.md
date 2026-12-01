@@ -330,8 +330,8 @@ after EP-M3).
   fixture and in-memory controls; all 75 golden cases decode and round-trip.
 - [x] (2026-11-30) `EP-M2` Route identity on prepared plans and engines.
   `src/plan/route.rs` holds `ExecutorId`, `KernelId` and `Route`;
-  `NativeExecutor::id()` and `PreparedPlan::route()` are public; `kernel_of`
-  is an exhaustive match beside the engine's `run`. `make verus-kernel` passes
+  `NativeExecutor::id()` and `PreparedPlan::route()` are public; `kernel_of` is
+  an exhaustive match beside the engine's `run`. `make verus-kernel` passes
   unchanged (20 verified, every seeded mutant rejected).
 - [x] (2026-11-30) `EP-M3` SC-12 vertical slice: reference, harness, controls,
   property. 50 tests pass: 7 named replay rows, H-3 completeness with three
@@ -342,11 +342,25 @@ after EP-M3).
 - [x] (2026-11-30) `EP-M4` Reference port of the remaining contract families
   (M4a to M4c). The reference now evaluates SC-01 to SC-09, SC-11 and SC-12;
   `PENDING_CONTRACTS` is empty and asserted so. All 75 golden cases agree with
-  the reference; 119 replay tests and 21 reference unit tests pass.
-  **Budget overrun recorded**: code is 6,470 net lines against a 4,400
-  tolerance. See "Tolerances measured after EP-M4" under Outcomes.
-- [ ] `EP-M5` FACADE-1 absorption, consumer fixture, mutation evidence.
-- [ ] `EP-M6` Documentation, ADR-0013, completion record, roadmap tick.
+  the reference; 119 replay tests and 21 reference unit tests pass. **Budget
+  overrun recorded**: code is 6,470 net lines against a 4,400 tolerance. See
+  "Tolerances measured after EP-M4" under Outcomes.
+- [x] (2026-12-01) `EP-M5` FACADE-1 absorption and consumer fixture. The
+  refinement model's private `i128` helper is replaced by
+  `combobulate_reference::elementwise_add`, with FACADE-1's classification
+  unchanged (51 tests pass). The native consumer prints
+  `route: native.sequential [combobulate_kernel::elementwise_add::add_i64_into]`
+  through the public API, and its snapshot is updated (9 tests pass).
+- [ ] `EP-M5` mutation evidence (MUT-1): the `cargo-mutants` run is recorded
+  under Artefacts and notes.
+- [x] (2026-12-01) `EP-M6` Documentation, ADR-0013, completion record, roadmap
+  tick. ADR-0013 is written and ADR-0010 amended; the technical design, users'
+  guide, developers' guide (including a new `## Semantic-example replay`
+  section), repository layout, and contents index are updated; the 1.2.3
+  completion record is added with every artefact path resolving; task 1.2.3 is
+  ticked and `spec/roadmap.json` regenerated. `docs/validation-results.json` is
+  regenerated with `check_docs.py --write`. `make markdownlint`,
+  `make spelling`, `make nixie`, and both Python design-check suites pass.
 
 ## Surprises & discoveries
 
@@ -511,15 +525,15 @@ approval.
   lines, the checks move to a new `tests/workspace_reference_boundary.rs` added
   to both nextest filters.
 - DL-13. Decision: the reference crate's public surface is the approved type
-  list plus `AggregateOp`, `BinaryOp`, `Dtype`, `RefFailure`,
-  `elementwise_add`, `evaluate`, `is_registered_code` and
-  `registered_error_codes`. `Operation` carries its operands inside its
-  variants rather than in a separate operand field, so a case whose modifiers
-  contradict its operation cannot be built. Rationale: the plan's sketch marks
-  the operand and operation contents `/* ... */`, and a total representation of
-  the 27 operations needs the sub-enumerations to stay exhaustive without
-  stringly-typed data. The additions are test-only, `publish = false`, and no
-  shipped crate can name them (OIB-2).
+  list plus `AggregateOp`, `BinaryOp`, `Dtype`, `RefFailure`, `elementwise_add`,
+  `evaluate`, `is_registered_code` and `registered_error_codes`. `Operation`
+  carries its operands inside its variants rather than in a separate operand
+  field, so a case whose modifiers contradict its operation cannot be built.
+  Rationale: the plan's sketch marks the operand and operation contents
+  `/* ... */`, and a total representation of the 27 operations needs the
+  sub-enumerations to stay exhaustive without stringly-typed data. The
+  additions are test-only, `publish = false`, and no shipped crate can name
+  them (OIB-2).
 - DL-12. Decision: ADR-0013 records the independence boundary, the public
   route observation and the default-member change, and ADR-0010 receives an
   amendment banner and section stating that it governs the three *shipped*
@@ -544,18 +558,24 @@ files 47 code 6470 config 113 docs 0
 By area: reference crate 2,681; harness 2,900; facade route 389; boundary
 checks 587; public-surface test 17.
 
-| Category | Tolerance | Measured | Verdict |
-| --- | --- | --- | --- |
-| Files | 55 | 47 | within |
-| Code | 4,400 | 6,470 | **over by 2,070 (47%)** |
-| Configuration | 150 | 113 | within |
-| Documentation | 900 | 0 | within (EP-M6 outstanding) |
+| Category      | Tolerance | After EP-M4 | After EP-M6 | Verdict                 |
+| ------------- | --------- | ----------- | ----------- | ----------------------- |
+| Files         | 55        | 47          | 58          | **over by 3**           |
+| Code          | 4,400     | 6,470       | 6,501       | **over by 2,101 (48%)** |
+| Configuration | 150       | 113         | 133         | within                  |
+| Documentation | 900       | 0           | 323         | within                  |
+
+The final measurement, with every milestone complete, is
+`files 58 code 6501 config 133 docs 323`. The file count is over by three as
+well, which follows from keeping one module per responsibility: the reference's
+eleven contract families, the harness's eight modules, and the new ADR each sit
+in their own file.
 
 The code budget is exceeded. This is reported rather than absorbed: the owner
-requested unimplemented-change completion, and the overrun is a size signal, not
-a correctness or design failure. The two areas that overran their estimates are
-the reference crate (2,681 against an estimated 1,400 to 1,800) and the harness
-(2,900 against 1,000 to 1,200). Both overran for the same reason: the
+requested unimplemented-change completion, and the overrun is a size signal,
+not a correctness or design failure. The two areas that overran their estimates
+are the reference crate (2,681 against an estimated 1,400 to 1,800) and the
+harness (2,900 against 1,000 to 1,200). Both overran for the same reason: the
 repository's lint policy requires a doc comment on every item, private ones
 included, and every module states the contract reading it implements and the
 incorrect implementation each test rejects. That prose is roughly half of each
@@ -1043,13 +1063,13 @@ merge base with `origin/main`.
 The threshold is exceeded, and no SC-12 obligation needed a design change. The
 measurement by area:
 
-| Area | Net code lines |
-| --- | --- |
-| `crates/combobulate-reference` (schema, verdict, registry, SC-12) | 1,250 |
-| Facade route identity | 389 |
-| Harness (replay, controls, differential, report, BDD, decode) | 1,061 |
-| Boundary checks and fixtures | 587 |
-| Public-surface test | 17 |
+| Area                                                              | Net code lines |
+| ----------------------------------------------------------------- | -------------- |
+| `crates/combobulate-reference` (schema, verdict, registry, SC-12) | 1,250          |
+| Facade route identity                                             | 389            |
+| Harness (replay, controls, differential, report, BDD, decode)     | 1,061          |
+| Boundary checks and fixtures                                      | 587            |
+| Public-surface test                                               | 17             |
 
 Revised estimate for the port (EP-M4). The plan's survey priced the whole
 reference at 1,400 to 1,800 lines, of which the reusable half is already
@@ -1296,9 +1316,9 @@ $ cargo nextest run --no-default-features --test semantic_examples replay
      Summary    13 tests run: 11 passed, 2 failed
 ```
 
-Exactly the two overflow cases failed, both with
-`ValueWhereErrorExpected` rather than `Panicked`: the fault was caught by
-judging the value, not by crashing. The kernel was then restored, and
+Exactly the two overflow cases failed, both with `ValueWhereErrorExpected`
+rather than `Panicked`: the fault was caught by judging the value, not by
+crashing. The kernel was then restored, and
 `git diff --exit-code crates/combobulate-kernel` succeeded.
 
 Red and Green transcripts and the MUT-1 classification table are recorded here

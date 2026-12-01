@@ -16,11 +16,11 @@
 //! had become unnameable, so the parameters and return types are spelled out.
 
 use combobulate::{
-    AExpr, Array, Binary, Dtype, ExpressionError, Failure, NativeExecutor, OperationId,
-    PreparedPlan, Stage, Unary, add, identity,
+    AExpr, Array, Binary, Dtype, ExecutorId, ExpressionError, Failure, KernelId, NativeExecutor,
+    OperationId, PreparedPlan, Route, Stage, Unary, add, identity,
 };
 
-/// Runs the program's four phases and prints one line each.
+/// Runs the program's phases and prints one line each.
 fn main() {
     let input = Array::from_i64(vec![1_i64, 2, 3]);
     let right = Array::from_i64(vec![10, 20, 30]);
@@ -35,7 +35,35 @@ fn main() {
     let prepared = prepared(&executor, &input, &right);
     println!("collect: {:?}", executed(&prepared));
     println!("operation: {}", unary_id(&identity_operation()).name());
+    println!("route: {}", route_of(&prepared, &executor));
     report_stages(&executor);
+}
+
+/// The route the prepared plan reports, as a downstream consumer sees it.
+///
+/// The route is a facade value the caller names: [`Route`] and [`KernelId`] in
+/// signatures, [`ExecutorId`] for the engine, and the `Display` implementations
+/// for the rendered line. A consumer that could not name the route, or read its
+/// kernels, would fail to compile here.
+fn route_of(plan: &Result<PreparedPlan, ExpressionError>, engine: &NativeExecutor) -> String {
+    match plan.as_ref() {
+        Ok(prepared) => {
+            let route: Route = prepared.route();
+            // The engine and each kernel are read through their own accessors
+            // as well as rendered, so a consumer that could not name either
+            // would fail to compile here.
+            let executor: ExecutorId = route.executor();
+            let first: Option<KernelId> = route.kernels().first().copied();
+            assert_eq!(
+                first.map(KernelId::symbol),
+                Some("combobulate_kernel::elementwise_add::add_i64_into"),
+                "an executed addition names the verified kernel its step dispatches to"
+            );
+            format!("{executor} [{}]", first.map(KernelId::symbol).unwrap_or_default())
+        }
+        // A refusal has no plan, so only the engine can name the route.
+        Err(_) => engine.id().to_string(),
+    }
 }
 
 /// Applies the identity, starting from an [`Array`] and naming the [`Unary`].

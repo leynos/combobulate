@@ -9,6 +9,9 @@ its own Cargo invocation; and ToR Q3 is answered with a supported-toolchain set
 rather than a single minimum-supported Rust version (MSRV). Records D16 and
 resolves the candidate subjects CA3 (backend and cell separation) and CA5
 (shared semantic kernel) in the [decision register](../decision-register.md).
+Amended on 2026-11-30 to state that the crate count and the direction rules
+below govern the *shipped* crates, and that test-only crates sit outside that
+count: see [Amendments](#amendments).
 
 ## Date
 
@@ -104,7 +107,7 @@ success criterion, which requires a Polars-enabled build to exist and be gated.
 | Task success        | met              | met               | not met          |
 | Later `core` split  | forced early     | when needed       | when needed      |
 
-_Table 1: Comparison of the crate-boundary options._
+*Table 1: Comparison of the crate-boundary options.*
 
 ## Decision outcome
 
@@ -114,10 +117,12 @@ The kernel is `#![no_std]` without `alloc` and declares no dependency. Its one
 item in this task is `TargetFacts`, which reports the target's `usize` width as
 a constant evaluated for the compilation target, never the host's pointer width.
 
-The workspace has three crates. `combobulate` is the facade and workspace root
-package. `combobulate-kernel` is dependency-free. `combobulate-macros` is the
-procedural-macro crate. The Polars adapter is a crate-private module inside the
-facade, behind `cfg(feature = "polars")`.
+The workspace has three *shipped* crates. `combobulate` is the facade and
+workspace root package. `combobulate-kernel` is dependency-free.
+`combobulate-macros` is the procedural-macro crate. The Polars adapter is a
+crate-private module inside the facade, behind `cfg(feature = "polars")`. See
+[Amendments](#amendments) for the test-only crates that sit outside this count
+and do not change the one-way direction rule above.
 
 The facade's features are `default = ["macros", "polars"]`,
 `macros = ["dep:combobulate-macros"]`, and `polars = ["dep:polars"]`. The
@@ -279,3 +284,45 @@ AC-07's window again, so the focused target is the route a required gate takes.
 
 `spec/toolchain-profiles.json` still records four profiles, because a profile
 there pins a toolchain and neither single-feature build pins a different one.
+
+## Amendments
+
+2026-11-30: the crate count and the direction rules stated above are clarified
+as governing the *shipped* crates. Two test-only crates sit outside that count,
+and neither is on the facade's path:
+
+- `crates/combobulate-test-macros/`, added by task 1.2.2: attribute macros that
+  suppress lints triggered by fixture expansion. It is a dev-dependency of the
+  root package, is not re-exported, and is never a shipped dependency.
+- `crates/combobulate-reference/`, added by task 1.2.3: the independent
+  reference evaluator for the semantic contracts. It declares no dependency of
+  any kind, whether normal, build or dev, and is reachable only through the
+  root package's dev-dependency.
+
+Why an amendment rather than a new record: nothing above is reversed. The
+shipped closure still has one facade over a dependency-free kernel and a
+procedural-macro crate, and dependency edges among those still point one way.
+What the original text got wrong is the arithmetic of "the workspace has three
+crates", which task 1.2.2 had already contradicted before this record was
+amended. Stating the scope explicitly is what keeps a later reader from
+concluding that a test-only crate violates the boundary rather than being
+outside it.
+
+What changes in practice:
+
+- The one-way direction rule applies to `combobulate`, `combobulate-kernel` and
+  `combobulate-macros`, and to any future shipped crate.
+- A test-only crate may be named only by the root package with kind `dev`, and
+  no shipped crate may depend on one. `tests/workspace_reference_boundary.rs`
+  checks the reference's half of that rule; the same shape holds for the
+  test-macro crate by construction, because it is not a dependency of anything
+  else.
+- The reference crate joins the workspace `default-members`, so its unit tests
+  and lints run in `make test` and `make lint`. It remains `publish = false`.
+  Task 1.2.2 kept `combobulate-test-macros` outside `default-members`, which is
+  why its own targets are not selected by the gates; that difference is
+  deliberate and recorded in ADR-0013.
+
+The independence boundary itself, meaning why the oracle must be a separate
+crate and what makes it provably independent, is recorded in
+[ADR-0013](adr-0013-independent-reference-oracle-and-route-identity.md).

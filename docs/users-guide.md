@@ -165,6 +165,42 @@ An addition allocates one output buffer and leaves both operands unchanged. A
 failed addition publishes nothing: the destination is not handed back holding
 the positions that succeeded before the overflow.
 
+### Seeing which route ran
+
+A prepared plan reports the engine that will run it and the distinct kernel
+bodies its steps dispatch to, without executing the plan.
+`PreparedPlan::route()` reads the same schedule `execute()` runs, so a
+differential test cannot mistake a fallback for the route it meant to check.
+
+```rust
+use combobulate::{Array, NativeExecutor, add};
+
+let left = Array::from_i64(vec![1, 2, 3]);
+let right = Array::from_i64(vec![10, 20, 30]);
+let route = add()
+    .apply(&left.expr(), &right.expr())
+    .prepare(&NativeExecutor::sequential())?
+    .route();
+assert_eq!(
+    route.executor().name(),
+    "native.sequential",
+    "the only engine this release has"
+);
+let [kernel] = route.kernels() else {
+    panic!("one addition dispatches to one kernel body");
+};
+assert_eq!(
+    kernel.symbol(),
+    "combobulate_kernel::elementwise_add::add_i64_into",
+    "the addition step names the verified kernel body"
+);
+# Ok::<(), combobulate::ExpressionError>(())
+```
+
+`Route`, `ExecutorId`, and `KernelId` implement `Display`; rendering the route
+names the executor followed by its kernels, and a plan with no kernel renders
+the executor alone.
+
 ### Current limits
 
 - I64 vectors only. There are no other dtypes, no nulls, and no scalars.
@@ -172,6 +208,8 @@ the positions that succeeded before the overflow.
 - `identity` and elementwise `add` only; the `comb!` notation arrives in 2.3.1.
 - `NativeExecutor::sequential()` is the only executor: a minimal preview
   engine, not a backend choice.
+- `PreparedPlan::route()` reports only the engine and the distinct kernel
+  bodies a plan dispatches to; per-step explanation arrives with E006.
 - Intermediate buffers live until the execution ends; freeing them earlier is
   task 2.3.5.
 
