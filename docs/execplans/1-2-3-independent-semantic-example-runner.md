@@ -5,7 +5,7 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: APPROVED (2026-11-30). Implementation in progress.
+Status: COMPLETE (2026-12-01). All six milestones done; all gates green.
 
 Branch: `1-2-3-independent-semantic-example-runner`, cut from `main` at
 `bacad37`.

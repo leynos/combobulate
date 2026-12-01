@@ -149,7 +149,7 @@
         "docs/adrs/adr-0013-independent-reference-oracle-and-route-identity.md",
         "crates/combobulate-reference/Cargo.toml",
         "crates/combobulate-reference/src/lib.rs",
-        "src/plan/route.rs",
+        "src/plan/route/mod.rs",
         "tests/semantic_examples.rs",
         "tests/features/semantic_examples.feature",
         "docs/developers-guide.md#semantic-example-replay"
