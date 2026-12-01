@@ -204,11 +204,29 @@ fn assert_scanned_sources_are_clean(files: &[ReferenceFile]) {
 #[case::env_macro("const V: &str = env!(\"HOME\");", "env!")]
 #[case::spaced_include("fn f() { include ! (\"../x.rs\"); }", "include!")]
 #[case::spaced_path("#[ path = \"../../src/lib.rs\"] mod plan;", "#[path")]
+#[case::split_across_lines("const T: &str = include\n!(\"x\");", "include!")]
 fn forbidden_inclusions_are_reported(#[case] source: &str, #[case] token: &str) {
     let finding = reference_source::scan(source).join("; ");
     assert!(
         finding.contains(token),
         "the scan must reject {token}, got {finding:?}"
+    );
+}
+
+/// OIB-3 control: a `//` inside a string must not hide a later inclusion.
+///
+/// A comment stripper that scanned for `//` without tracking string literals
+/// would blank the rest of this line and lose the `include!` after it.
+#[test]
+fn a_url_in_a_string_does_not_hide_an_inclusion() {
+    let source = concat!(
+        "const URL: &str = \"https://example.invalid/a\"; ",
+        "const T: &str = include_str!(\"x\");\n",
+    );
+    let finding = reference_source::scan(source).join("; ");
+    assert!(
+        finding.contains("include_str!"),
+        "a `//` inside a string literal must not be read as a comment: {finding:?}"
     );
 }
 

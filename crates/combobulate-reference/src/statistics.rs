@@ -181,13 +181,16 @@ mod tests {
 
     #[test]
     fn a_variance_sums_from_the_right_so_rounding_matches_the_contract() {
-        // The lane's right sum is 0.0, so the mean is 0.0 and the squared
-        // deviations are 1e32, 1e32 and 1. A left sum would move the mean to
-        // 1/3 and every deviation with it.
+        // The lane's mean is 1/3 under either grouping, but the squared
+        // deviations 7.111…, 1.777… and 1.777… sum to `0x400c71c71c71c71c`
+        // from the right and to `0x400c71c71c71c71d` from the left, so this
+        // row rejects a forward walk. The `[1e16, -1e16, 1.0]` lane does not:
+        // its variance is identical either way, which is why that lane is used
+        // for the mean regression rather than here.
         let input = [
-            Scalar::F64(crate::numeric::bits_of(1e16)),
-            Scalar::F64(crate::numeric::bits_of(-1e16)),
-            Scalar::F64(crate::numeric::bits_of(1.0)),
+            Scalar::F64(crate::numeric::bits_of(3.0)),
+            Scalar::F64(crate::numeric::bits_of(-1.0)),
+            Scalar::F64(crate::numeric::bits_of(-1.0)),
         ];
         assert_eq!(
             evaluate(&Dispersion {
@@ -197,7 +200,7 @@ mod tests {
                 is_deviation: false,
             })
             .expect("a finite lane has a finite variance"),
-            Operand::Scalar(Scalar::F64(0x468a_4b9c_f15c_92c9)),
+            Operand::Scalar(Scalar::F64(0x400c_71c7_1c71_c71c)),
             "SC-11 states a right sum for the deviations as well as the mean"
         );
     }

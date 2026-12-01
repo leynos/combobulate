@@ -13,11 +13,11 @@
 //! are not losses.
 
 use combobulate_reference::{Operand, Operation};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::{
     decode::{DecodedCase, Expected},
-    scalar::{decode, encode, encode_i64_lane, encode_lane},
+    scalar::{encode, encode_i64_lane, encode_lane},
 };
 
 /// Encodes a decoded case back to the document's shape, canonically.
@@ -240,4 +240,64 @@ pub(crate) fn canonical_source(source: &Value) -> Value {
 }
 
 /// Canonicalises one scalar-bearing JSON value.
-fn canonical_scalar(value: &Value) -> Value { decode(value).map_or_else(|_| value.clone(), encode) }
+fn canonical_scalar(value: &Value) -> Value {
+    match value {
+        Value::Number(number) => number
+            .as_i64()
+            .map_or_else(|| value.clone(), |wide| json!({ "i64": wide.to_string() })),
+        Value::Object(tags) => canonical_tagged(tags).unwrap_or_else(|| value.clone()),
+        _ => value.clone(),
+    }
+}
+
+/// Canonicalises one single-tag object using `serde_json`'s own parsing.
+fn canonical_tagged(tags: &serde_json::Map<String, Value>) -> Option<Value> {
+    let [(tag, text)] = tags.iter().collect::<Vec<_>>()[..] else {
+        return None;
+    };
+    let content = text.as_str()?;
+    match tag.as_str() {
+        "i64" => content
+            .parse::<i64>()
+            .ok()
+            .map(|number| json!({ "i64": number.to_string() })),
+        "f64" => content
+            .parse::<f64>()
+            .ok()
+            .map(|number| json!({ "f64_bits": format!("0x{:016x}", number.to_bits()) })),
+        "f64_bits" => {
+            let digits = content.strip_prefix("0x").unwrap_or(content);
+            u64::from_str_radix(digits, 16)
+                .ok()
+                .map(|bits| json!({ "f64_bits": format!("0x{bits:016x}") }))
+        }
+        _ => None,
+    }
+}
+
+/// Collects every tag string of one kind from a document fragment.
+pub(crate) fn tag_strings(value: &Value, tag: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    collect_tags(value, tag, &mut found);
+    found
+}
+
+/// Walks `value`, appending every `tag` string it holds.
+fn collect_tags(value: &Value, tag: &str, found: &mut Vec<String>) {
+    match value {
+        Value::Object(tags) => {
+            if let Some(Value::String(text)) = tags.get(tag) {
+                found.push(text.clone());
+            }
+            for nested in tags.values() {
+                collect_tags(nested, tag, found);
+            }
+        }
+        Value::Array(items) => {
+            for nested in items {
+                collect_tags(nested, tag, found);
+            }
+        }
+        _ => (),
+    }
+}

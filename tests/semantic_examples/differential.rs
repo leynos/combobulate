@@ -147,7 +147,7 @@ struct Run {
 /// same function serves the production route and each mutant, which is what makes
 /// a control measure the property the production run measures. A fixed seed makes
 /// a failure reproducible.
-fn run_agreement(route: &dyn Fn(&Case) -> Observed, cases: u32, seed: u64) -> Run {
+fn run_agreement(route: &dyn Fn(&Case) -> Observation, cases: u32, seed: u64) -> Run {
     let config = ProptestConfig {
         cases,
         rng_seed: RngSeed::Fixed(seed),
@@ -162,7 +162,14 @@ fn run_agreement(route: &dyn Fn(&Case) -> Observed, cases: u32, seed: u64) -> Ru
         state.drawn += 1;
         state.reached.insert(classify(&lhs, &rhs));
         let case = case_for(&lhs, &rhs);
-        let observed = route(&case);
+        let observation = route(&case);
+        // The route is checked on every executed observation, not on a separate
+        // sample: a plan that silently changed engine or kernel must fail here.
+        if let Some(wrong) = wrong_route(&observation, lhs.as_slice(), rhs.as_slice()) {
+            state.disagreement.get_or_insert(wrong);
+            return Err(TestCaseError::fail("the route was not the expected one"));
+        }
+        let observed = observed_of(&observation);
         if evaluate(&case).judge(&observed).is_agreement() {
             state.agreed += 1;
             Ok(())
@@ -183,8 +190,21 @@ fn run_agreement(route: &dyn Fn(&Case) -> Observed, cases: u32, seed: u64) -> Ru
     run.into_inner()
 }
 
+/// Reports an executed observation whose route is not the expected one.
+fn wrong_route(observation: &Observation, lhs: &[i64], rhs: &[i64]) -> Option<String> {
+    let Observation::Ran { route, .. } = observation else {
+        return None;
+    };
+    (route.to_string() != EXPECTED_ROUTE)
+        .then(|| format!("{lhs:?} + {rhs:?} ran on {route}, not {EXPECTED_ROUTE}"))
+}
+
+/// The route an executed addition must report.
+const EXPECTED_ROUTE: &str =
+    "native.sequential [combobulate_kernel::elementwise_add::add_i64_into]";
+
 /// The production route's observation, as a function of the case.
-fn production(case: &Case) -> Observed { observed_of(&NativeSequential.observe(case)) }
+fn production(case: &Case) -> Observation { NativeSequential.observe(case) }
 
 /// The observation a route produced, for judging.
 fn observed_of(observation: &Observation) -> Observed {
@@ -247,7 +267,15 @@ fn every_generated_execution_names_the_verified_kernel() {
 /// property that had stopped discriminating fails its own control.
 #[test]
 fn the_agreement_property_rejects_the_wrapping_route() {
-    let wrapping = |case: &Case| wrapping_observation(case);
+    // The mutant keeps the real route and substitutes only the value, so the
+    // control measures the agreement property rather than the route check.
+    let wrapping = |case: &Case| match NativeSequential.observe(case) {
+        Observation::Ran { route, .. } => Observation::Ran {
+            route,
+            observed: wrapping_observation(case),
+        },
+        other => other,
+    };
     let run = run_agreement(&wrapping, 256, 0x5eed_1234);
     assert!(
         run.disagreement.is_some(),

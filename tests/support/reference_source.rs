@@ -112,32 +112,61 @@ fn has_rust_extension(name: &str) -> bool {
 /// // []
 /// ```
 pub(super) fn scan(source: &str) -> Vec<String> {
+    let code = strip_comments(source);
+    // Whitespace is removed from the whole text, not from one line at a time,
+    // because Rust lets a macro name and its `!` sit on different lines:
+    // `include\n!` is the same call as `include!`.
+    let compact: String = code
+        .chars()
+        .filter(|character| !character.is_whitespace())
+        .collect();
     let mut found = Vec::new();
-    for (index, line) in strip_comments(source).lines().enumerate() {
-        let compact: String = line
-            .chars()
-            .filter(|character| !character.is_whitespace())
-            .collect();
-        for token in FORBIDDEN_TOKENS {
-            let needle: String = token.chars().filter(|c| !c.is_whitespace()).collect();
-            if compact.contains(&needle) {
-                found.push(format!("{token} at line {}", index + 1));
-            }
+    for token in FORBIDDEN_TOKENS {
+        let needle: String = token.chars().filter(|c| !c.is_whitespace()).collect();
+        if let Some(offset) = compact.find(&needle) {
+            found.push(format!(
+                "{token} at line {}",
+                line_of(&code, compact_source_offset(&code, offset))
+            ));
         }
     }
     found
 }
 
-/// Removes line comments and block comments, preserving the line structure.
+/// The byte offset in `code` that the `position`-th compacted character came from.
+fn compact_source_offset(code: &str, position: usize) -> usize {
+    let mut seen = 0;
+    for (offset, character) in code.char_indices() {
+        if character.is_whitespace() {
+            continue;
+        }
+        if seen == position {
+            return offset;
+        }
+        seen += 1;
+    }
+    code.len()
+}
+
+/// The one-based line number `offset` falls on.
+fn line_of(code: &str, offset: usize) -> usize {
+    code.get(..offset)
+        .map_or(1, |prefix| prefix.lines().count().max(1))
+}
+
+/// Removes comments, leaving string and character literals untouched.
 ///
-/// Block comments are blanked rather than deleted so that a token after one on
-/// the same line is still scanned, and so every remaining token keeps its
-/// original line number.
+/// A `//` inside a string literal is part of the string, not the start of a
+/// comment. Treating it as one would blank the rest of the line and could hide
+/// an inclusion written after it, which is exactly what `"https://…"` followed
+/// by an `include!` would do.
 fn strip_comments(source: &str) -> String {
     let mut code = String::with_capacity(source.len());
     let mut characters = source.chars().peekable();
     while let Some(character) = characters.next() {
         match character {
+            '"' => copy_quoted(&mut characters, &mut code, '"'),
+            '\'' => copy_quoted(&mut characters, &mut code, '\''),
             '/' if characters.peek() == Some(&'/') => {
                 consume_line_comment(&mut characters, &mut code);
             }
@@ -151,9 +180,27 @@ fn strip_comments(source: &str) -> String {
     code
 }
 
+/// Copies a quoted literal verbatim, so its contents are never read as syntax.
+fn copy_quoted(
+    characters: &mut std::iter::Peekable<std::str::Chars<'_>>,
+    code: &mut String,
+    delimiter: char,
+) {
+    code.push(delimiter);
+    let mut escaped = false;
+    for character in characters.by_ref() {
+        code.push(character);
+        if escaped {
+            escaped = false;
+        } else if character == '\\' {
+            escaped = true;
+        } else if character == delimiter {
+            return;
+        }
+    }
+}
+
 /// Consumes a line comment, keeping the newline that ends it.
-///
-/// The newline is what keeps every following token on its original line.
 fn consume_line_comment(
     characters: &mut std::iter::Peekable<std::str::Chars<'_>>,
     code: &mut String,

@@ -21,8 +21,12 @@
 mod bdd;
 #[path = "semantic_examples/case_json.rs"]
 mod case_json;
+#[path = "semantic_examples/case_round_trip.rs"]
+mod case_round_trip;
 #[path = "semantic_examples/controls.rs"]
 mod controls;
+#[path = "semantic_examples/controls_negative.rs"]
+mod controls_negative;
 #[path = "semantic_examples/decode/mod.rs"]
 mod decode;
 #[path = "semantic_examples/differential.rs"]

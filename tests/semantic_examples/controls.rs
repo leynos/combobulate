@@ -21,11 +21,11 @@ use combobulate_reference::{Case, Judgement, Observed, Operand, Operation, evalu
 use super::{
     decode::{DecodedCase, read_examples},
     replay::recorded_observation,
-    route::{Declared, NativeSequential, Observation, RouteUnderTest, render, route_mismatch},
+    route::{Declared, NativeSequential, Observation, RouteUnderTest, route_mismatch},
 };
 
 /// Looks one case up in the live document.
-fn golden(id: &str) -> DecodedCase {
+pub(crate) fn golden(id: &str) -> DecodedCase {
     let cases = read_examples().expect("the golden-case document must decode");
     let missing = format!("{id} must appear in the golden-case document");
     cases
@@ -35,7 +35,7 @@ fn golden(id: &str) -> DecodedCase {
 }
 
 /// Judges one case's recorded expectation against the reference.
-fn judge_recorded(case: &DecodedCase) -> Judgement {
+pub(crate) fn judge_recorded(case: &DecodedCase) -> Judgement {
     evaluate(&case.case).judge(&recorded_observation(case))
 }
 
@@ -154,56 +154,6 @@ fn the_production_route_reports_its_own_declaration() {
     }
 }
 
-/// NC-5: a route that fails every case fails every value case.
-///
-/// This is TDD §17.2's always-`Err` witness: an implementation that never
-/// succeeds cannot pass a success expectation, however plausible its failure.
-#[test]
-fn an_always_failing_route_fails_the_value_cases() {
-    let failing = AlwaysFails;
-    for id in ["EX89", "EX90", "EX91"] {
-        let case = golden(id);
-        let observation = failing.observe(&case.case);
-        let observed = observed_of(&observation);
-        let judgement = evaluate(&case.case).judge(&observed);
-        assert!(
-            matches!(judgement, Judgement::ErrorWhereValueExpected { .. }),
-            "{id} requires a value, so an always-failing route must fail it, got {judgement}"
-        );
-    }
-}
-
-/// NC-5: the always-failing route is judged on what it actually reports.
-///
-/// The route answers `IntegerOverflow at position 0` whatever the case asks
-/// for, so it agrees only with the case that requirement names, and every other
-/// required-error case must fail with `ErrorMismatch`. Judging a separately
-/// constructed error instead would show nothing about the adapter.
-#[test]
-fn an_always_failing_route_is_judged_on_its_own_observation() {
-    let failing = AlwaysFails;
-    let agreed = ["EX93"];
-    for id in ["EX92", "EX93", "EX94", "EX95"] {
-        let case = golden(id);
-        let observed = observed_of(&failing.observe(&case.case));
-        let judgement = evaluate(&case.case).judge(&observed);
-        if agreed.contains(&id) {
-            assert_eq!(
-                judgement,
-                Judgement::Agrees,
-                "{id} requires IntegerOverflow at position 0, which is exactly what the route \
-                 reports, so it must agree"
-            );
-        } else {
-            assert!(
-                matches!(judgement, Judgement::ErrorMismatch { .. }),
-                "{id} must fail with an error mismatch, because the route reports the same \
-                 failure for every case rather than the one {id} requires; got {judgement}"
-            );
-        }
-    }
-}
-
 /// The observation the wrapping defect produces for one case.
 ///
 /// It exists so the differential property's control can reuse exactly the
@@ -217,7 +167,7 @@ pub(crate) fn wrapping_observation(case: &Case) -> Observed {
 }
 
 /// The observed value or failure of an observation, for judging.
-fn observed_of(observation: &Observation) -> Observed {
+pub(crate) fn observed_of(observation: &Observation) -> Observed {
     match observation {
         Observation::Ran { observed, .. } | Observation::Refused { observed, .. } => {
             observed.clone()
@@ -227,7 +177,7 @@ fn observed_of(observation: &Observation) -> Observed {
 }
 
 /// The sums a wrapping addition would produce for a case's operands.
-fn wrapping_sums(case: &Case) -> Vec<i64> {
+pub(crate) fn wrapping_sums(case: &Case) -> Vec<i64> {
     let Operation::ElementwiseAdd { lhs, rhs } = case.operation() else {
         panic!("only elementwise addition has wrapping sums");
     };
@@ -329,57 +279,4 @@ fn misreported_route() -> combobulate::Route {
         .prepare(&combobulate::NativeExecutor::sequential())
         .expect("an input prepares");
     plan.route()
-}
-
-/// A route that reports the same failure for every case.
-struct AlwaysFails;
-
-impl RouteUnderTest for AlwaysFails {
-    fn declared(&self, case: &Case) -> Declared { NativeSequential.declared(case) }
-
-    fn observe(&self, _case: &Case) -> Observation {
-        Observation::Refused {
-            executor: combobulate::NativeExecutor::sequential().id(),
-            observed: Observed::error_at("IntegerOverflow", 0),
-        }
-    }
-}
-
-/// The control's own declaration renders the way the production route does.
-#[test]
-fn a_declaration_renders_like_the_library_route() {
-    let case = golden("EX89");
-    let declared = NativeSequential.declared(&case.case);
-    assert_eq!(
-        declared.describe(),
-        render(declared.executor, &declared.kernels),
-        "the declaration's rendering must be the one the mismatch diagnostic uses"
-    );
-    assert_eq!(
-        declared.describe(),
-        "native.sequential [combobulate_kernel::elementwise_add::add_i64_into]",
-        "an evaluable case declares the engine and the kernel its addition dispatches to"
-    );
-    let refused = NativeSequential.declared(&golden("EX94").case);
-    assert_eq!(
-        refused.describe(),
-        "native.sequential",
-        "a case refused at preparation declares no kernel"
-    );
-}
-
-/// NC-1: the reference judges the wrapping sums differently from the contract.
-#[test]
-fn the_reference_disagrees_with_a_wrapping_result() {
-    let case = golden("EX92");
-    let judgement = judge_recorded(&case);
-    assert!(
-        judgement.is_agreement(),
-        "the recorded expectation of EX92 must agree with the reference"
-    );
-    assert_ne!(
-        evaluate(&case.case).judge(&Observed::Value(Operand::I64s(wrapping_sums(&case.case)))),
-        Judgement::Agrees,
-        "the wrapping sums must never agree with EX92's expectation"
-    );
 }
