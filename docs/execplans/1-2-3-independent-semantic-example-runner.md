@@ -534,8 +534,8 @@ approval.
   of the same bits reproduces them in general; requiring string equality would
   demand reimplementing `repr`, which models the documentation tool rather than
   the contract. Comparing the denoted value is strictly stronger for meaning:
-  it would catch a changed digit, a lost sign, or a normalized NaN payload.
-  The `i64` and `f64_bits` tags carry exact strings because those are the forms
+  it would catch a changed digit, a lost sign, or a normalized NaN payload. The
+  `i64` and `f64_bits` tags carry exact strings because those are the forms
   where truncation is possible and where the string *is* the value.
 - DL-13. Decision: the reference crate's public surface is the approved type
   list plus `AggregateOp`, `BinaryOp`, `Dtype`, `RefFailure`, `elementwise_add`,
