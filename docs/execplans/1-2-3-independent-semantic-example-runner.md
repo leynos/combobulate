@@ -5,7 +5,8 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: COMPLETE (2026-12-01). All six milestones done; all gates green.
+Status: COMPLETE (2026-12-01). All six milestones done, all hosted checks
+green, and one sponsor-owned governance escalation recorded under Outcomes.
 
 Branch: `1-2-3-independent-semantic-example-runner`, cut from `main` at
 `bacad37`.
@@ -546,6 +547,31 @@ approval.
   allowed by the documentation style guide. Keeping the Python model is a Table
   2 matter, not an ADR. No decision-register entry is added; ADR-0013 is
   accepted by plan approval, as ADR-0012 was.
+
+### Open escalation: tolerance and interface gates (sponsor-owned)
+
+The 2026-12-01 ExecPlan completeness assessment recorded three governance
+points that implementation cannot settle for itself. They are recorded here as
+an open escalation rather than as satisfied gates.
+
+1. **Decision gate G1.** Measured after EP-M3 at 3,200 net code lines against
+   the gate's 1,800 threshold. The measurement, the per-area breakdown and a
+   revised estimate are in the G1 record above. Implementation continued
+   because the overrun is a budget signal, not a correctness or design blocker,
+   and the alternative left 68 of 75 cases unreplayed. That continuation is the
+   report the gate asks for; approving it is the sponsor's decision.
+2. **Tolerances.** Final measurement `files 58 code 6501 config 133 docs 323`
+   against `55 / 4400 / 150 / 900`. The files and code categories are over. The
+   measurement and its causes are in "Tolerances measured after EP-M4".
+3. **Interface.** `KernelId::add()` is a public constructor beyond the items
+   listed in "Interfaces and dependencies". It exists because the route tests
+   and the harness need a `KernelId` value without constructing a plan, and
+   `KernelId`'s fields are private. Removing it would mean exposing the fields
+   instead, which is a larger surface.
+
+Owner: the repository maintainer. Next action: approve each as an expansion, or
+direct the corresponding scope change. No code change is blocked on the
+decision; the merge is.
 
 ## Outcomes & retrospective
 
