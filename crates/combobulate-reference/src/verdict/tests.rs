@@ -52,6 +52,8 @@ fn an_error_expectation_rejects_a_reported_value() {
     assert_eq!(
         judged,
         Judgement::ValueWhereErrorExpected {
+            expected_code: "IntegerOverflow".to_owned(),
+            expected_position: Some(0),
             actual: Operand::I64s(vec![0]),
         },
         "an error expectation must report the value it met instead of a failure"
@@ -137,9 +139,11 @@ fn every_judgement_renders_its_reason() {
         ),
         (
             Judgement::ValueWhereErrorExpected {
+                expected_code: "IntegerOverflow".to_owned(),
+                expected_position: None,
                 actual: Operand::Scalar(Scalar::F64(0x8000_0000_0000_0000)),
             },
-            "ValueWhereErrorExpected: expected a failure, got F64(0x8000000000000000)",
+            "ValueWhereErrorExpected: expected IntegerOverflow, got F64(0x8000000000000000)",
         ),
         (
             Judgement::ErrorMismatch {

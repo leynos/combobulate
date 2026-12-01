@@ -91,8 +91,10 @@ impl Verdict {
                     position: *position,
                 }
             }
-            (Expectation::Error { .. }, Observed::Value(actual)) => {
+            (Expectation::Error { code, position }, Observed::Value(actual)) => {
                 Judgement::ValueWhereErrorExpected {
+                    expected_code: code.clone(),
+                    expected_position: *position,
                     actual: actual.clone(),
                 }
             }
@@ -174,6 +176,10 @@ pub enum Judgement {
     },
     /// The contract requires a value and the route reported a failure.
     ValueWhereErrorExpected {
+        /// The code the contract requires.
+        expected_code: String,
+        /// The position the contract requires, if any.
+        expected_position: Option<usize>,
         /// The value the route produced instead of the required failure.
         actual: Operand,
     },
@@ -227,8 +233,17 @@ impl Display for Judgement {
                 code,
                 position,
             } => write_error_where_value(formatter, expected, code, *position),
-            Self::ValueWhereErrorExpected { actual } => {
-                formatter.write_str("ValueWhereErrorExpected: expected a failure, got ")?;
+            Self::ValueWhereErrorExpected {
+                expected_code,
+                expected_position,
+                actual,
+            } => {
+                write!(
+                    formatter,
+                    "ValueWhereErrorExpected: expected {expected_code}"
+                )?;
+                write_position(formatter, *expected_position)?;
+                formatter.write_str(", got ")?;
                 write_operand(formatter, actual)
             }
             Self::ErrorMismatch {

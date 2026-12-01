@@ -161,73 +161,134 @@ fn line_of(code: &str, offset: usize) -> usize {
 /// an inclusion written after it, which is exactly what `"https://…"` followed
 /// by an `include!` would do.
 fn strip_comments(source: &str) -> String {
+    let characters: Vec<char> = source.chars().collect();
     let mut code = String::with_capacity(source.len());
-    let mut characters = source.chars().peekable();
-    while let Some(character) = characters.next() {
+    let mut index = 0;
+    while index < characters.len() {
+        let Some(&character) = characters.get(index) else {
+            break;
+        };
+        if let Some(end) = raw_string_end(&characters, index) {
+            let literal: String = characters
+                .get(index..end)
+                .unwrap_or_default()
+                .iter()
+                .collect();
+            code.push_str(&literal);
+            index = end;
+            continue;
+        }
         match character {
-            '"' => copy_quoted(&mut characters, &mut code, '"'),
-            '\'' => copy_quoted(&mut characters, &mut code, '\''),
-            '/' if characters.peek() == Some(&'/') => {
-                consume_line_comment(&mut characters, &mut code);
+            '"' => index = copy_quoted(&characters, index, &mut code, '"'),
+            '\'' => index = copy_quoted(&characters, index, &mut code, '\''),
+            '/' if characters.get(index + 1) == Some(&'/') => {
+                index = consume_line_comment(&characters, index, &mut code);
             }
-            '/' if characters.peek() == Some(&'*') => {
-                characters.next();
-                consume_block_comment(&mut characters, &mut code);
+            '/' if characters.get(index + 1) == Some(&'*') => {
+                index = consume_block_comment(&characters, index + 2, &mut code);
             }
-            other => code.push(other),
+            other => {
+                code.push(other);
+                index += 1;
+            }
         }
     }
     code
 }
 
-/// Copies a quoted literal verbatim, so its contents are never read as syntax.
-fn copy_quoted(
-    characters: &mut std::iter::Peekable<std::str::Chars<'_>>,
-    code: &mut String,
-    delimiter: char,
-) {
-    code.push(delimiter);
+/// The index just past a raw string starting at `index`, if one does.
+///
+/// A raw string has no escapes, so an inner `"` is ordinary text until the
+/// closing `"` followed by the same number of `#` characters. Treating its first
+/// inner quote as the end would leave the rest of the literal to be read as
+/// syntax — and a `//` in it would then hide an inclusion after it.
+fn raw_string_end(characters: &[char], index: usize) -> Option<usize> {
+    let mut cursor = index;
+    if characters.get(cursor) == Some(&'b') {
+        cursor += 1;
+    }
+    if characters.get(cursor) != Some(&'r') {
+        return None;
+    }
+    cursor += 1;
+    let mut hashes = 0;
+    while characters.get(cursor) == Some(&'#') {
+        hashes += 1;
+        cursor += 1;
+    }
+    if characters.get(cursor) != Some(&'"') {
+        return None;
+    }
+    cursor += 1;
+    while cursor < characters.len() {
+        if characters.get(cursor) == Some(&'"') {
+            let mut closing = 0;
+            while characters.get(cursor + 1 + closing) == Some(&'#') {
+                closing += 1;
+            }
+            if closing >= hashes {
+                return Some(cursor + 1 + hashes);
+            }
+        }
+        cursor += 1;
+    }
+    Some(characters.len())
+}
+
+/// Copies a quoted literal verbatim, returning the index after its close.
+fn copy_quoted(characters: &[char], index: usize, code: &mut String, delimiter: char) -> usize {
+    let mut cursor = index;
+    code.push(characters.get(cursor).copied().unwrap_or(delimiter));
+    cursor += 1;
     let mut escaped = false;
-    for character in characters.by_ref() {
+    while cursor < characters.len() {
+        let Some(&character) = characters.get(cursor) else {
+            break;
+        };
         code.push(character);
+        cursor += 1;
         if escaped {
             escaped = false;
         } else if character == '\\' {
             escaped = true;
         } else if character == delimiter {
-            return;
+            return cursor;
         }
     }
+    cursor
 }
 
-/// Consumes a line comment, keeping the newline that ends it.
-fn consume_line_comment(
-    characters: &mut std::iter::Peekable<std::str::Chars<'_>>,
-    code: &mut String,
-) {
-    for skipped in characters.by_ref() {
-        if skipped == '\n' {
+/// Skips a line comment, returning the index after it and keeping its newline.
+fn consume_line_comment(characters: &[char], index: usize, code: &mut String) -> usize {
+    let mut cursor = index + 2;
+    while cursor < characters.len() {
+        if characters.get(cursor) == Some(&'\n') {
             code.push('\n');
-            return;
+            return cursor + 1;
         }
+        cursor += 1;
     }
+    cursor
 }
 
-/// Consumes a block comment, keeping each newline inside it.
-fn consume_block_comment(
-    characters: &mut std::iter::Peekable<std::str::Chars<'_>>,
-    code: &mut String,
-) {
+/// Skips a block comment, returning the index after it and keeping newlines.
+fn consume_block_comment(characters: &[char], index: usize, code: &mut String) -> usize {
+    let mut cursor = index;
     let mut previous = '\0';
-    for skipped in characters.by_ref() {
-        if previous == '*' && skipped == '/' {
-            return;
+    while cursor < characters.len() {
+        let Some(&character) = characters.get(cursor) else {
+            break;
+        };
+        cursor += 1;
+        if previous == '*' && character == '/' {
+            return cursor;
         }
-        if skipped == '\n' {
+        if character == '\n' {
             code.push('\n');
         }
-        previous = skipped;
+        previous = character;
     }
+    cursor
 }
 
 /// Returns every file whose source uses a forbidden token.

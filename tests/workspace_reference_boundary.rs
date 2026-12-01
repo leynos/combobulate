@@ -230,6 +230,24 @@ fn a_url_in_a_string_does_not_hide_an_inclusion() {
     );
 }
 
+/// OIB-3 control: a raw string's inner quote must not end the literal.
+///
+/// A lexer that ends a quoted literal at its first `"` would read the rest of
+/// this raw string as syntax, take its `//` as a comment, and lose the
+/// `include_str!` after it.
+#[test]
+fn a_raw_string_does_not_hide_an_inclusion() {
+    let source = concat!(
+        "const S: &str = r#\"hello \" // still a string\"#; ",
+        "const T: &str = include_str!(\"x\");\n",
+    );
+    let finding = reference_source::scan(source).join("; ");
+    assert!(
+        finding.contains("include_str!"),
+        "a raw string's inner quote must not end the literal: {finding:?}"
+    );
+}
+
 /// OIB-3 control: ordinary reference code with none of the tokens is accepted.
 ///
 /// The crate writes names that merely share a prefix — `included`, `inclusive` —

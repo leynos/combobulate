@@ -527,6 +527,16 @@ approval.
   `nested-cargo` group, and holds the metadata fixtures. If it would pass 400
   lines, the checks move to a new `tests/workspace_reference_boundary.rs` added
   to both nextest filters.
+- DL-14. Decision: H-5's "tagged strings equal exactly" applies to the `i64`
+  and `f64_bits` tags, and a decimal `f64` tag is compared by the binary64
+  value it denotes. Rationale: the document's decimal F64 spellings are Python's
+  `repr` output (`1e+16`, `9007199254740992.0`, `inf`), and no Rust formatting
+  of the same bits reproduces them in general; requiring string equality would
+  demand reimplementing `repr`, which models the documentation tool rather than
+  the contract. Comparing the denoted value is strictly stronger for meaning:
+  it would catch a changed digit, a lost sign, or a normalized NaN payload.
+  The `i64` and `f64_bits` tags carry exact strings because those are the forms
+  where truncation is possible and where the string *is* the value.
 - DL-13. Decision: the reference crate's public surface is the approved type
   list plus `AggregateOp`, `BinaryOp`, `Dtype`, `RefFailure`, `elementwise_add`,
   `evaluate`, `is_registered_code` and `registered_error_codes`. `Operation`
@@ -887,9 +897,10 @@ algorithmic-diversity constraint and review cover that, with a source scan for
   several overflowing positions are each reached at least once per run. The
   seeded control runs the same property against the wrapping mutant route with
   a fixed-seed `TestRunner` and requires a failure.
-- H-5 (decoding is lossless). Every decoded case re-encodes to a value
-  structurally equal to its source JSON, with tagged strings equal exactly.
-  Error expectations parse with the strict grammar
+- H-5 (decoding is lossless). Every decoded case re-encodes to the source
+  document's structure, field for field, with `i64` and `f64_bits` tag
+  *strings* equal exactly and every decimal `f64` tag compared by the binary64
+  value it denotes (DL-14). Error expectations parse with the strict grammar
   `^([A-Za-z]+)( at position ([0-9]+))?$`, and the code must be registered in
   `spec/semantic-contracts.json`. Non-vacuity: altering one digit of a wide I64
   in a fixture copy breaks the round trip, and an unregistered code or

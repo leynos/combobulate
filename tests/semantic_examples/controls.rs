@@ -57,12 +57,45 @@ fn a_wrapping_route_fails_the_overflow_cases() {
         assert_eq!(
             judgement,
             Judgement::ValueWhereErrorExpected {
+                expected_code: "IntegerOverflow".to_owned(),
+                expected_position: Some(position),
                 actual: Operand::I64s(wrapping_sums(&case.case)),
             },
             "{id} must fail because the route produced the wrapping sums where the contract \
              requires IntegerOverflow at position {position}"
         );
+        // The judgement must name the *required* position, so a harness that
+        // dropped it could not distinguish EX92 from EX93.
+        let Judgement::ValueWhereErrorExpected {
+            expected_code,
+            expected_position,
+            ..
+        } = judgement
+        else {
+            panic!("{id} must be judged as a value where an error was expected");
+        };
+        assert_eq!(
+            (expected_code.as_str(), expected_position),
+            ("IntegerOverflow", Some(position)),
+            "{id} must name the overflow position the contract requires"
+        );
     }
+    // The failing set must be *exactly* these two: a control that broke a case
+    // the defect cannot reach would not show that the harness localises it.
+    let failing: Vec<&str> = ["EX89", "EX90", "EX91", "EX92", "EX93", "EX94", "EX95"]
+        .into_iter()
+        .filter(|id| {
+            let case = golden(id);
+            let observed = observed_of(&wrapping.observe(&case.case));
+            !evaluate(&case.case).judge(&observed).is_agreement()
+        })
+        .collect();
+    assert_eq!(
+        failing,
+        ["EX92", "EX93"],
+        "the wrapping defect can only change the two overflowing cases, so those are the only \
+         cases it may fail"
+    );
 }
 
 /// NC-1: a route that perturbs one sum fails only the cases it can affect.
@@ -128,13 +161,27 @@ fn the_wrapping_control_produces_the_wrapping_sums() {
 #[test]
 fn a_misreporting_route_produces_a_route_mismatch() {
     let liar = MisreportingRoute;
-    let case = golden("EX89");
-    let observation = liar.observe(&case.case);
-    let declared = liar.declared(&case.case);
-    let mismatch = route_mismatch(&declared, &observation);
-    assert!(
-        matches!(mismatch, Some(Judgement::RouteMismatch { .. })),
-        "a route that misreports itself must produce a route mismatch, got {mismatch:?}"
+    // Every case the route executes must be rejected, not just the first one:
+    // the comparison has to be applied wherever a route is observed.
+    let mut executed = 0;
+    for id in ["EX89", "EX90", "EX91", "EX92", "EX93"] {
+        let case = golden(id);
+        let observation = liar.observe(&case.case);
+        assert!(
+            matches!(observation, Observation::Ran { .. }),
+            "{id} must execute for the misreport to be observable"
+        );
+        executed += 1;
+        let declared = liar.declared(&case.case);
+        let mismatch = route_mismatch(&declared, &observation);
+        assert!(
+            matches!(mismatch, Some(Judgement::RouteMismatch { .. })),
+            "{id}: a route that misreports itself must produce a route mismatch, got {mismatch:?}"
+        );
+    }
+    assert_eq!(
+        executed, 5,
+        "all five evaluable SC-12 cases must be checked"
     );
 }
 
