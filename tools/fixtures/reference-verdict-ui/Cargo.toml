@@ -1,0 +1,16 @@
+# nested-cargo-allow: manifest an oracle-boundary fixture: `tests/reference_oracle_ui.rs`
+# builds it from the root suite and requires the build to fail, so the fixture must
+# stay its own workspace rather than inherit the repository's gate selection.
+[package]
+name = "reference-verdict-ui"
+version = "0.1.0"
+edition = "2024"
+license = "ISC"
+publish = false
+
+[workspace]
+
+# The whole point of the fixture is that `src/main.rs` does not compile: it tries
+# to build a `Verdict` without going through `evaluate`, which OIB-4 forbids.
+[dependencies]
+combobulate-reference = { path = "../../../crates/combobulate-reference" }

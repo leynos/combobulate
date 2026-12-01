@@ -72,6 +72,47 @@ spend the AC-07 budget, so the pull-request lane runs `make test-profiles`,
 which builds only the `build_profiles` target under each of them, as the last
 step of `polars-test`.
 
+## Route identity
+
+`PreparedPlan::route()` reports the engine a prepared plan will run on and the
+distinct kernel bodies its steps dispatch to, without executing the plan:
+
+```rust
+use combobulate::{Array, NativeExecutor, add};
+
+let left = Array::from_i64(vec![1, 2, 3]);
+let right = Array::from_i64(vec![10, 20, 30]);
+let route = add()
+    .apply(&left.expr(), &right.expr())
+    .prepare(&NativeExecutor::sequential())?
+    .route();
+assert_eq!(route.executor().name(), "native.sequential");
+let [kernel] = route.kernels() else {
+    panic!("one addition dispatches to one kernel body");
+};
+assert_eq!(
+    kernel.symbol(),
+    "combobulate_kernel::elementwise_add::add_i64_into"
+);
+# Ok::<(), combobulate::ExpressionError>(())
+```
+
+The new items are `PreparedPlan::route()`, `NativeExecutor::id()`, and the types
+`Route`, `ExecutorId` and `KernelId`. `NativeExecutor::id()` exists because an
+expression refused at preparation never produces a plan, so only the engine can
+name itself for that case. All three types implement `Display`; rendering a
+route names the executor followed by its kernels, and a plan with no kernel
+renders the executor alone.
+
+`KernelId::symbol()` returns the kernel function's crate path on purpose. It is
+the identity the Verus provenance record binds ([ADR-0013][adr-0013]), so a
+route report and a proof record name the same executable body, and it may
+change before 1.0.
+
+The observation reports only the engine and the distinct kernels. Per-step
+explanation arrives with E006. Nothing in this change alters the behaviour of
+an existing operation, error or diagnostic.
+
 ## The trust-audit command
 
 `scripts/trust_audit.py` reports every trusted item in Rust sources, in the
@@ -115,3 +156,5 @@ Verus has no adapter yet, so its records remain self-reported.
   three now iterate the profiles rather than building one.
 
 [adr-0005]: adrs/adr-0005-pre-1-0-api-and-proof-interface-policy.md
+
+[adr-0013]: adrs/adr-0013-independent-reference-oracle-and-route-identity.md

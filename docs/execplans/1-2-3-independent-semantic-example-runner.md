@@ -824,7 +824,16 @@ algorithmic-diversity constraint and review cover that, with a source scan for
   function is also run on an in-memory source string containing
   `include!("../x.rs")` and must reject it.
 - OIB-4. Discharged by Rust privacy (AXIOM-2); the rustdoc of `Verdict`
-  states it. No compile-fail fixture: it would test the compiler.
+  states it, and `tests/reference_oracle_ui.rs` observes it from outside the
+  crate. That test builds `tools/fixtures/reference-verdict-ui`, a program
+  which calls the crate-private constructor and must fail with `E0624`. The
+  plan originally recorded no compile-fail fixture on the ground that it would
+  only test the compiler; the fixture is added because the repository's
+  `AGENTS.md` requires a compile-time test for a compile-fail contract, and
+  because it is cheap here: the reference crate declares no dependency, so the
+  nested build compiles one small crate rather than the root dev-dependency
+  graph that made a root `trybuild` case the `[>8160s]` hazard recorded in
+  `tests/cardinality_probe_ui.rs`.
 - H-1 (reference agrees with the golden cases). For all 75 cases,
   `ref(c) = exp(c)`, bit-exact. Method: one `rstest` case per golden case
   (`replays_contract_case`). Artefacts: `tests/semantic_examples.rs`,

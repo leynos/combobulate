@@ -117,12 +117,10 @@ The kernel is `#![no_std]` without `alloc` and declares no dependency. Its one
 item in this task is `TargetFacts`, which reports the target's `usize` width as
 a constant evaluated for the compilation target, never the host's pointer width.
 
-The workspace has three *shipped* crates. `combobulate` is the facade and
-workspace root package. `combobulate-kernel` is dependency-free.
-`combobulate-macros` is the procedural-macro crate. The Polars adapter is a
-crate-private module inside the facade, behind `cfg(feature = "polars")`. See
-[Amendments](#amendments) for the test-only crates that sit outside this count
-and do not change the one-way direction rule above.
+The workspace has three crates. `combobulate` is the facade and workspace root
+package. `combobulate-kernel` is dependency-free. `combobulate-macros` is the
+procedural-macro crate. The Polars adapter is a crate-private module inside the
+facade, behind `cfg(feature = "polars")`.
 
 The facade's features are `default = ["macros", "polars"]`,
 `macros = ["dep:combobulate-macros"]`, and `polars = ["dep:polars"]`. The
