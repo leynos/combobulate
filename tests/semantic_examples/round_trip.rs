@@ -18,6 +18,7 @@ use rstest::rstest;
 use serde_json::{Value, json};
 
 use super::{
+    case_json::{canonical_source, encode_case},
     decode::{DecodedCase, Expected, decode_document, read_examples},
     scalar::{decode, decode_lane, encode, encode_i64_lane},
 };
@@ -265,4 +266,97 @@ fn document_with_expectation(expectation: &Value) -> Value {
         case.insert(key.clone(), value.clone());
     }
     document
+}
+
+/// H-5: every decoded case re-encodes to the document's own shape.
+///
+/// `encode_case` is built from the typed case alone, and `canonical_source` from
+/// the raw document alone, so agreement means the decoder carried every operand
+/// and modifier across rather than only the expectation.
+#[test]
+fn decoded_cases_re_encode_to_their_source() {
+    let root = cap_std::fs_utf8::Dir::open_ambient_dir(
+        camino::Utf8Path::new(env!("CARGO_MANIFEST_DIR")),
+        cap_std::ambient_authority(),
+    )
+    .expect("the repository root must be openable");
+    let text = root
+        .read_to_string("spec/examples.json")
+        .expect("the golden-case document must be readable");
+    let document: Value = serde_json::from_str(&text).expect("the document must be valid JSON");
+    let sources = document
+        .get("contract_cases")
+        .and_then(Value::as_array)
+        .expect("the document must hold a contract_cases array");
+    let decoded = read_examples().expect("the golden-case document must decode");
+
+    assert_eq!(
+        sources.len(),
+        decoded.len(),
+        "every source case must have exactly one decoded case"
+    );
+    for (source, case) in sources.iter().zip(&decoded) {
+        assert_eq!(
+            encode_case(case),
+            canonical_source(source),
+            "{}: the decoded case must re-encode to the document's own shape",
+            case.case.id()
+        );
+    }
+}
+
+/// H-5 non-vacuity: a modifier the decoder dropped is visible.
+#[test]
+fn a_dropped_modifier_breaks_the_re_encoding() {
+    let source = json!({
+        "id": "EX58",
+        "contract": "SC-02",
+        "operation": "sum",
+        "input": [null],
+        "dtype": "I64",
+        "skip_nulls": true,
+        "expected": 0
+    });
+    let cases = decode_document(&json!({"contract_cases": [source.clone()]}))
+        .expect("the source case must decode");
+    let decoded = cases.first().expect("one source case decodes to one case");
+    assert_eq!(
+        encode_case(decoded),
+        canonical_source(&source),
+        "the control case must round-trip before it is perturbed"
+    );
+    let without = json!({
+        "id": "EX58",
+        "contract": "SC-02",
+        "operation": "sum",
+        "input": [null],
+        "dtype": "I64",
+        "expected": 0
+    });
+    assert_ne!(
+        encode_case(decoded),
+        canonical_source(&without),
+        "dropping skip_nulls must change the re-encoding, or the check is vacuous"
+    );
+}
+
+/// H-5 non-vacuity: a present but non-Boolean `skip_nulls` is rejected.
+#[test]
+fn a_non_boolean_skip_nulls_is_rejected() {
+    let source = json!({
+        "contract_cases": [{
+            "id": "EX58",
+            "contract": "SC-02",
+            "operation": "sum",
+            "input": [null],
+            "dtype": "I64",
+            "skip_nulls": 1,
+            "expected": 0
+        }]
+    });
+    let message = rejection(&source);
+    assert!(
+        message.contains("skip_nulls") && message.starts_with("EX58:"),
+        "a non-Boolean skip_nulls must be reported against its case, got {message:?}"
+    );
 }

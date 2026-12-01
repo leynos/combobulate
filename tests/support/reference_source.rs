@@ -97,11 +97,16 @@ fn has_rust_extension(name: &str) -> bool {
 /// breaking it. Line numbers are preserved by the removal, so a finding still
 /// points at the line a reader will find it on.
 ///
-/// Matching is otherwise textual rather than syntactic, because `include!`
-/// inside a macro body or a nested module is still an include.
+/// Matching ignores whitespace between a name and its `!` or bracket, because
+/// Rust does: `include ! ("x.rs")` is the same macro call as `include!("x.rs")`,
+/// and a contiguous-text matcher would let it through. Matching is otherwise
+/// textual rather than syntactic, because an inclusion inside a macro body or a
+/// nested module is still an inclusion.
 ///
 /// ```text
 /// scan("fn f() { include!(\"x.rs\"); }")
+/// // ["include! at line 1"]
+/// scan("fn f() { include ! (\"x.rs\"); }")
 /// // ["include! at line 1"]
 /// scan("//! forbids include!(\"x.rs\")\n")
 /// // []
@@ -109,8 +114,13 @@ fn has_rust_extension(name: &str) -> bool {
 pub(super) fn scan(source: &str) -> Vec<String> {
     let mut found = Vec::new();
     for (index, line) in strip_comments(source).lines().enumerate() {
+        let compact: String = line
+            .chars()
+            .filter(|character| !character.is_whitespace())
+            .collect();
         for token in FORBIDDEN_TOKENS {
-            if line.contains(token) {
+            let needle: String = token.chars().filter(|c| !c.is_whitespace()).collect();
+            if compact.contains(&needle) {
                 found.push(format!("{token} at line {}", index + 1));
             }
         }

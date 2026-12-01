@@ -59,15 +59,24 @@ fn float(op: BinaryOp, left: u64, right: u64) -> u64 {
 
 /// SC-05: converts both operands to F64, then divides under IEEE 754.
 ///
-/// The conversion is what SC-05 requires before the division, so a mixed-dtype
-/// pair is not a `DtypeMismatch` here: the contract says each operand is first
-/// rounded to F64, which is a defined conversion rather than an implicit
-/// promotion. A zero divisor yields a signed infinity or NaN, never an error.
-pub(super) fn divide(lhs: Scalar, rhs: Scalar) -> Operand {
+/// The conversion SC-05 requires is I64 to F64, and SC-04 makes arithmetic on
+/// two different dtypes a `DtypeMismatch` until an explicit cast is written. A
+/// Boolean operand is therefore refused rather than converted: SC-04 names I64
+/// and F64 as the arithmetic dtypes, and silently reading `true` as `1.0` would
+/// be a coercion the contract does not state. A zero divisor yields a signed
+/// infinity or NaN, never an error.
+pub(super) fn divide(lhs: Scalar, rhs: Scalar) -> ContractResult {
     if lhs.is_null() || rhs.is_null() {
-        return Operand::Scalar(Scalar::Null);
+        return Ok(Operand::Scalar(Scalar::Null));
     }
-    let left = numeric::as_f64_bits(lhs);
-    let right = numeric::as_f64_bits(rhs);
-    Operand::Scalar(Scalar::F64(numeric::div(left, right)))
+    if !same_dtype(lhs, rhs) {
+        return failed("DtypeMismatch");
+    }
+    if !matches!(lhs, Scalar::I64(_) | Scalar::F64(_)) {
+        return failed("DtypeMismatch");
+    }
+    Ok(Operand::Scalar(Scalar::F64(numeric::div(
+        numeric::as_f64_bits(lhs),
+        numeric::as_f64_bits(rhs),
+    ))))
 }

@@ -26,7 +26,7 @@ use crate::{
 pub(crate) fn evaluate(op: BinaryOp, lhs: Scalar, rhs: Scalar) -> ContractResult {
     match op {
         BinaryOp::And | BinaryOp::Or | BinaryOp::Xor => logic::evaluate(op, lhs, rhs),
-        BinaryOp::Div => Ok(arithmetic::divide(lhs, rhs)),
+        BinaryOp::Div => arithmetic::divide(lhs, rhs),
         BinaryOp::Idiv | BinaryOp::Rem => integer::evaluate(op, lhs, rhs),
         BinaryOp::Min | BinaryOp::Max => extremum::evaluate(op, lhs, rhs),
         BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul => arithmetic::evaluate(op, lhs, rhs),

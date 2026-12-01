@@ -19,6 +19,8 @@
 
 #[path = "semantic_examples/bdd.rs"]
 mod bdd;
+#[path = "semantic_examples/case_json.rs"]
+mod case_json;
 #[path = "semantic_examples/controls.rs"]
 mod controls;
 #[path = "semantic_examples/decode/mod.rs"]

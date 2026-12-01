@@ -109,10 +109,13 @@ fn two_pass(values: &[u64], ddof: i64) -> u64 {
 ///
 /// A singleton passes through, which is what makes `sum([-0.0])` a negative
 /// zero rather than a positive one.
+///
+/// The lane is walked backwards for the same reason as the mean's sum: SC-11
+/// states a right sum, and IEEE rounding distinguishes the two groupings.
 fn right_sum(values: &[u64]) -> u64 {
     let mut accumulator = numeric::ZERO_BITS;
     let mut first = true;
-    for value in values {
+    for value in values.iter().rev() {
         accumulator = if first {
             first = false;
             *value
@@ -173,6 +176,29 @@ mod tests {
         assert_eq!(
             result.expect_err("a boolean is not a numeric element").code,
             "DtypeMismatch"
+        );
+    }
+
+    #[test]
+    fn a_variance_sums_from_the_right_so_rounding_matches_the_contract() {
+        // The lane's right sum is 0.0, so the mean is 0.0 and the squared
+        // deviations are 1e32, 1e32 and 1. A left sum would move the mean to
+        // 1/3 and every deviation with it.
+        let input = [
+            Scalar::F64(crate::numeric::bits_of(1e16)),
+            Scalar::F64(crate::numeric::bits_of(-1e16)),
+            Scalar::F64(crate::numeric::bits_of(1.0)),
+        ];
+        assert_eq!(
+            evaluate(&Dispersion {
+                input: &input,
+                ddof: 0,
+                skip_nulls: false,
+                is_deviation: false,
+            })
+            .expect("a finite lane has a finite variance"),
+            Operand::Scalar(Scalar::F64(0x468a_4b9c_f15c_92c9)),
+            "SC-11 states a right sum for the deviations as well as the mean"
         );
     }
 

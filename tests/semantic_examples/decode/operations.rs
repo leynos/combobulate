@@ -68,7 +68,7 @@ pub(super) fn decode_dispersion(
             .as_i64()
             .ok_or_else(|| DecodeError::new(id, "ddof must be an I64"))
     })?;
-    let skip_nulls = skip_nulls(record);
+    let skip_nulls = skip_nulls(record, id)?;
     Ok((
         Operation::Dispersion {
             is_deviation: name == "stddev",
@@ -174,7 +174,7 @@ pub(super) fn decode_aggregate_or_binary(
             input,
             dtype,
             identity,
-            skip_nulls: skip_nulls(record),
+            skip_nulls: skip_nulls(record, id)?,
         };
         return Ok((
             operation,
@@ -260,11 +260,20 @@ fn i64_lane(record: &Map<String, Value>, id: &str, key: &str) -> Result<Vec<i64>
 }
 
 /// Reads the optional `skip_nulls` flag, which defaults to `false`.
-fn skip_nulls(record: &Map<String, Value>) -> bool {
-    record
-        .get("skip_nulls")
-        .and_then(Value::as_bool)
-        .unwrap_or(false)
+/// Reads the optional `skip_nulls` flag, rejecting a value that is not a Boolean.
+///
+/// The flag is absent in most cases, which defaults it to `false`. A present but
+/// non-Boolean value is malformed rather than false: silently reading `1` as
+/// "do not skip" would hide a document defect behind a plausible answer.
+fn skip_nulls(record: &Map<String, Value>, id: &str) -> Result<bool, DecodeError> {
+    match record.get("skip_nulls") {
+        None => Ok(false),
+        Some(Value::Bool(flag)) => Ok(*flag),
+        Some(other) => Err(DecodeError::new(
+            id,
+            format!("skip_nulls must be a Boolean, got {other}"),
+        )),
+    }
 }
 
 /// Reads the required dtype field, named `dtype` or `to` by the operation.

@@ -156,8 +156,10 @@ pub(crate) fn encode(scalar: Scalar) -> Value {
     match scalar {
         Scalar::Null => Value::Null,
         Scalar::Bool(flag) => Value::Bool(flag),
-        Scalar::I64(number) => Number::from_i128(i128::from(number))
-            .map_or_else(|| json!({ "i64": number.to_string() }), Value::Number),
+        // Always tagged: a plain JSON number is only exact while it fits the
+        // reader's own integer range, and the canonical form must be one shape
+        // for every I64 so that two encodings are comparable.
+        Scalar::I64(number) => json!({ "i64": number.to_string() }),
         Scalar::F64(bits) => json!({ "f64_bits": format!("0x{bits:016x}") }),
     }
 }
@@ -181,6 +183,11 @@ pub(crate) fn decode_i64_lane(values: &[Value]) -> Result<Vec<i64>, CodecError> 
             }),
         })
         .collect()
+}
+
+/// Encodes a scalar lane canonically.
+pub(crate) fn encode_lane(values: &[Scalar]) -> Value {
+    Value::Array(values.iter().copied().map(encode).collect())
 }
 
 /// Encodes an I64 lane canonically.

@@ -202,6 +202,8 @@ fn assert_scanned_sources_are_clean(files: &[ReferenceFile]) {
 )]
 #[case::path_attribute("#[path = \"../../src/plan/mod.rs\"] mod plan;", "#[path")]
 #[case::env_macro("const V: &str = env!(\"HOME\");", "env!")]
+#[case::spaced_include("fn f() { include ! (\"../x.rs\"); }", "include!")]
+#[case::spaced_path("#[ path = \"../../src/lib.rs\"] mod plan;", "#[path")]
 fn forbidden_inclusions_are_reported(#[case] source: &str, #[case] token: &str) {
     let finding = reference_source::scan(source).join("; ");
     assert!(

@@ -177,10 +177,15 @@ fn mean(values: &[Scalar]) -> Operand {
 /// `right_sum` is stated separately from the aggregate path because the mean
 /// performs the sum over converted values and must not round-trip through the
 /// generic reducer.
+///
+/// The lane is walked from its last element backwards, because SC-07 and SC-11
+/// state a *right* sum. Walking forwards would group the additions to the left,
+/// which IEEE rounding distinguishes: `[1e16, -1e16, 1.0]` sums to `0.0` on the
+/// right and to `1.0` on the left.
 fn right_sum(values: &[Scalar]) -> u64 {
     let mut accumulator = numeric::ZERO_BITS;
     let mut first = true;
-    for value in values {
+    for value in values.iter().rev() {
         let bits = numeric::as_f64_bits(*value);
         accumulator = if first {
             first = false;
@@ -290,6 +295,29 @@ mod tests {
             .expect("the registered identity applies"),
             Operand::Scalar(Scalar::F64(crate::numeric::from_bool(true))),
             "an empty F64 product is 1.0, not 1"
+        );
+    }
+
+    #[test]
+    fn a_mean_sums_from_the_right_so_rounding_matches_the_contract() {
+        // 1e16 + (-1e16 + 1.0) is 0.0; the left grouping (1e16 + -1e16) + 1.0
+        // is 1.0, and a mean of 1/3 instead of 0 is the visible difference.
+        let input = [
+            Scalar::F64(crate::numeric::bits_of(1e16)),
+            Scalar::F64(crate::numeric::bits_of(-1e16)),
+            Scalar::F64(crate::numeric::bits_of(1.0)),
+        ];
+        assert_eq!(
+            evaluate(&Aggregate {
+                op: AggregateOp::Mean,
+                input: &input,
+                dtype: Dtype::F64,
+                identity: None,
+                skip_nulls: false,
+            })
+            .expect("the mean of a finite lane is finite"),
+            Operand::Scalar(Scalar::F64(crate::numeric::bits_of(0.0))),
+            "SC-07 states a right sum, and the two groupings differ here"
         );
     }
 

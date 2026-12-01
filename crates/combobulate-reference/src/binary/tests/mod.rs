@@ -176,15 +176,19 @@ fn arithmetic_on_booleans_is_a_dtype_mismatch() {
 }
 
 #[test]
-fn true_division_converts_a_boolean_operand() {
+fn true_division_refuses_a_boolean_or_mixed_dtype_operand() {
+    // SC-04 names I64 and F64 as the arithmetic dtypes and requires an explicit
+    // cast for a mixed pair, so SC-05's conversion is I64 to F64 and never a
+    // Boolean or an implicit promotion.
     assert_eq!(
-        value(BinaryOp::Div, Scalar::Bool(true), Scalar::I64(2)),
-        Operand::Scalar(Scalar::F64(bits_of(0.5))),
-        "SC-05 converts each operand before dividing, and a Bool converts exactly"
+        failure(BinaryOp::Div, Scalar::Bool(true), Scalar::I64(2)),
+        ContractFailure::code("DtypeMismatch"),
+        "a Boolean is not a numeric operand of true division"
     );
     assert_eq!(
-        value(BinaryOp::Div, Scalar::Bool(false), Scalar::I64(1)),
-        Operand::Scalar(Scalar::F64(bits_of(0.0)))
+        failure(BinaryOp::Div, Scalar::I64(1), Scalar::F64(bits_of(2.0))),
+        ContractFailure::code("DtypeMismatch"),
+        "a mixed pair needs an explicit cast before it can be divided"
     );
 }
 

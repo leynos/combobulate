@@ -173,36 +173,34 @@ fn an_always_failing_route_fails_the_value_cases() {
     }
 }
 
-/// NC-5: the always-failing route still agrees where a failure is required.
+/// NC-5: the always-failing route is judged on what it actually reports.
 ///
-/// A control that failed the error cases too would not show that the harness
-/// distinguishes them; this shows the route's failure is the one the contract
-/// asked for, so the value cases' failure is about the value, not the failure.
+/// The route answers `IntegerOverflow at position 0` whatever the case asks
+/// for, so it agrees only with the case that requirement names, and every other
+/// required-error case must fail with `ErrorMismatch`. Judging a separately
+/// constructed error instead would show nothing about the adapter.
 #[test]
-fn an_always_failing_route_agrees_where_a_failure_is_required() {
+fn an_always_failing_route_is_judged_on_its_own_observation() {
     let failing = AlwaysFails;
-    for (id, code, position) in [
-        ("EX92", "IntegerOverflow", Some(1_usize)),
-        ("EX93", "IntegerOverflow", Some(0)),
-        ("EX94", "ShapeAgreement", None),
-        ("EX95", "ShapeAgreement", None),
-    ] {
+    let agreed = ["EX93"];
+    for id in ["EX92", "EX93", "EX94", "EX95"] {
         let case = golden(id);
-        let judgement = evaluate(&case.case).judge(&Observed::Error {
-            code: code.to_owned(),
-            position,
-        });
-        assert_eq!(
-            judgement,
-            Judgement::Agrees,
-            "{id} requires {code}, and the always-failing route must be judged correct for it"
-        );
-        // The route reports the same failure regardless of the case, so this
-        // also witnesses that the agreement is about the code, not the route.
-        assert!(
-            matches!(failing.observe(&case.case), Observation::Refused { .. }),
-            "the control refuses every case, whatever the contract requires"
-        );
+        let observed = observed_of(&failing.observe(&case.case));
+        let judgement = evaluate(&case.case).judge(&observed);
+        if agreed.contains(&id) {
+            assert_eq!(
+                judgement,
+                Judgement::Agrees,
+                "{id} requires IntegerOverflow at position 0, which is exactly what the route \
+                 reports, so it must agree"
+            );
+        } else {
+            assert!(
+                matches!(judgement, Judgement::ErrorMismatch { .. }),
+                "{id} must fail with an error mismatch, because the route reports the same \
+                 failure for every case rather than the one {id} requires; got {judgement}"
+            );
+        }
     }
 }
 
