@@ -225,24 +225,33 @@ fn sample_lanes() -> Vec<Vec<i64>> {
 /// and requires at least one disagreement.
 #[test]
 fn the_agreement_property_rejects_the_wrapping_route() {
-    let mut disagreements = 0;
-    for lhs in sample_lanes() {
-        for rhs in sample_lanes() {
-            if lhs.len() != rhs.len() {
-                continue;
-            }
-            let case = case_for(&lhs, &rhs);
-            if !evaluate(&case)
-                .judge(&wrapping_observation(&case))
-                .is_agreement()
-            {
-                disagreements += 1;
-            }
-        }
-    }
+    let disagreements = sampled_pairs()
+        .filter(|(lhs, rhs)| lhs.len() == rhs.len())
+        .filter(|(lhs, rhs)| wrapping_disagrees(lhs, rhs))
+        .count();
     assert!(
         disagreements > 0,
         "the wrapping route must disagree with the reference on at least one sampled pair, or the \
          agreement property measures nothing"
     );
+}
+
+/// Every ordered pair of the sample lanes.
+fn sampled_pairs() -> impl Iterator<Item = (Vec<i64>, Vec<i64>)> {
+    let lanes = sample_lanes();
+    lanes
+        .clone()
+        .into_iter()
+        .flat_map(move |lhs| lanes.clone().into_iter().map(move |rhs| (lhs.clone(), rhs)))
+}
+
+/// Whether the wrapping defect disagrees with the reference on one pair.
+///
+/// The decision is one named question so the caller can count it without
+/// carrying the comparison inline.
+fn wrapping_disagrees(lhs: &[i64], rhs: &[i64]) -> bool {
+    let case = case_for(lhs, rhs);
+    !evaluate(&case)
+        .judge(&wrapping_observation(&case))
+        .is_agreement()
 }

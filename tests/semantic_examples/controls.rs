@@ -27,10 +27,11 @@ use super::{
 /// Looks one case up in the live document.
 fn golden(id: &str) -> DecodedCase {
     let cases = read_examples().expect("the golden-case document must decode");
+    let missing = format!("{id} must appear in the golden-case document");
     cases
         .into_iter()
         .find(|candidate| candidate.case.id() == id)
-        .unwrap_or_else(|| panic!("{id} must appear in the golden-case document"))
+        .expect(&missing)
 }
 
 /// Judges one case's recorded expectation against the reference.

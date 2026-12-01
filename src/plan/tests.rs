@@ -3,7 +3,7 @@
 use combobulate_kernel::elementwise_add::AddFailure;
 use rstest::rstest;
 
-use super::{ADD_KERNEL, ExecutorId, KernelId, NativeExecutor, dispatch_add};
+use super::{ADD_KERNEL, KernelId, NativeExecutor, dispatch_add};
 use crate::{
     array::Array,
     error::{Failure, Stage},
@@ -288,49 +288,23 @@ fn a_plan_renders_its_step_kinds_and_no_elements() {
     );
 }
 
-/// RI-1: a prepared plan reports the engine it was prepared for.
 #[test]
-fn route_names_the_sequential_engine() {
-    let plan = expr_of(3)
-        .prepare(&engine())
-        .expect("an input has no shape to disagree about");
-    assert_eq!(
-        plan.route().executor(),
-        ExecutorId::NativeSequential,
-        "a plan's route must name the engine that will run it"
-    );
-    assert_eq!(
-        plan.route().executor(),
-        engine().id(),
-        "the route's engine must be the id the engine itself reports"
-    );
-}
-
-/// RI-1: an input-only plan dispatches to no kernel.
-#[test]
-fn input_only_plan_reports_no_kernel() {
-    let plan = expr_of(4)
-        .then(&identity())
-        .prepare(&engine())
-        .expect("an identity has no shape to disagree about");
-    assert!(
-        plan.route().kernels().is_empty(),
-        "an input-only plan runs no kernel body, so its route must name none"
-    );
-}
-
-/// RI-1: two addition steps report one distinct kernel, in first-use order.
-#[test]
-fn repeated_additions_report_one_distinct_kernel() {
-    let shared = add().apply(&expr_of(2), &expr_of(2));
+fn a_plan_can_be_executed_more_than_once() {
+    let values = Array::from_i64(vec![1, -1]).expr();
     let plan = add()
-        .apply(&shared, &shared)
+        .apply(&values, &values)
         .prepare(&engine())
         .expect("equal shapes agree");
+    let first = plan.execute().expect("1 + 1 and -1 + -1 fit");
+    let second = plan.execute().expect("a plan is reusable");
     assert_eq!(
-        plan.route().kernels(),
-        &[KernelId::add()][..],
-        "a plan with two additions dispatches to one distinct kernel body"
+        first.as_i64_slice(),
+        second.as_i64_slice(),
+        "a prepared plan holds only immutable inputs, so it yields one answer"
+    );
+    assert!(
+        first.as_i64_slice().map(<[i64]>::as_ptr) != second.as_i64_slice().map(<[i64]>::as_ptr),
+        "each execution allocates its own destination"
     );
 }
 
@@ -373,46 +347,4 @@ fn recorded_kernel_symbol() -> Result<String, Box<dyn std::error::Error>> {
         .and_then(serde_json::Value::as_str)
         .map(str::to_owned)
         .ok_or_else(|| "the provenance record must name the kernel symbol".into())
-}
-
-/// RI-1: the route's rendering names the executor and each kernel.
-#[test]
-fn a_route_renders_its_executor_and_kernels() {
-    let plan = add()
-        .apply(&expr_of(2), &expr_of(2))
-        .prepare(&engine())
-        .expect("equal shapes agree");
-    assert_eq!(
-        plan.route().to_string(),
-        "native.sequential [combobulate_kernel::elementwise_add::add_i64_into]",
-        "a route must render as its executor followed by its kernel symbols"
-    );
-    let input_only = expr_of(2)
-        .prepare(&engine())
-        .expect("an input has no shape to disagree about");
-    assert_eq!(
-        input_only.route().to_string(),
-        "native.sequential",
-        "a route with no kernel must not render an empty bracket pair"
-    );
-}
-
-#[test]
-fn a_plan_can_be_executed_more_than_once() {
-    let values = Array::from_i64(vec![1, -1]).expr();
-    let plan = add()
-        .apply(&values, &values)
-        .prepare(&engine())
-        .expect("equal shapes agree");
-    let first = plan.execute().expect("1 + 1 and -1 + -1 fit");
-    let second = plan.execute().expect("a plan is reusable");
-    assert_eq!(
-        first.as_i64_slice(),
-        second.as_i64_slice(),
-        "a prepared plan holds only immutable inputs, so it yields one answer"
-    );
-    assert!(
-        first.as_i64_slice().map(<[i64]>::as_ptr) != second.as_i64_slice().map(<[i64]>::as_ptr),
-        "each execution allocates its own destination"
-    );
 }

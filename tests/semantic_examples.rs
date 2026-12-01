@@ -21,7 +21,7 @@
 mod bdd;
 #[path = "semantic_examples/controls.rs"]
 mod controls;
-#[path = "semantic_examples/decode.rs"]
+#[path = "semantic_examples/decode/mod.rs"]
 mod decode;
 #[path = "semantic_examples/differential.rs"]
 mod differential;

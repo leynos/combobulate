@@ -210,3 +210,6 @@ pub(super) const fn kernel_of(step: &Step) -> Option<KernelId> {
         Step::Add { .. } => Some(KernelId::ADD),
     }
 }
+
+#[cfg(test)]
+mod tests;

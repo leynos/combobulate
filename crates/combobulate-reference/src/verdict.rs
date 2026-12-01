@@ -212,25 +212,21 @@ impl Judgement {
 
 impl Display for Judgement {
     /// Names the judgement as a report states it.
+    ///
+    /// Each variant that carries evidence renders through its own helper, so a
+    /// reader can see one reason per function rather than one long match with
+    /// several interleaved write calls.
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::Agrees => formatter.write_str("agrees"),
             Self::ValueMismatch { expected, actual } => {
-                formatter.write_str("ValueMismatch: expected ")?;
-                write_operand(formatter, expected)?;
-                formatter.write_str(", got ")?;
-                write_operand(formatter, actual)
+                write_value_mismatch(formatter, expected, actual)
             }
             Self::ErrorWhereValueExpected {
                 expected,
                 code,
                 position,
-            } => {
-                formatter.write_str("ErrorWhereValueExpected: expected ")?;
-                write_operand(formatter, expected)?;
-                write!(formatter, ", got {code}")?;
-                write_position(formatter, *position)
-            }
+            } => write_error_where_value(formatter, expected, code, *position),
             Self::ValueWhereErrorExpected { actual } => {
                 formatter.write_str("ValueWhereErrorExpected: expected a failure, got ")?;
                 write_operand(formatter, actual)
@@ -240,12 +236,11 @@ impl Display for Judgement {
                 expected_position,
                 actual_code,
                 actual_position,
-            } => {
-                write!(formatter, "ErrorMismatch: expected {expected_code}")?;
-                write_position(formatter, *expected_position)?;
-                write!(formatter, ", got {actual_code}")?;
-                write_position(formatter, *actual_position)
-            }
+            } => write_error_mismatch(
+                formatter,
+                (expected_code, *expected_position),
+                (actual_code, *actual_position),
+            ),
             Self::Panicked => formatter.write_str("Panicked"),
             Self::RouteMismatch { declared, reported } => {
                 write!(
@@ -255,6 +250,43 @@ impl Display for Judgement {
             }
         }
     }
+}
+
+/// Renders a case where both sides produced a value.
+fn write_value_mismatch(
+    formatter: &mut Formatter<'_>,
+    expected: &Operand,
+    actual: &Operand,
+) -> fmt::Result {
+    formatter.write_str("ValueMismatch: expected ")?;
+    write_operand(formatter, expected)?;
+    formatter.write_str(", got ")?;
+    write_operand(formatter, actual)
+}
+
+/// Renders a case where the route failed but the contract required a value.
+fn write_error_where_value(
+    formatter: &mut Formatter<'_>,
+    expected: &Operand,
+    code: &str,
+    position: Option<usize>,
+) -> fmt::Result {
+    formatter.write_str("ErrorWhereValueExpected: expected ")?;
+    write_operand(formatter, expected)?;
+    write!(formatter, ", got {code}")?;
+    write_position(formatter, position)
+}
+
+/// Renders a case where both sides failed but the failures differ.
+fn write_error_mismatch(
+    formatter: &mut Formatter<'_>,
+    (expected_code, expected_position): (&str, Option<usize>),
+    (actual_code, actual_position): (&str, Option<usize>),
+) -> fmt::Result {
+    write!(formatter, "ErrorMismatch: expected {expected_code}")?;
+    write_position(formatter, expected_position)?;
+    write!(formatter, ", got {actual_code}")?;
+    write_position(formatter, actual_position)
 }
 
 /// Appends ` at N` when a failure names a position.

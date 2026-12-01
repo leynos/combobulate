@@ -137,10 +137,11 @@ listed_cases! {
 /// reference.
 pub(crate) fn replay_one(id: &str) {
     let cases = read_examples().expect("the golden-case document must decode");
+    let missing = format!("{id} must appear in the golden-case document");
     let case = cases
         .iter()
         .find(|candidate| candidate.case.id() == id)
-        .unwrap_or_else(|| panic!("{id} must appear in the golden-case document"));
+        .expect(&missing);
 
     let verdict = evaluate(&case.case);
     let recorded = recorded_observation(case);
