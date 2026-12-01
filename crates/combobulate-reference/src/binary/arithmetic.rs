@@ -32,7 +32,7 @@ pub(super) fn evaluate(op: BinaryOp, lhs: Scalar, rhs: Scalar) -> ContractResult
 }
 
 /// Applies one checked I64 operation.
-const fn integer(op: BinaryOp, left: i64, right: i64) -> ContractResult {
+pub(super) const fn integer(op: BinaryOp, left: i64, right: i64) -> ContractResult {
     let result = match op {
         BinaryOp::Add => left.checked_add(right),
         BinaryOp::Sub => left.checked_sub(right),

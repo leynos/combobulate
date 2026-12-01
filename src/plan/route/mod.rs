@@ -169,14 +169,8 @@ impl Display for Route {
         if self.kernels.is_empty() {
             return Ok(());
         }
-        formatter.write_str(" [")?;
-        for (index, kernel) in self.kernels.iter().enumerate() {
-            if index > 0 {
-                formatter.write_str(", ")?;
-            }
-            formatter.write_str(kernel.symbol())?;
-        }
-        formatter.write_str("]")
+        let symbols: Vec<&str> = self.kernels.iter().map(|kernel| kernel.symbol()).collect();
+        write!(formatter, " [{}]", symbols.join(", "))
     }
 }
 

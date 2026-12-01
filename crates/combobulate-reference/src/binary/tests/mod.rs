@@ -189,3 +189,21 @@ fn true_division_converts_a_boolean_operand() {
 }
 
 mod extremum;
+
+#[test]
+fn only_the_three_checked_operations_are_computed_by_the_integer_helper() {
+    // The dispatcher routes division, extremum and logic to their own modules,
+    // so no result is produced here for them. The direct call states that,
+    // rather than leaving the arm to be inferred from the routing.
+    assert_eq!(
+        crate::binary::arithmetic::integer(BinaryOp::Div, 7, 2)
+            .expect_err("true division is not a checked I64 operation")
+            .code,
+        "IntegerOverflow"
+    );
+    assert_eq!(
+        crate::binary::arithmetic::integer(BinaryOp::Add, 2, 3).expect("2 + 3 fits"),
+        Operand::Scalar(Scalar::I64(5)),
+        "the helper still performs the operations it owns"
+    );
+}
