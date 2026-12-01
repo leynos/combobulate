@@ -19,7 +19,7 @@ mod tests;
 
 use crate::{
     failure::{ContractFailure, ContractResult},
-    scalar::{BinaryOp, Dtype, Operand, Scalar},
+    scalar::{BinaryOp, Operand, Scalar},
 };
 
 /// Applies one binary operation to two scalars.
@@ -54,13 +54,4 @@ pub(crate) fn same_dtype(lhs: Scalar, rhs: Scalar) -> bool {
         (Some(left), Some(right)) => left == right,
         _ => true,
     }
-}
-
-/// Whether `scalar` is one of the arithmetic dtypes SC-04 names.
-///
-/// SC-04 states arithmetic over I64 and F64. A Bool is neither, so an
-/// arithmetic operation on one has no contract answer; the reference reports
-/// `DtypeMismatch` rather than inventing a coercion the text does not state.
-pub(crate) const fn is_arithmetic_dtype(scalar: Scalar) -> bool {
-    matches!(scalar.dtype(), Some(Dtype::I64 | Dtype::F64))
 }

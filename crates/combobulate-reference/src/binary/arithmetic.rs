@@ -5,7 +5,7 @@
 //! why it is stated separately: it is the one binary operation whose result
 //! dtype differs from its operands' in the general case, and SC-05 says so.
 
-use super::{is_arithmetic_dtype, same_dtype};
+use super::same_dtype;
 use crate::{
     failure::{ContractResult, failed},
     numeric,
@@ -20,14 +20,13 @@ pub(super) fn evaluate(op: BinaryOp, lhs: Scalar, rhs: Scalar) -> ContractResult
     if !same_dtype(lhs, rhs) {
         return failed("DtypeMismatch");
     }
-    if !(is_arithmetic_dtype(lhs) && is_arithmetic_dtype(rhs)) {
-        return failed("DtypeMismatch");
-    }
     match (lhs, rhs) {
         (Scalar::I64(left), Scalar::I64(right)) => integer(op, left, right),
         (Scalar::F64(left), Scalar::F64(right)) => Ok(crate::scalar::Operand::Scalar(Scalar::F64(
             float(op, left, right),
         ))),
+        // SC-04 states arithmetic over I64 and F64, so a Bool operand has no
+        // contract answer and is refused rather than coerced.
         _ => failed("DtypeMismatch"),
     }
 }

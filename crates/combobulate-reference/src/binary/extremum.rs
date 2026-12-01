@@ -11,7 +11,6 @@
 //! Rules 2 and 3 are what a naive "smaller of the two" gets wrong, and both are
 //! exercised by EX60 to EX63.
 
-use super::same_dtype;
 use crate::{
     failure::{ContractResult, failed},
     numeric,
@@ -22,9 +21,6 @@ use crate::{
 pub(super) fn evaluate(op: BinaryOp, lhs: Scalar, rhs: Scalar) -> ContractResult {
     if lhs.is_null() || rhs.is_null() {
         return Ok(Operand::Scalar(Scalar::Null));
-    }
-    if !same_dtype(lhs, rhs) {
-        return failed("DtypeMismatch");
     }
     match (lhs, rhs) {
         (Scalar::F64(left), Scalar::F64(right)) => {
@@ -39,6 +35,8 @@ pub(super) fn evaluate(op: BinaryOp, lhs: Scalar, rhs: Scalar) -> ContractResult
         (Scalar::Bool(left), Scalar::Bool(right)) => Ok(Operand::Scalar(Scalar::Bool(
             bool_extremum(op, left, right),
         ))),
+        // Two different dtypes have no shared ordering, so the pair is
+        // refused rather than compared under one operand's rules.
         _ => failed("DtypeMismatch"),
     }
 }
