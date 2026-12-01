@@ -164,7 +164,7 @@ class WarmUpBehaviourTests(unittest.TestCase):
             with patch.dict(os.environ, environment, clear=True):
                 self.assertEqual(nextest_warm.main(['fixtures']), 0)
             calls = recorded_lines(directory, 'cargo')
-        self.assertEqual(len(calls), 3, f'every fixture must be warmed, got {calls}')
+        self.assertEqual(len(calls), 4, f'every fixture must be warmed, got {calls}')
         targets = [call[1] for call in calls]
         self.assertEqual(
             targets,
@@ -172,6 +172,7 @@ class WarmUpBehaviourTests(unittest.TestCase):
                 f'{directory}/target/tmp/polars-surface-absent',
                 f'{directory}/target/tmp/native-consumer',
                 f'{directory}/target/tmp/non-exhaustive-contract',
+                f'{directory}/target/tmp/reference-verdict-ui',
             ],
             'each fixture builds into the directory its test reads',
         )
