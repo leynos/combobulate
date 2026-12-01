@@ -13,29 +13,24 @@ use crate::{
     scalar::{Operand, Scalar},
 };
 
-/// A case whose contract requires a lane of sums.
-fn value_case() -> Verdict {
+/// The verdict for one operand lane, evaluated under SC-12.
+///
+/// Both cases this module needs are an elementwise addition, so one builder
+/// takes the lane and the identifier rather than two functions repeating the
+/// same construction.
+fn verdict_for(id: &str, lhs: Vec<i64>, rhs: Vec<i64>) -> Verdict {
     crate::evaluate(&Case::new(
-        "GEN-value".to_owned(),
+        id.to_owned(),
         "SC-12".to_owned(),
-        Operation::ElementwiseAdd {
-            lhs: vec![1],
-            rhs: vec![2],
-        },
+        Operation::ElementwiseAdd { lhs, rhs },
     ))
 }
 
+/// A case whose contract requires a lane of sums.
+fn value_case() -> Verdict { verdict_for("GEN-value", vec![1], vec![2]) }
+
 /// A case whose contract requires an overflow at position 0.
-fn error_case() -> Verdict {
-    crate::evaluate(&Case::new(
-        "GEN-error".to_owned(),
-        "SC-12".to_owned(),
-        Operation::ElementwiseAdd {
-            lhs: vec![i64::MAX],
-            rhs: vec![1],
-        },
-    ))
-}
+fn error_case() -> Verdict { verdict_for("GEN-error", vec![i64::MAX], vec![1]) }
 
 #[test]
 fn a_value_expectation_rejects_a_reported_failure() {
