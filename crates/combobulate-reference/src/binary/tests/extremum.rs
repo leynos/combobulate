@@ -1,111 +1,15 @@
-//! The binary operations, against the rows that separate right from wrong.
+//! SC-07's minimum and maximum, over the rows the golden cases pin and the
+//! branches they do not reach.
 //!
-//! Each row names the plausible incorrect implementation it rejects: a checked
-//! addition that wraps, a division that floors instead of truncating, a minimum
-//! that returns the wrong signed zero, or a Kleene connective that lets a null
-//! defeat the absorbing value.
+//! The NaN and signed-zero rules are what a naive "smaller of the two" gets
+//! wrong, so each row here names the ordering it rejects.
 
-use super::evaluate;
+use super::{NULL, failure, value};
 use crate::{
     failure::ContractFailure,
     numeric::{NEGATIVE_ZERO_BITS, ZERO_BITS, bits_of},
     scalar::{BinaryOp, Operand, Scalar},
 };
-
-/// The operand a successful evaluation produced.
-fn value(op: BinaryOp, lhs: Scalar, rhs: Scalar) -> Operand {
-    evaluate(op, lhs, rhs).expect("the row must succeed")
-}
-
-/// The failure an evaluation reported.
-fn failure(op: BinaryOp, lhs: Scalar, rhs: Scalar) -> ContractFailure {
-    evaluate(op, lhs, rhs).expect_err("the row must fail")
-}
-
-/// A null scalar.
-const NULL: Scalar = Scalar::Null;
-
-#[test]
-fn checked_addition_reports_an_overflow_without_wrapping() {
-    assert_eq!(
-        value(BinaryOp::Add, Scalar::I64(2), Scalar::I64(3)),
-        Operand::Scalar(Scalar::I64(5))
-    );
-    assert_eq!(
-        failure(BinaryOp::Add, Scalar::I64(i64::MAX), Scalar::I64(1)),
-        ContractFailure::code("IntegerOverflow"),
-        "a wrapping addition would answer i64::MIN instead of failing"
-    );
-    assert_eq!(
-        failure(BinaryOp::Mul, Scalar::I64(i64::MIN), Scalar::I64(-1)),
-        ContractFailure::code("IntegerOverflow")
-    );
-}
-
-#[test]
-fn a_null_operand_propagates_as_null() {
-    for op in [BinaryOp::Add, BinaryOp::Sub, BinaryOp::Mul, BinaryOp::Div] {
-        assert_eq!(
-            value(op, NULL, Scalar::I64(1)),
-            Operand::Scalar(Scalar::Null),
-            "{op:?} must propagate a null rather than treating it as zero"
-        );
-    }
-}
-
-#[test]
-fn mixed_arithmetic_dtypes_are_a_dtype_mismatch() {
-    assert_eq!(
-        failure(BinaryOp::Add, Scalar::I64(1), Scalar::F64(bits_of(2.0))),
-        ContractFailure::code("DtypeMismatch"),
-        "SC-04 requires an explicit cast before mixed arithmetic"
-    );
-}
-
-#[test]
-fn integer_division_truncates_towards_zero() {
-    assert_eq!(
-        value(BinaryOp::Idiv, Scalar::I64(-7), Scalar::I64(2)),
-        Operand::Scalar(Scalar::I64(-3)),
-        "floor division would answer -4"
-    );
-    assert_eq!(
-        value(BinaryOp::Rem, Scalar::I64(-7), Scalar::I64(2)),
-        Operand::Scalar(Scalar::I64(-1)),
-        "the remainder takes the dividend's sign"
-    );
-}
-
-#[test]
-fn the_two_integer_division_failures_stay_distinguishable() {
-    assert_eq!(
-        failure(BinaryOp::Idiv, Scalar::I64(1), Scalar::I64(0)),
-        ContractFailure::code("DivisionByZero"),
-        "a zero divisor is not reported as an overflow"
-    );
-    assert_eq!(
-        failure(BinaryOp::Idiv, Scalar::I64(i64::MIN), Scalar::I64(-1)),
-        ContractFailure::code("IntegerOverflow"),
-        "i64::MIN / -1 leaves the range rather than dividing by zero"
-    );
-}
-
-#[test]
-fn true_division_converts_and_never_errors_on_a_zero_divisor() {
-    assert_eq!(
-        value(BinaryOp::Div, Scalar::I64(5), Scalar::I64(2)),
-        Operand::Scalar(Scalar::F64(bits_of(2.5)))
-    );
-    assert_eq!(
-        value(BinaryOp::Div, Scalar::I64(1), Scalar::I64(0)),
-        Operand::Scalar(Scalar::F64(bits_of(f64::INFINITY))),
-        "SC-05 makes a zero divisor an infinity, not an error"
-    );
-    assert_eq!(
-        value(BinaryOp::Div, Scalar::I64(-7), Scalar::I64(2)),
-        Operand::Scalar(Scalar::F64(bits_of(-3.5)))
-    );
-}
 
 #[test]
 fn the_minimum_prefers_a_negative_zero() {
@@ -149,87 +53,6 @@ fn a_null_outranks_a_nan_in_min_and_max() {
         value(BinaryOp::Min, NULL, Scalar::F64(bits_of(f64::NAN))),
         Operand::Scalar(Scalar::Null),
         "SC-07 puts null before NaN, so the null decides"
-    );
-}
-
-#[test]
-fn kleene_logic_lets_the_absorbing_value_beat_unknown() {
-    assert_eq!(
-        value(BinaryOp::And, Scalar::Bool(false), NULL),
-        Operand::Scalar(Scalar::Bool(false)),
-        "false and unknown is false"
-    );
-    assert_eq!(
-        value(BinaryOp::And, Scalar::Bool(true), NULL),
-        Operand::Scalar(Scalar::Null),
-        "true and unknown is unknown"
-    );
-    assert_eq!(
-        value(BinaryOp::Or, Scalar::Bool(true), NULL),
-        Operand::Scalar(Scalar::Bool(true)),
-        "true or unknown is true"
-    );
-    assert_eq!(
-        value(BinaryOp::Or, Scalar::Bool(false), NULL),
-        Operand::Scalar(Scalar::Null)
-    );
-    assert_eq!(
-        value(BinaryOp::Xor, Scalar::Bool(true), NULL),
-        Operand::Scalar(Scalar::Null),
-        "xor has no absorbing value, so an unknown operand makes it unknown"
-    );
-}
-
-#[test]
-fn f64_arithmetic_is_ieee_at_every_operation() {
-    let one = bits_of(1.0);
-    let two = bits_of(2.0);
-    assert_eq!(
-        value(BinaryOp::Add, Scalar::F64(one), Scalar::F64(two)),
-        Operand::Scalar(Scalar::F64(bits_of(3.0)))
-    );
-    assert_eq!(
-        value(BinaryOp::Sub, Scalar::F64(two), Scalar::F64(one)),
-        Operand::Scalar(Scalar::F64(bits_of(1.0)))
-    );
-    assert_eq!(
-        value(BinaryOp::Mul, Scalar::F64(two), Scalar::F64(two)),
-        Operand::Scalar(Scalar::F64(bits_of(4.0)))
-    );
-    assert_eq!(
-        value(
-            BinaryOp::Add,
-            Scalar::F64(bits_of(f64::INFINITY)),
-            Scalar::F64(bits_of(1.0))
-        ),
-        Operand::Scalar(Scalar::F64(bits_of(f64::INFINITY))),
-        "an infinity absorbs a finite addend under IEEE arithmetic"
-    );
-}
-
-#[test]
-fn arithmetic_on_booleans_is_a_dtype_mismatch() {
-    // SC-04 states arithmetic over I64 and F64. A Bool is neither, so the
-    // reference refuses rather than inventing a coercion.
-    for op in [BinaryOp::Add, BinaryOp::Sub, BinaryOp::Mul] {
-        assert_eq!(
-            failure(op, Scalar::Bool(true), Scalar::Bool(true)),
-            ContractFailure::code("DtypeMismatch"),
-            "{op:?} has no contract answer for two booleans"
-        );
-    }
-}
-
-#[test]
-fn true_division_converts_a_boolean_operand() {
-    assert_eq!(
-        value(BinaryOp::Div, Scalar::Bool(true), Scalar::I64(2)),
-        Operand::Scalar(Scalar::F64(bits_of(0.5))),
-        "SC-05 converts each operand before dividing, and a Bool converts exactly"
-    );
-    assert_eq!(
-        value(BinaryOp::Div, Scalar::Bool(false), Scalar::I64(1)),
-        Operand::Scalar(Scalar::F64(bits_of(0.0)))
     );
 }
 
@@ -428,11 +251,11 @@ fn a_null_operand_does_not_make_dtypes_disagree() {
     // A null short-circuits the dtype comparison, because the operation
     // propagates it rather than combining it with the other operand.
     assert!(
-        super::same_dtype(Scalar::Null, Scalar::I64(1)),
+        crate::binary::same_dtype(Scalar::Null, Scalar::I64(1)),
         "a null and an I64 must not be reported as a dtype disagreement"
     );
     assert!(
-        !super::same_dtype(Scalar::I64(1), Scalar::Bool(true)),
+        !crate::binary::same_dtype(Scalar::I64(1), Scalar::Bool(true)),
         "an I64 and a Bool are a dtype disagreement"
     );
 }
@@ -442,11 +265,12 @@ fn a_lane_result_cannot_be_accumulated_and_is_reported() {
     // A binary scalar operation answers with a scalar, so this arm is
     // defensive; the direct call is what keeps it from being unreachable code.
     assert_eq!(
-        super::scalar_of(&Operand::I64s(vec![1])).expect_err("a lane is not a scalar"),
+        crate::binary::scalar_of(&Operand::I64s(vec![1])).expect_err("a lane is not a scalar"),
         ContractFailure::code("DtypeMismatch")
     );
     assert_eq!(
-        super::scalar_of(&Operand::Scalar(Scalar::I64(4))).expect("a scalar projects to itself"),
+        crate::binary::scalar_of(&Operand::Scalar(Scalar::I64(4)))
+            .expect("a scalar projects to itself"),
         Scalar::I64(4)
     );
 }
