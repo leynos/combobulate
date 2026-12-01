@@ -180,7 +180,14 @@ fn strip_comments(source: &str) -> String {
         }
         match character {
             '"' => index = copy_quoted(&characters, index, &mut code, '"'),
-            '\'' => index = copy_quoted(&characters, index, &mut code, '\''),
+            '\'' => {
+                // A lifetime such as `'static` is not a literal, so the
+                // apostrophe is ordinary punctuation.
+                index = char_literal_end(&characters, index).unwrap_or_else(|| {
+                    code.push(character);
+                    index + 1
+                });
+            }
             '/' if characters.get(index + 1) == Some(&'/') => {
                 index = consume_line_comment(&characters, index, &mut code);
             }
@@ -272,16 +279,31 @@ fn consume_line_comment(characters: &[char], index: usize, code: &mut String) ->
 }
 
 /// Skips a block comment, returning the index after it and keeping newlines.
+///
+/// Rust block comments nest, so the scanner tracks a depth rather than stopping
+/// at the first `*/`. An inner `//` inside a block comment is ordinary text and
+/// must not hide an inclusion after the comment closes.
 fn consume_block_comment(characters: &[char], index: usize, code: &mut String) -> usize {
     let mut cursor = index;
+    let mut depth = 1_usize;
     let mut previous = '\0';
     while cursor < characters.len() {
         let Some(&character) = characters.get(cursor) else {
             break;
         };
         cursor += 1;
+        if previous == '/' && character == '*' {
+            depth += 1;
+            previous = '\0';
+            continue;
+        }
         if previous == '*' && character == '/' {
-            return cursor;
+            depth -= 1;
+            if depth == 0 {
+                return cursor;
+            }
+            previous = '\0';
+            continue;
         }
         if character == '\n' {
             code.push('\n');
@@ -289,6 +311,34 @@ fn consume_block_comment(characters: &[char], index: usize, code: &mut String) -
         previous = character;
     }
     cursor
+}
+
+/// The index after a character literal starting at `index`, if one starts there.
+///
+/// A `'` introduces a character literal only when a closing `'` follows within
+/// the literal's own length; otherwise it is a lifetime apostrophe such as
+/// `'static`. Treating a lifetime as a literal would consume text up to the next
+/// apostrophe anywhere later in the file.
+fn char_literal_end(characters: &[char], index: usize) -> Option<usize> {
+    let after = characters.get(index + 1).copied();
+    match after {
+        Some('\\') => {
+            // An escape: `'\n'`, `'\''`, `'\u{1F600}'`.
+            let mut cursor = index + 2;
+            while cursor < characters.len() {
+                if characters.get(cursor) == Some(&'\'') {
+                    return Some(cursor + 1);
+                }
+                if characters.get(cursor) == Some(&'\n') {
+                    return None;
+                }
+                cursor += 1;
+            }
+            None
+        }
+        Some(_) if characters.get(index + 2) == Some(&'\'') => Some(index + 3),
+        _ => None,
+    }
 }
 
 /// Returns every file whose source uses a forbidden token.

@@ -248,6 +248,34 @@ fn a_raw_string_does_not_hide_an_inclusion() {
     );
 }
 
+/// OIB-3 control: a nested block comment must not end at the inner `*/`.
+#[test]
+fn a_nested_block_comment_does_not_hide_an_inclusion() {
+    let source = concat!(
+        "/* /* inner */ // */ ",
+        "const T: &str = include_str!(\"x\");\n",
+    );
+    let finding = reference_source::scan(source).join("; ");
+    assert!(
+        finding.contains("include_str!"),
+        "Rust block comments nest, so the inner `*/` must not close the outer one: {finding:?}"
+    );
+}
+
+/// OIB-3 control: a lifetime apostrophe is not a character literal.
+#[test]
+fn a_lifetime_does_not_swallow_the_rest_of_the_file() {
+    let source = concat!(
+        "type T = &'static str; const S: &str = \"x' //\"; ",
+        "const U: &str = include_str!(\"x\");\n",
+    );
+    let finding = reference_source::scan(source).join("; ");
+    assert!(
+        finding.contains("include_str!"),
+        "a lifetime such as `'static` must not open a character literal: {finding:?}"
+    );
+}
+
 /// OIB-3 control: ordinary reference code with none of the tokens is accepted.
 ///
 /// The crate writes names that merely share a prefix — `included`, `inclusive` —

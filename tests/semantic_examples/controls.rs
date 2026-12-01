@@ -114,12 +114,19 @@ fn a_perturbed_route_fails_only_the_value_cases() {
             panic!("{id} must execute");
         };
         let judgement = evaluate(&case.case).judge(observed);
-        assert!(
-            matches!(judgement, Judgement::ValueMismatch { .. }),
-            "{id} must fail with a value mismatch, got {judgement}"
+        let Judgement::ValueMismatch { expected, actual } = judgement else {
+            panic!("{id} must fail with a value mismatch, got {judgement}");
+        };
+        assert_eq!(
+            differing_position(&expected, &actual),
+            Some(last_position(&expected)),
+            "{id} must differ only at the last element, which is the one the control perturbs"
         );
     }
-    for id in ["EX90", "EX92", "EX93"] {
+    // EX90 has no element to perturb and EX92/EX93 report failures, so the
+    // control must leave them alone; EX94 and EX95 are refused at preparation
+    // and never reach the perturbation at all.
+    for id in ["EX90", "EX92", "EX93", "EX94", "EX95"] {
         let case = golden(id);
         let observation = perturbed.observe(&case.case);
         let observed = observed_of(&observation);
@@ -128,6 +135,32 @@ fn a_perturbed_route_fails_only_the_value_cases() {
             Judgement::Agrees,
             "{id} has no summed element to perturb, so the control must leave it agreeing"
         );
+    }
+}
+
+/// The single position at which two lanes differ, or `None` when they agree.
+fn differing_position(expected: &Operand, actual: &Operand) -> Option<usize> {
+    let (Operand::I64s(want), Operand::I64s(got)) = (expected, actual) else {
+        return None;
+    };
+    let differing: Vec<usize> = want
+        .iter()
+        .zip(got)
+        .enumerate()
+        .filter(|(_, (left, right))| left != right)
+        .map(|(index, _)| index)
+        .collect();
+    match differing[..] {
+        [only] => Some(only),
+        _ => None,
+    }
+}
+
+/// The last index of a lane operand, or zero for an empty one.
+fn last_position(operand: &Operand) -> usize {
+    match operand {
+        Operand::I64s(values) => values.len().saturating_sub(1),
+        Operand::Scalar(_) => 0,
     }
 }
 
