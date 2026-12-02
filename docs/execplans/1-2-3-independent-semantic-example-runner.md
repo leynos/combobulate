@@ -624,7 +624,7 @@ escalation rather than as satisfied gates.
    and the alternative left 68 of 75 cases unreplayed. That continuation is the
    report the gate asks for; approving it is the sponsor's decision.
 2. **Tolerances.** Delivered measurement
-   `files 74 code 8999 config 149 docs 378` against `55 / 4400 / 150 / 900`.
+   `files 75 code 9091 config 149 docs 393` against `55 / 4400 / 150 / 900`.
    The files and code categories are over; the milestone-completion measurement
    was `58 / 6501 / 133 / 323`, and the growth since is recorded in "Tolerances
    measured after EP-M4".
@@ -650,7 +650,7 @@ decision; the merge is.
 Measured with the `Tolerances` counting command against the merge base:
 
 ```plaintext
-files 74 code 8999 config 149 docs 378
+files 75 code 9091 config 149 docs 393
 ```
 
 By area at EP-M4: reference crate 2,681; harness 2,900; facade route 389;
@@ -658,8 +658,8 @@ boundary checks 587; public-surface test 17.
 
 | Category      | Tolerance | After EP-M4 | After EP-M6 | Delivered | Verdict                  |
 | ------------- | --------- | ----------- | ----------- | --------- | ------------------------ |
-| Files         | 55        | 47          | 58          | 74        | **over by 19**           |
-| Code          | 4,400     | 6,470       | 6,501       | 8,999     | **over by 4,599 (105%)** |
+| Files         | 55        | 47          | 58          | 75        | **over by 20**           |
+| Code          | 4,400     | 6,470       | 6,501       | 9,091     | **over by 4,691 (107%)** |
 | Configuration | 150       | 113         | 133         | 149       | within                   |
 | Documentation | 900       | 0           | 323         | 378       | within                   |
 
