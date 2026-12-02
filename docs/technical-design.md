@@ -901,8 +901,14 @@ the same review slice. The implementation also requires an independent scalar
 reference evaluator for the core logical semantics. It must not share optimized
 indexing or accumulation implementations with the routes it checks. Shared
 schema/type definitions are acceptable; a shared faulty execution function is
-not an independent oracle. The Python checks accompanying this documentation
-validate a few examples only; they are not that future evaluator.
+not an independent oracle. That evaluator now exists as
+`crates/combobulate-reference`, a test-only crate with no dependency of any
+kind, and `PreparedPlan::route()` records the engine and the distinct kernel
+bodies a plan's steps dispatch to, so a differential test cannot compare a
+fallback against itself
+([ADR-0013](adrs/adr-0013-independent-reference-oracle-and-route-identity.md)).
+The Python checks accompanying this documentation remain the design-time model
+for a few examples; they are not the implementation's evaluator.
 
 | ID  | Precise obligation                                                                                                                | Method, scope, and non-vacuity                                                                                                                                                                                 | Residual uncertainty                                                                             |
 | --- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |

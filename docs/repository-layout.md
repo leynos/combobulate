@@ -23,7 +23,9 @@ proposal.
 | `crates/combobulate-kernel/`                    | `#![no_std]` kernel crate that owns `TargetFacts` and the verified elementwise kernels.        |
 | `crates/combobulate-kernel/verus/`              | Verus roots: the positive proof, the mutant suite, and the shared SC-12 contract.              |
 | `crates/combobulate-macros/`                    | `proc-macro` crate for the future `comb!` notation; it exports no macro yet.                   |
+| `crates/combobulate-reference/`                 | Test-only independent evaluator for the semantic contracts; no dependency of any kind.         |
 | `tests/`                                        | Integration tests for build routes, workflow policy, Make commands, and shell preflights.      |
+| `tests/semantic_examples.rs`                    | Replays the 75 golden cases against the reference and snapshots the route report.              |
 | `tests/support/`                                | Private helpers owned by the corresponding integration test modules.                           |
 | `scripts/`                                      | Toolchain installation, build preflights, native Clang linker wrapper, and all Python scripts. |
 | `scripts/verus_kernel.py`                       | Pipeline that verifies the shipped kernel, rejects its mutants, and writes the record.         |

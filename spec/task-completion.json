@@ -134,6 +134,26 @@
         "scripts/tests/test_script_dependencies.py",
         "scripts/tests/verus_kernel_fixtures.py"
       ]
+    },
+    {
+      "task": "1.2.3",
+      "decisions": [
+        "D06",
+        "D09",
+        "D10",
+        "D14",
+        "D15",
+        "D16"
+      ],
+      "artefacts": [
+        "docs/adrs/adr-0013-independent-reference-oracle-and-route-identity.md",
+        "crates/combobulate-reference/Cargo.toml",
+        "crates/combobulate-reference/src/lib.rs",
+        "src/plan/route/mod.rs",
+        "tests/semantic_examples.rs",
+        "tests/features/semantic_examples.feature",
+        "docs/developers-guide.md#semantic-example-replay"
+      ]
     }
   ]
 }
