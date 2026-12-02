@@ -420,7 +420,10 @@ after EP-M3).
   macro path argument is found. The lexing lives in its own module beside the
   scan (`reference_source/lexer.rs`) and the scan's controls in
   `reference_source/tests.rs`, both to stay under the file limit, and DL-15
-  records why each form is pinned by a control.
+  records why each form is pinned by a control. A later round found the
+  reported line could be one early for a token at column one, because `lines()`
+  drops the empty tail of a prefix ending in a newline; the count is now of
+  newline characters, with a column-one control.
 - Observation: `tests/workspace_boundaries.rs` would pass the 400-line limit
   once the OIB checks were added to it. Impact: the checks live in a new
   `tests/workspace_reference_boundary.rs` binary, as DL-11 anticipated, and it
@@ -615,7 +618,7 @@ escalation rather than as satisfied gates.
    and the alternative left 68 of 75 cases unreplayed. That continuation is the
    report the gate asks for; approving it is the sponsor's decision.
 2. **Tolerances.** Delivered measurement
-   `files 74 code 8957 config 149 docs 378` against `55 / 4400 / 150 / 900`.
+   `files 74 code 8976 config 149 docs 378` against `55 / 4400 / 150 / 900`.
    The files and code categories are over; the milestone-completion measurement
    was `58 / 6501 / 133 / 323`, and the growth since is recorded in "Tolerances
    measured after EP-M4".
@@ -641,7 +644,7 @@ decision; the merge is.
 Measured with the `Tolerances` counting command against the merge base:
 
 ```plaintext
-files 74 code 8957 config 149 docs 378
+files 74 code 8976 config 149 docs 378
 ```
 
 By area at EP-M4: reference crate 2,681; harness 2,900; facade route 389;
@@ -650,7 +653,7 @@ boundary checks 587; public-surface test 17.
 | Category      | Tolerance | After EP-M4 | After EP-M6 | Delivered | Verdict                  |
 | ------------- | --------- | ----------- | ----------- | --------- | ------------------------ |
 | Files         | 55        | 47          | 58          | 74        | **over by 19**           |
-| Code          | 4,400     | 6,470       | 6,501       | 8,957     | **over by 4,557 (104%)** |
+| Code          | 4,400     | 6,470       | 6,501       | 8,976     | **over by 4,576 (104%)** |
 | Configuration | 150       | 113         | 133         | 149       | within                   |
 | Documentation | 900       | 0           | 323         | 378       | within                   |
 
@@ -922,8 +925,8 @@ algorithmic-diversity constraint and review cover that, with a source scan for
   under an alias, pass one as a macro argument, place tokens after a comment,
   after a URL in a string, inside a raw string, after a nested block comment,
   after a lifetime, after an escaped apostrophe and inside a `cfg_attr` path,
-  separate two tokens with a block comment, and place an ordinary `path`
-  binding that must not be reported.
+  separate two tokens with a block comment, place a token at column one of the
+  next line, and place an ordinary `path` binding that must not be reported.
 - OIB-4. Discharged by Rust privacy (AXIOM-2); the rustdoc of `Verdict`
   states it, and `tests/reference_oracle_ui.rs` observes it from outside the
   crate. That test builds `tools/fixtures/reference-verdict-ui`, a program
