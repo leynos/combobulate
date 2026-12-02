@@ -200,6 +200,35 @@ fn malformed_expectations_are_rejected(#[case] expectation: Value) {
     );
 }
 
+/// H-5 non-vacuity: a malformed identity names its case.
+///
+/// The identity is decoded by the shared scalar codec, whose own error names
+/// `<scalar>`. The operation reader has the case identifier and must use it, so
+/// an operator can find the offending case rather than a placeholder.
+#[test]
+fn a_malformed_identity_names_the_case() {
+    let document = json!({
+        "contract_cases": [{
+            "id": "EX58",
+            "contract": "SC-02",
+            "operation": "sum",
+            "input": [1, 2],
+            "dtype": "I64",
+            "identity": {"i64": "bad"},
+            "expected": 3
+        }]
+    });
+    let message = rejection(&document);
+    assert!(
+        message.starts_with("EX58:"),
+        "a malformed identity must name the case, got {message:?}"
+    );
+    assert!(
+        !message.contains("<scalar>"),
+        "the rejection must not fall back to the codec's placeholder, got {message:?}"
+    );
+}
+
 /// H-5: an unknown field or operation is rejected, naming what was refused.
 ///
 /// Both rows insert a key the vocabulary does not hold and require the

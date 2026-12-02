@@ -6,9 +6,10 @@
 //! build an "expected" value from a route's output, which is what stops a
 //! shared faulty body from becoming the oracle by accident.
 //!
-//! A verdict for a contract this crate does not port yet states no expectation
-//! at all. It is never a pass: the replay reports such a case as not evaluated,
-//! so an unported family is visibly unverified rather than silently green.
+//! Evaluation is exhaustive: every operation a case can name has a verdict, and
+//! that verdict always states either the value the contract requires or the
+//! failure it requires. There is no "not evaluated" outcome that could pass by
+//! default.
 
 use core::fmt::{self, Display, Formatter};
 
@@ -68,14 +69,17 @@ impl Verdict {
     ///     },
     /// );
     /// let verdict = evaluate(&case);
-    /// assert!(matches!(
-    ///     verdict.judge(&Observed::Value(Operand::I64s(Vec::new()))),
-    ///     Judgement::Agrees
-    /// ));
-    /// assert!(matches!(
-    ///     verdict.judge(&Observed::Panicked),
-    ///     Judgement::Panicked
-    /// ));
+    /// assert!(
+    ///     matches!(
+    ///         verdict.judge(&Observed::Value(Operand::I64s(Vec::new()))),
+    ///         Judgement::Agrees
+    ///     ),
+    ///     "two empty lanes sum to the empty lane, so the judgement must agree"
+    /// );
+    /// assert!(
+    ///     matches!(verdict.judge(&Observed::Panicked), Judgement::Panicked),
+    ///     "a panic is never an agreement, whatever the contract requires"
+    /// );
     /// ```
     #[must_use]
     pub fn judge(&self, observed: &Observed) -> Judgement {
@@ -165,7 +169,7 @@ pub enum Judgement {
         /// The value the route produced.
         actual: Operand,
     },
-    /// The contract requires a failure and the route produced a value.
+    /// The contract requires a value and the route reported a failure.
     ErrorWhereValueExpected {
         /// The value the contract requires.
         expected: Operand,
@@ -174,7 +178,7 @@ pub enum Judgement {
         /// The position the route's failure named, if any.
         position: Option<usize>,
     },
-    /// The contract requires a value and the route reported a failure.
+    /// The contract requires a failure and the route produced a value.
     ValueWhereErrorExpected {
         /// The code the contract requires.
         expected_code: String,

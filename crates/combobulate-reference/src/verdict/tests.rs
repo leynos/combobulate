@@ -78,10 +78,13 @@ fn two_failures_differing_in_position_do_not_agree() {
 #[test]
 fn two_failures_differing_in_code_do_not_agree() {
     let judged = error_case().judge(&Observed::error_at("ShapeAgreement", 0));
-    assert!(matches!(
-        judged,
-        Judgement::ErrorMismatch { ref actual_code, .. } if actual_code == "ShapeAgreement"
-    ));
+    assert!(
+        matches!(
+            judged,
+            Judgement::ErrorMismatch { ref actual_code, .. } if actual_code == "ShapeAgreement"
+        ),
+        "the actual code must be reported unchanged, got {judged:?}"
+    );
 }
 
 #[test]
@@ -107,7 +110,10 @@ fn a_panic_is_never_an_agreement() {
         Judgement::Panicked,
         "a panic carries no code a caller could match, even when a failure was required"
     );
-    assert!(!Judgement::Panicked.is_agreement());
+    assert!(
+        !Judgement::Panicked.is_agreement(),
+        "a panic must never count as a passing judgement"
+    );
 }
 
 #[test]
@@ -174,6 +180,12 @@ fn every_judgement_renders_its_reason() {
 
 #[test]
 fn only_an_agreement_is_an_agreement() {
-    assert!(Judgement::Agrees.is_agreement());
-    assert!(!Judgement::Panicked.is_agreement());
+    assert!(
+        Judgement::Agrees.is_agreement(),
+        "an agreement is the one passing judgement"
+    );
+    assert!(
+        !Judgement::Panicked.is_agreement(),
+        "a panic is not an agreement even when a failure was required"
+    );
 }

@@ -25,9 +25,17 @@ pub(crate) fn batch_axis(shape: &[usize], axis: i64) -> ContractResult {
     if axis < 0 || axis >= rank {
         return failed("AxisOutOfRange");
     }
-    let cardinality = shape
-        .iter()
-        .try_fold(1_usize, |product, extent| product.checked_mul(*extent));
+    // A zero extent makes the product zero whatever the other extents are, so
+    // the zero is decided before any multiplication. Folding in order would
+    // overflow on `[usize::MAX, 2, 0]` and report `CountTooLarge` for a frame
+    // whose cardinality is plainly zero.
+    let cardinality = if shape.contains(&0) {
+        Some(0_usize)
+    } else {
+        shape
+            .iter()
+            .try_fold(1_usize, |product, extent| product.checked_mul(*extent))
+    };
     match cardinality.map(i64::try_from) {
         Some(Ok(value)) => Ok(Operand::Scalar(Scalar::I64(value))),
         // A frame whose extents overflow an I64 has no representable
@@ -72,6 +80,19 @@ mod tests {
                 .code,
             "CountTooLarge"
         );
+    }
+
+    #[test]
+    fn a_zero_extent_counts_zero_wherever_it_sits() {
+        // The overflow in the other extents must not be reached: the frame's
+        // cardinality is zero in both orders.
+        for shape in [[usize::MAX, 2, 0], [0, usize::MAX, 2]] {
+            assert_eq!(
+                batch_axis(&shape, 0).expect("a zero extent makes the product zero"),
+                Operand::Scalar(Scalar::I64(0)),
+                "the extent order must not change a zero-cardinality frame"
+            );
+        }
     }
 
     #[test]

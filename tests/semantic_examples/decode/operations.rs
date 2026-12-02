@@ -168,7 +168,12 @@ pub(super) fn decode_aggregate_or_binary(
     if let Some(op) = AggregateOp::from_name(name) {
         let input = scalar_lane(record, id)?;
         let dtype = dtype(record, id)?;
-        let identity = record.get("identity").map(decode).transpose()?;
+        // A codec failure names the case, not `<scalar>`: this reader has the
+        // identifier, and an operator needs it to find the offending case.
+        let identity = record
+            .get("identity")
+            .map(|value| decode(value).map_err(|error| DecodeError::new(id, error.to_string())))
+            .transpose()?;
         let operation = Operation::Aggregate {
             op,
             input,
