@@ -17,23 +17,30 @@
 #[path = "reference_source/lexer.rs"]
 mod lexer;
 
+/// The scan's own controls, kept beside the scanner so the boundary binary
+/// stays within the file limit.
+#[cfg(test)]
+#[path = "reference_source/tests.rs"]
+mod tests;
+
 use std::error::Error;
 
 use camino::Utf8Path;
 
-/// The macro and attribute names OIB-3 forbids in the reference's sources.
+/// The macro names OIB-3 forbids the reference's sources to mention.
 ///
-/// Each is the name alone, without a trailing `!` or bracket, so the matcher
-/// catches `include!`, `include_str!`, `include_bytes!` and a
-/// `#[path = "..."]` attribute alike. `env!` is included because a value read
-/// from the build environment is a compile-time input the dependency graph does
-/// not record.
-pub(super) const FORBIDDEN_TOKENS: [&str; 5] = [
-    "include!",
-    "include_str!",
-    "include_bytes!",
-    "#[path",
-    "env!",
+/// The match is on the identifier alone, so it catches `include!("x.rs")`, the
+/// same call spaced as `include ! ("x.rs")`, and a renamed import such as
+/// `use std::include as copy_source;`, which puts the built-in in scope without
+/// ever spelling a call to it. `env!` is included because a value read from the
+/// build environment is a compile-time input the dependency graph does not
+/// record, and `option_env!` reads the same environment with the same effect.
+pub(super) const FORBIDDEN_NAMES: [&str; 5] = [
+    "include",
+    "include_str",
+    "include_bytes",
+    "env",
+    "option_env",
 ];
 
 /// One reference source file, read from the crate's tree.
@@ -93,7 +100,7 @@ fn has_rust_extension(name: &str) -> bool {
         .is_some_and(|(_, extension)| extension.eq_ignore_ascii_case("rs"))
 }
 
-/// Reports every forbidden token one source string uses, with its line.
+/// Reports every forbidden name one source string uses, with its line.
 ///
 /// Comments are removed before matching, because the crate's own documentation
 /// has to *name* these tokens to state the boundary it obeys. A comment cannot
@@ -101,12 +108,13 @@ fn has_rust_extension(name: &str) -> bool {
 /// breaking it. Line numbers are preserved by the removal, so a finding still
 /// points at the line a reader will find it on.
 ///
-/// Matching ignores whitespace between a name and its `!` or bracket, because
-/// Rust does: `include ! ("x.rs")` is the same macro call as `include!("x.rs")`,
-/// and a contiguous-text matcher would let it through. String and character
-/// literal contents are blanked rather than copied, because a literal cannot
-/// include a file and a token spelled inside one is text, not code. Line
-/// numbers survive both the comment removal and the blanking.
+/// Macro names are matched as identifier runs rather than as `name!`, because
+/// Rust lets a macro be renamed by `use`: `use std::include as copy_source;`
+/// followed by `copy_source!("x.rs")` includes a file while spelling none of the
+/// call forms. The identifier run is the only place such an import has to name
+/// the built-in. String and character literal contents are blanked rather than
+/// copied, because a literal cannot include a file and a token spelled inside
+/// one is text, not code.
 ///
 /// A `path` attribute is matched inside attribute brackets, not by position in
 /// a list, so `#[path = "…"]` and the `path = "…"` key a `cfg_attr` carries are
@@ -117,34 +125,62 @@ fn has_rust_extension(name: &str) -> bool {
 /// // ["include! at line 1"]
 /// scan("fn f() { include ! (\"x.rs\"); }")
 /// // ["include! at line 1"]
+/// scan("use std::include as copy;")
+/// // ["include! at line 1"]
 /// scan("//! forbids include!(\"x.rs\")\n")
 /// // []
 /// ```
 pub(super) fn scan(source: &str) -> Vec<String> {
     let code = lexer::strip_comments(source);
-    // Whitespace is removed from the whole text, not from one line at a time,
-    // because Rust lets a macro name and its `!` sit on different lines:
-    // `include\n!` is the same call as `include!`.
+    let mut found = named_macros(&code);
+    // The attribute search needs the whitespace-free text, because the key and
+    // its `=` may be separated by any amount of it: `#[ path = "x.rs" ]`.
     let compact: String = code
         .chars()
         .filter(|character| !character.is_whitespace())
         .collect();
-    let mut found = Vec::new();
-    for token in FORBIDDEN_TOKENS {
-        let offset = if token == "#[path" {
-            path_attribute_offset(&compact)
-        } else {
-            let needle: String = token.chars().filter(|c| !c.is_whitespace()).collect();
-            compact.find(&needle)
-        };
-        if let Some(found_offset) = offset {
-            found.push(format!(
-                "{token} at line {}",
-                line_of(&code, compact_source_offset(&code, found_offset))
-            ));
-        }
+    if let Some(offset) = path_attribute_offset(&compact) {
+        found.push(format!(
+            "#[path at line {}",
+            line_of(&code, compact_source_offset(&code, offset))
+        ));
     }
     found
+}
+
+/// Reports every forbidden macro name one code string mentions, with its line.
+fn named_macros(code: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut start = None;
+    for (offset, character) in code.char_indices() {
+        if is_identifier_character(character) {
+            start.get_or_insert(offset);
+        } else if let Some(begin) = start.take() {
+            record_name(code, begin, offset, &mut found);
+        }
+    }
+    if let Some(begin) = start {
+        record_name(code, begin, code.len(), &mut found);
+    }
+    found
+}
+
+/// Whether `character` continues a Rust identifier.
+///
+/// A Unicode letter or digit cannot occur in a forbidden name, but treating one
+/// as part of the run keeps `éinclude` from being read as `include`.
+fn is_identifier_character(character: char) -> bool {
+    character.is_alphanumeric() || character == '_'
+}
+
+/// Appends a finding when the run `code[begin..end]` names a forbidden macro.
+fn record_name(code: &str, begin: usize, end: usize, found: &mut Vec<String>) {
+    let Some(run) = code.get(begin..end) else {
+        return;
+    };
+    if FORBIDDEN_NAMES.contains(&run) {
+        found.push(format!("{run}! at line {}", line_of(code, begin)));
+    }
 }
 
 /// The offset of a `path = "…"` key inside an attribute, if any.
