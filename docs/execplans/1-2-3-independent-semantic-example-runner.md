@@ -355,7 +355,10 @@ after EP-M3).
 - [x] (2026-12-01) `EP-M5` mutation evidence (MUT-1). 23 mutants: 14 caught
   (13 by judgement, 1 by panic), 1 missed and triaged as outside the replay's
   scope, 8 unviable because they substitute `Default::default()` for a type
-  without one. Recorded under Artefacts and notes.
+  without one. The original selection covered only the root package's files; a
+  workspace-scoped retry caught a kernel-body mutant, and SEED-2 records the
+  replay-only attribution for the same fault. Recorded under Artefacts and
+  notes.
 - [x] (2026-12-01) `EP-M6` Documentation, ADR-0013, completion record, roadmap
   tick. ADR-0013 is written and ADR-0010 amended; the technical design, users'
   guide, developers' guide (including a new `## Semantic-example replay`
@@ -521,7 +524,8 @@ approval.
 - DL-8. Decision: permanent seeded-fault controls are harness-level mutant
   routes (NC-1, NC-3, NC-5) and a seeded differential property (H-4's control).
   A real mutation of the optimized body is exercised once with `cargo-mutants`
-  (MUT-1) and once by hand (SEED-1), both as recorded evidence. Rationale: a
+  (MUT-1) and twice by hand (SEED-1 and SEED-2), all as recorded evidence;
+  SEED-2 repeats the kernel-body fault against the replay alone. Rationale: a
   permanent control must run in `make test` without editing production code;
   the recorded runs show that a fault *inside the optimized body* is caught by
   value, which a wrapper alone cannot show.
@@ -1467,8 +1471,9 @@ Classification of the caught mutants, by how the replay noticed them:
 The judgement column is the classification the plan asks for: those mutants
 failed with `ValueMismatch` or `ValueWhereErrorExpected`, which is the harness
 detecting a wrong result rather than crashing. `dispatch_add` returning
-`Ok(())` is the sharpest of them: the kernel runs, publishes its zeroed
-destination, and the reference rejects every value case that expected a sum.
+`Ok(())` is the sharpest of them: the call reports success without running the
+kernel, so the destination keeps the zeroes it was allocated with, and the
+reference rejects every value case that expected a sum.
 
 The single panic was `child_frames` returning no frames, which leaves a step
 without a slot; `schedule::slot_of` panics by design because a missing step is
@@ -1489,12 +1494,44 @@ Triage of the two other categories:
   so no behaviour was produced to test. This is the expected outcome for a
   return-type substitution on a type without a default.
 
-The kernel's own file produced no viable mutant in this run. Its scan and write
-loops are guarded by `#[expect(clippy::indexing_slicing)]` blocks and Verus
-annotations that cargo-mutants' textual operators do not readily rewrite; the
-kernel's mutation evidence is the seeded Verus mutant suite that
-`make verus-kernel` runs, not this table. SEED-1 above is the hand-made
-kernel-body fault, and it was caught by value.
+The original run selected only the root package's files, so the kernel's own
+file never entered it. The earlier note that its mutants were unviable because
+of the Verus annotations was wrong: they were never generated. A
+workspace-scoped retry generated them:
+
+```sh
+cargo mutants --workspace --test-workspace true \
+  -f crates/combobulate-kernel/src/elementwise_add.rs \
+  -F 'elementwise_add.rs:133:16: replace < with >'
+```
+
+One mutant was generated and caught: replacing the scan loop's `<` with `>`
+skips overflow detection. It failed
+`plan::tests::an_overflowing_expression_still_prepares_and_fails_only_at_execution`
+and `plan::tests::the_first_unmemoized_failure_is_the_overflowing_level`,
+which panic on the kernel's unchecked sum (72 passed, 2 failed). Because
+cargo-mutants stops at the first failing test target, that run attributes the
+catch to the library tests rather than to the replay. SEED-2 records the same
+fault tested by the replay alone, which is the attribution this evidence needs.
+
+### SEED-2: the replay catches a kernel-body mutation on its own
+
+The kernel's scan loop was locally edited (never committed) so its guard read
+`while scan > n`, which skips overflow detection; the write loop then evaluates
+`lhs[i] + rhs[i]` unchecked. The replay was run alone:
+
+```plaintext
+$ cargo nextest run --no-default-features --test semantic_examples replay
+        FAIL ... replay::replays_contract_case::case_72_ex92
+    thread '...' panicked at crates/combobulate-kernel/src/elementwise_add.rs:164:25
+        FAIL ... replay::replays_contract_case::case_73_ex93
+     Summary    81 tests run: 79 passed, 2 failed, 40 skipped
+```
+
+Exactly the two overflow cases failed: the unchecked sum panics in the write
+loop, and both replay rows report it. The kernel was then restored, and
+`git diff --exit-code crates/combobulate-kernel` succeeded. `mutants.out*` from
+the retry was deleted afterwards.
 
 ## Interfaces and dependencies
 
