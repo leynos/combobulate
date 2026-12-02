@@ -356,9 +356,9 @@ after EP-M3).
   (13 by judgement, 1 by panic), 1 missed and triaged as outside the replay's
   scope, 8 unviable because they substitute `Default::default()` for a type
   without one. The original selection covered only the root package's files; a
-  workspace-scoped retry caught a kernel-body mutant, and SEED-2 records the
-  replay-only attribution for the same fault. Recorded under Artefacts and
-  notes.
+  replay-only retry caught a kernel-body mutant by judgement, and SEED-2
+  records the hand-run corroboration of the panic classification. Recorded
+  under Artefacts and notes.
 - [x] (2026-12-01) `EP-M6` Documentation, ADR-0013, completion record, roadmap
   tick. ADR-0013 is written and ADR-0010 amended; the technical design, users'
   guide, developers' guide (including a new `## Semantic-example replay`
@@ -1496,23 +1496,27 @@ Triage of the two other categories:
 
 The original run selected only the root package's files, so the kernel's own
 file never entered it. The earlier note that its mutants were unviable because
-of the Verus annotations was wrong: they were never generated. A
-workspace-scoped retry generated them:
+of the Verus annotations was wrong: they were never generated.
+
+A workspace-wide selection puts the kernel's file in scope, and
+`--test-package` still restricts the tests to the replay:
 
 ```sh
-cargo mutants --workspace --test-workspace true \
-  -f crates/combobulate-kernel/src/elementwise_add.rs \
-  -F 'elementwise_add.rs:133:16: replace < with >'
+cargo mutants --baseline=skip --workspace --test-package combobulate \
+  -F 'elementwise_add.rs:159:20: replace < with >' -- --test semantic_examples
 ```
 
-One mutant was generated and caught: replacing the scan loop's `<` with `>`
-skips overflow detection. It failed
-`plan::tests::an_overflowing_expression_still_prepares_and_fails_only_at_execution`
-and `plan::tests::the_first_unmemoized_failure_is_the_overflowing_level`,
-which panic on the kernel's unchecked sum (72 passed, 2 failed). Because
-cargo-mutants stops at the first failing test target, that run attributes the
-catch to the library tests rather than to the replay. SEED-2 records the same
-fault tested by the replay alone, which is the attribution this evidence needs.
+One mutant was generated and caught in 23 minutes. Replacing the write loop's
+`<` with `>` skips every write, so the destination keeps its zeroes. The replay
+failed by judgement rather than by panic (114 passed, 7 failed):
+`ValueMismatch { expected: I64s([11, 22, 33]), actual: I64s([0, 0, 0]) }` in
+the BDD scenario, EX89, EX91, the route report and the differential property.
+That is the "caught by value" classification MUT-1 claims.
+
+The scan-loop mutant at `133:16`, run under the same selection, was caught in
+22 minutes by panic (9 failed): skipping overflow detection lets the unchecked
+sum panic in the write loop. SEED-2 below repeats that fault by hand and shows
+the same two overflow rows failing.
 
 ### SEED-2: the replay catches a kernel-body mutation on its own
 
