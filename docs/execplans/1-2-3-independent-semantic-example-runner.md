@@ -407,6 +407,15 @@ after EP-M3).
   tokens OIB-3 forbids in order to state the boundary. Impact: the OIB-3 scan
   strips comments before matching, and a control asserts that a real
   `include_str!` after a comment is still caught.
+- Observation: a textual OIB-3 scan needs a Rust lexer to avoid false negatives,
+  and the assessments found five successive lexical defects: a `//` inside a
+  string, a raw string's inner quote, nested block comments, lifetimes read as
+  literals, and an escaped apostrophe closed at the wrong quote. A sixth
+  finding was not lexical: a `path` key inside `cfg_attr` has no `#[path`
+  prefix. Impact: the scan now blanks every literal form and states the
+  character-literal grammar, the lexing lives in its own module beside the scan
+  (`reference_source/lexer.rs`) to stay under the file limit, and DL-15 records
+  why each form is pinned by a control.
 - Observation: `tests/workspace_boundaries.rs` would pass the 400-line limit
   once the OIB checks were added to it. Impact: the checks live in a new
   `tests/workspace_reference_boundary.rs` binary, as DL-11 anticipated, and it
@@ -540,6 +549,20 @@ approval.
   case actually specifies. The `i64` and `f64_bits` tags carry exact strings
   because those are the forms where truncation is possible and where the string
   *is* the value.
+- DL-15. Decision: OIB-3's scan removes comments and literal contents with a
+  lexical pass and matches a module-path key only inside attribute brackets,
+  rather than matching raw text or taking a dependency on a Rust tokenizer.
+  Rationale: the approved plan fixes the dependency list, so the scanner states
+  the quoting forms it recognizes: line comments, nested block comments, quoted
+  strings with backslash escapes (including byte and C prefixes), raw strings
+  with any number of `#` delimiters, and character literals whose escape is a
+  single character, a two-digit hexadecimal byte or a braced Unicode scalar.
+  Literal contents become placeholders so prose and data cannot be read as
+  code. The assessment counterexamples, `'\''` closing at the escaped quote and
+  a `cfg_attr(…, path = "…")` escaping a `#[path`-only match, are fixture
+  controls, as is an ordinary `path` binding that the attribute search must not
+  report. Each lexical rule is pinned by a control because a missed match would
+  be a silent false negative.
 - DL-13. Decision: the reference crate's public surface is the approved type
   list plus `AggregateOp`, `BinaryOp`, `Dtype`, `RefFailure`, `elementwise_add`,
   `evaluate`, `is_registered_code` and `registered_error_codes`. `Operation`
@@ -575,7 +598,7 @@ escalation rather than as satisfied gates.
    and the alternative left 68 of 75 cases unreplayed. That continuation is the
    report the gate asks for; approving it is the sponsor's decision.
 2. **Tolerances.** Delivered measurement
-   `files 72 code 8644 config 149 docs 378` against `55 / 4400 / 150 / 900`.
+   `files 73 code 8831 config 149 docs 378` against `55 / 4400 / 150 / 900`.
    The files and code categories are over; the milestone-completion measurement
    was `58 / 6501 / 133 / 323`, and the growth since is recorded in "Tolerances
    measured after EP-M4".
@@ -601,26 +624,26 @@ decision; the merge is.
 Measured with the `Tolerances` counting command against the merge base:
 
 ```plaintext
-files 72 code 8644 config 149 docs 378
+files 73 code 8831 config 149 docs 378
 ```
 
 By area at EP-M4: reference crate 2,681; harness 2,900; facade route 389;
 boundary checks 587; public-surface test 17.
 
-| Category      | Tolerance | After EP-M4 | After EP-M6 | Delivered | Verdict                 |
-| ------------- | --------- | ----------- | ----------- | --------- | ----------------------- |
-| Files         | 55        | 47          | 58          | 72        | **over by 17**          |
-| Code          | 4,400     | 6,470       | 6,501       | 8,644     | **over by 4,244 (96%)** |
-| Configuration | 150       | 113         | 133         | 149       | within                  |
-| Documentation | 900       | 0           | 323         | 378       | within                  |
+| Category      | Tolerance | After EP-M4 | After EP-M6 | Delivered | Verdict                  |
+| ------------- | --------- | ----------- | ----------- | --------- | ------------------------ |
+| Files         | 55        | 47          | 58          | 73        | **over by 18**           |
+| Code          | 4,400     | 6,470       | 6,501       | 8,831     | **over by 4,431 (101%)** |
+| Configuration | 150       | 113         | 133         | 149       | within                   |
+| Documentation | 900       | 0           | 323         | 378       | within                   |
 
 The milestone-completion measurement, taken when EP-M6 closed, was
 `files 58 code 6501 config 133 docs 323`. The delivered tree is larger because
 work after the milestones was implementation work under the same scope: five
 modules were split to satisfy the 400-line limit, the coverage ratchet closed
-with new tests, and four assessment rounds added controls and repaired the
-scanner and the perturbation check. Every added file belongs to a contract
-family, a harness module, or a boundary check; none is new scope.
+with new tests, and five assessment rounds added controls and hardened the
+scanner's lexer and the perturbation check. Every added file belongs to a
+contract family, a harness module, or a boundary check; none is new scope.
 
 The file count is over as well, which follows from keeping one module per
 responsibility: the reference's eleven contract families, the harness's eight
@@ -873,9 +896,15 @@ algorithmic-diversity constraint and review cover that, with a source scan for
   edge; a second fixture where the facade normal-depends on the reference must
   report that edge.
 - OIB-3 check. Method: a test walks `crates/combobulate-reference/src` with
-  `cap_std::fs_utf8` and rejects the listed tokens. Non-vacuity: the scan
-  function is also run on an in-memory source string containing
-  `include!("../x.rs")` and must reject it.
+  `cap_std::fs_utf8` and rejects the listed tokens. The scan removes comments
+  and blanks literal contents with a lexical pass, compacts whitespace, and
+  matches a module-path key inside attribute brackets, so a plain `#[path]` and
+  the key a `cfg_attr` carries are both found. Non-vacuity: the scan function
+  is also run on in-memory sources that use each token, and on sources where a
+  token sits after a comment, after a URL in a string, inside a raw string,
+  after a nested block comment, after a lifetime, after an escaped apostrophe,
+  inside a `cfg_attr` path, and beside an ordinary `path` binding that must not
+  be reported.
 - OIB-4. Discharged by Rust privacy (AXIOM-2); the rustdoc of `Verdict`
   states it, and `tests/reference_oracle_ui.rs` observes it from outside the
   crate. That test builds `tools/fixtures/reference-verdict-ui`, a program
