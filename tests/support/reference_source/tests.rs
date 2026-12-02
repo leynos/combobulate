@@ -247,6 +247,20 @@ fn documentation_naming_a_token_is_accepted() {
     assert_that!(scan(source), is_empty());
 }
 
+/// OIB-3 control: a token at column one is reported on its own line.
+///
+/// Counting `lines()` before the offset drops the empty tail of a prefix that
+/// ends with a newline, so this token would be reported one line too early.
+#[test]
+fn a_token_at_the_start_of_a_line_reports_that_line() {
+    let source = "const T: &str =\ninclude_str!(\"x\");\n";
+    let finding = scan(source).join("; ");
+    assert!(
+        finding.contains("include_str! at line 2"),
+        "a token at column one of line 2 must be reported on line 2: {finding:?}"
+    );
+}
+
 /// OIB-3 control: a forbidden token in code after a comment is still caught.
 #[test]
 fn a_token_after_a_comment_is_still_reported() {

@@ -244,9 +244,14 @@ fn compact_source_offset(code: &str, position: usize) -> usize {
 }
 
 /// The one-based line number `offset` falls on.
+///
+/// The count is of newline characters before the offset, not of `lines()`: a
+/// prefix that ends with a newline has no further line in that iterator, so a
+/// token at the start of a line would be reported one line too early.
 fn line_of(code: &str, offset: usize) -> usize {
-    code.get(..offset)
-        .map_or(1, |prefix| prefix.lines().count().max(1))
+    code.get(..offset).map_or(1, |prefix| {
+        prefix.bytes().filter(|byte| *byte == b'\n').count() + 1
+    })
 }
 
 /// Returns every file whose source uses a forbidden token.
