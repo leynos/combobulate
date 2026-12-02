@@ -151,6 +151,24 @@ fn a_cfg_attr_path_is_reported() {
     );
 }
 
+/// OIB-3 control: multibyte characters before an attribute do not move it.
+///
+/// The compacted text's offsets are byte offsets, so a prefix of multibyte
+/// characters would push a character-counted finding onto a later line.
+#[test]
+fn a_multibyte_prefix_does_not_move_a_path_finding() {
+    let source = concat!(
+        "const αααααααααα: () = ();\n",
+        "#[path = \"x\"]\n",
+        "mod imported;\n",
+    );
+    let finding = scan(source).join("; ");
+    assert!(
+        finding.contains("#[path at line 2"),
+        "a multibyte prefix must not move the reported line: {finding:?}"
+    );
+}
+
 /// OIB-3 control: an ordinary `path` binding is not an attribute.
 ///
 /// The attribute search is confined to bracketed attribute groups, so a local

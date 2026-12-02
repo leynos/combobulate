@@ -228,17 +228,22 @@ fn attribute_end(compact: &str, open: usize) -> Option<usize> {
     None
 }
 
-/// The byte offset in `code` that the `position`-th compacted character came from.
+/// The byte offset in `code` of the compacted byte at `position`.
+///
+/// `position` comes from `str::find` on the compacted text, so it counts bytes,
+/// not characters. Accumulating each kept character's UTF-8 length keeps the
+/// two units aligned; counting characters would move a finding past every
+/// multibyte character before it.
 fn compact_source_offset(code: &str, position: usize) -> usize {
-    let mut seen = 0;
+    let mut compact_bytes = 0;
     for (offset, character) in code.char_indices() {
         if character.is_whitespace() {
             continue;
         }
-        if seen == position {
+        if compact_bytes == position {
             return offset;
         }
-        seen += 1;
+        compact_bytes += character.len_utf8();
     }
     code.len()
 }
