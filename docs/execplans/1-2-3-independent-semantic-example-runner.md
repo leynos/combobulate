@@ -1499,24 +1499,28 @@ file never entered it. The earlier note that its mutants were unviable because
 of the Verus annotations was wrong: they were never generated.
 
 A workspace-wide selection puts the kernel's file in scope, and
-`--test-package` still restricts the tests to the replay:
+`--test-package` restricts the tests to the `semantic_examples`
+integration-test binary; that binary carries the replay rows and their
+companion scenarios, and runs no test from the mutated package:
 
 ```sh
 cargo mutants --baseline=skip --workspace --test-package combobulate \
   -F 'elementwise_add.rs:159:20: replace < with >' -- --test semantic_examples
 ```
 
-One mutant was generated and caught in 23 minutes. Replacing the write loop's
-`<` with `>` skips every write, so the destination keeps its zeroes. The replay
-failed by judgement rather than by panic (114 passed, 7 failed):
+One mutant was generated and caught. The effective test timeout was
+cargo-mutants' 300-second default, reported because `--baseline=skip` sets none
+explicitly; the 23 minutes are elapsed build-and-test time. Replacing the write
+loop's `<` with `>` skips every write, so the destination keeps its zeroes. The
+replay failed by judgement rather than by panic (114 passed, 7 failed):
 `ValueMismatch { expected: I64s([11, 22, 33]), actual: I64s([0, 0, 0]) }` in
 the BDD scenario, EX89, EX91, the route report and the differential property.
 That is the "caught by value" classification MUT-1 claims.
 
-The scan-loop mutant at `133:16`, run under the same selection, was caught in
-22 minutes by panic (9 failed): skipping overflow detection lets the unchecked
-sum panic in the write loop. SEED-2 below repeats that fault by hand and shows
-the same two overflow rows failing.
+The scan-loop mutant at `133:16`, run under the same selection and the same
+300-second timeout, was caught in 22 minutes by panic (9 failed): skipping
+overflow detection lets the unchecked sum panic in the write loop. SEED-2 below
+repeats that fault by hand and shows the same two overflow rows failing.
 
 ### SEED-2: the replay catches a kernel-body mutation on its own
 
