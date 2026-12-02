@@ -1458,6 +1458,12 @@ cargo mutants --test-tool nextest --no-default-features \
 23 mutants were generated. 14 were caught, 1 was missed, 8 were unviable, and
 none timed out. `mutants.out*` was deleted afterwards.
 
+The run set no explicit timeout, so cargo-mutants auto-set one from its
+baseline test time. That value lived only in the deleted `mutants.out` output
+and is therefore unavailable; this record does not invent one. The two
+kernel-mutant runs below used the 300-second default that `--baseline=skip`
+produces, and record it.
+
 Classification of the caught mutants, by how the replay noticed them:
 
 | Mutated item                                        | Count | Caught by |
