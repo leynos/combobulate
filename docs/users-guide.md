@@ -93,31 +93,33 @@ prepare a plan, and collect or execute it. The facade's names carry no type
 arguments.
 
 ```rust
-use combobulate::{Array, NativeExecutor, add, identity};
+fn main() -> Result<(), combobulate::ExpressionError> {
+    use combobulate::{Array, NativeExecutor, add, identity};
 
-let values = Array::from_i64(vec![1, 2, 3]);
-let shared = values.expr().then(&identity());
-assert_eq!(
-    shared.collect()?.as_i64_slice(),
-    Some(&[1_i64, 2, 3][..]),
-    "identity returns its operand unchanged"
-);
+    let values = Array::from_i64(vec![1, 2, 3]);
+    let shared = values.expr().then(&identity());
+    assert_eq!(
+        shared.collect()?.as_i64_slice(),
+        Some(&[1_i64, 2, 3][..]),
+        "identity returns its operand unchanged"
+    );
 
-let right = Array::from_i64(vec![10, 20, 30]);
-let sum = add().apply(&values.expr(), &right.expr());
-assert_eq!(
-    sum.collect()?.as_i64_slice(),
-    Some(&[11_i64, 22, 33][..]),
-    "add sums matching positions"
-);
+    let right = Array::from_i64(vec![10, 20, 30]);
+    let sum = add().apply(&values.expr(), &right.expr());
+    assert_eq!(
+        sum.collect()?.as_i64_slice(),
+        Some(&[11_i64, 22, 33][..]),
+        "add sums matching positions"
+    );
 
-let plan = sum.prepare(&NativeExecutor::sequential())?;
-assert_eq!(
-    plan.execute()?.as_i64_slice(),
-    Some(&[11_i64, 22, 33][..]),
-    "an explicit plan and collect agree"
-);
-# Ok::<(), combobulate::ExpressionError>(())
+    let plan = sum.prepare(&NativeExecutor::sequential())?;
+    assert_eq!(
+        plan.execute()?.as_i64_slice(),
+        Some(&[11_i64, 22, 33][..]),
+        "an explicit plan and collect agree"
+    );
+    Ok(())
+}
 ```
 
 `collect` is preparation followed by execution with the default engine. Call
@@ -173,28 +175,30 @@ bodies its steps dispatch to, without executing the plan.
 differential test cannot mistake a fallback for the route it meant to check.
 
 ```rust
-use combobulate::{Array, NativeExecutor, add};
+fn main() -> Result<(), combobulate::ExpressionError> {
+    use combobulate::{Array, NativeExecutor, add};
 
-let left = Array::from_i64(vec![1, 2, 3]);
-let right = Array::from_i64(vec![10, 20, 30]);
-let route = add()
-    .apply(&left.expr(), &right.expr())
-    .prepare(&NativeExecutor::sequential())?
-    .route();
-assert_eq!(
-    route.executor().name(),
-    "native.sequential",
-    "the only engine this release has"
-);
-let [kernel] = route.kernels() else {
-    panic!("one addition dispatches to one kernel body");
-};
-assert_eq!(
-    kernel.symbol(),
-    "combobulate_kernel::elementwise_add::add_i64_into",
-    "the addition step names the verified kernel body"
-);
-# Ok::<(), combobulate::ExpressionError>(())
+    let left = Array::from_i64(vec![1, 2, 3]);
+    let right = Array::from_i64(vec![10, 20, 30]);
+    let route = add()
+        .apply(&left.expr(), &right.expr())
+        .prepare(&NativeExecutor::sequential())?
+        .route();
+    assert_eq!(
+        route.executor().name(),
+        "native.sequential",
+        "the only engine this release has"
+    );
+    let [kernel] = route.kernels() else {
+        panic!("one addition dispatches to one kernel body");
+    };
+    assert_eq!(
+        kernel.symbol(),
+        "combobulate_kernel::elementwise_add::add_i64_into",
+        "the addition step names the verified kernel body"
+    );
+    Ok(())
+}
 ```
 
 `Route`, `ExecutorId`, and `KernelId` implement `Display`; rendering the route

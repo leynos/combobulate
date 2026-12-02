@@ -107,9 +107,12 @@ no deletion for task 1.2.3, and the developers' guide already distinguishes
 
 ## Consequences
 
-- A fault in an optimized body cannot also appear in the expected value: the
-  code computing it cannot reach that body by call or by inclusion, and the
-  expected value cannot be built from a route's output.
+- A fault in an optimized body cannot reach the expected value by call, by
+  inclusion, or by construction from a route's output: the code computing the
+  expectation cannot call that body, include its source, or receive a value the
+  route produced. This does not rule out two independently written
+  implementations making the same mistake; H-1 and review cover that residual
+  risk.
 - The reference is measured against the recorded expectations, so it is an
   oracle rather than a second opinion that agrees by construction.
 - Adding an operation to the facade now has a place to record what the contract

@@ -912,12 +912,12 @@ algorithmic-diversity constraint and review cover that, with a source scan for
 
 ### Obligations
 
-- OIB-1, OIB-2 checks. Method: tests in `tests/workspace_boundaries.rs`
+- OIB-1, OIB-2 checks. Method: tests in `tests/workspace_reference_boundary.rs`
   (`reference_declares_no_dependency`,
   `only_the_root_dev_depends_on_reference`) over live `cargo metadata`, plus a
   manifest read asserting no `build` key and no `build.rs`. Command:
-  `cargo nextest run --test workspace_boundaries`. Non-vacuity (NC-4): the same
-  predicates run on a new fixture
+  `cargo nextest run --test workspace_reference_boundary`. Non-vacuity (NC-4):
+  the same predicates run on a new fixture
   `tests/fixtures/cargo/reference-depends-on-kernel.json` and must report the
   edge; a second fixture where the facade normal-depends on the reference must
   report that edge.
@@ -1456,7 +1456,9 @@ cargo mutants --test-tool nextest --no-default-features \
 ```
 
 23 mutants were generated. 14 were caught, 1 was missed, 8 were unviable, and
-none timed out. `mutants.out*` was deleted afterwards.
+none timed out. `mutants.out*` was deleted afterwards. As recorded, this
+command selected only the root package's files; the workspace-scoped retry
+below is the command that also mutates the kernel body.
 
 The run set no explicit timeout, so cargo-mutants auto-set one from its
 baseline test time. That value lived only in the deleted `mutants.out` output

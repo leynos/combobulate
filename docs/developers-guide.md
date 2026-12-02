@@ -703,11 +703,17 @@ Mutation evidence checks that the replay fails when the production side is
 mutated. Run:
 
 ```sh
-cargo mutants --test-tool nextest --no-default-features \
+cargo mutants --test-tool nextest --no-default-features --workspace \
   --file crates/combobulate-kernel/src/elementwise_add.rs \
   --file src/plan/mod.rs --test-package combobulate \
   -- --test semantic_examples
 ```
+
+`--workspace` is what puts the kernel package's file in `--file`'s scope: a
+`--file` glob is matched against the files of the packages being mutated, and
+without `--workspace` the selection is the root package alone.
+`--test-package combobulate` then runs the `semantic_examples` binary rather
+than the mutated package's tests.
 
 `cargo-mutants` works in a scratch copy and leaves the tree unchanged. Delete
 `mutants.out*` afterwards, because it is not committed.

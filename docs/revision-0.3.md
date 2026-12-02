@@ -80,21 +80,23 @@ distinct kernel bodies its steps dispatch to, without executing the plan:
 ```rust
 use combobulate::{Array, NativeExecutor, add};
 
-let left = Array::from_i64(vec![1, 2, 3]);
-let right = Array::from_i64(vec![10, 20, 30]);
-let route = add()
-    .apply(&left.expr(), &right.expr())
-    .prepare(&NativeExecutor::sequential())?
-    .route();
-assert_eq!(route.executor().name(), "native.sequential");
-let [kernel] = route.kernels() else {
-    panic!("one addition dispatches to one kernel body");
-};
-assert_eq!(
-    kernel.symbol(),
-    "combobulate_kernel::elementwise_add::add_i64_into"
-);
-# Ok::<(), combobulate::ExpressionError>(())
+fn main() -> Result<(), combobulate::ExpressionError> {
+    let left = Array::from_i64(vec![1, 2, 3]);
+    let right = Array::from_i64(vec![10, 20, 30]);
+    let route = add()
+        .apply(&left.expr(), &right.expr())
+        .prepare(&NativeExecutor::sequential())?
+        .route();
+    assert_eq!(route.executor().name(), "native.sequential");
+    let [kernel] = route.kernels() else {
+        panic!("one addition dispatches to one kernel body");
+    };
+    assert_eq!(
+        kernel.symbol(),
+        "combobulate_kernel::elementwise_add::add_i64_into"
+    );
+    Ok(())
+}
 ```
 
 The new items are `PreparedPlan::route()`, `NativeExecutor::id()`, and the types
