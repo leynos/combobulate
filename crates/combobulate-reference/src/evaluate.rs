@@ -2,14 +2,13 @@
 //!
 //! [`evaluate`] is the only function that can produce a [`Verdict`] (OIB-4), and
 //! OIB-3 keeps it from reading the specification at run time. It is therefore
-//! the reference's whole public meaning: every contract this crate ports has one
-//! arm here, and a case whose operation has no arm is reported as not evaluated
-//! rather than guessed at.
+//! the reference's whole public meaning: every operation a case can name has one
+//! arm here, and the verdict always states either the required value or the
+//! required failure.
 //!
 //! The dispatcher is exhaustive over [`Operation`], so a new operation variant
-//! cannot be added without this match demanding an arm. Every arm either returns
-//! a value, returns the contract's failure, or states that the reference does
-//! not port the family — and only the last is ever a `NotEvaluated` verdict.
+//! cannot be added without this match demanding an arm. No arm can leave the
+//! expectation unstated: there is no `NotEvaluated` verdict to fall back on.
 
 use crate::{
     aggregate::{self, Aggregate},

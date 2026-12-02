@@ -901,14 +901,16 @@ contract errors as `Verdict` values, never by panicking.
 
 Together, OIB-1 to OIB-4 establish that a fault in the optimized body
 (`add_i64_into`, the facade's schedule and error mapping, or any later route)
-cannot also appear in the expected value: the code computing it cannot reach
-that body by call or by inclusion, and the expected value cannot be built from
-a route's output. They do not establish that the reference is *correct*; that
-is H-1, checked against independently recorded expectations, with the Python
-documentation model as corroboration over the same expectations, not as
-separate evidence. Nor do they forbid a hand-copied algorithm; the
-algorithmic-diversity constraint and review cover that, with a source scan for
-`checked_add` in the reference's SC-12 module as a weak backstop.
+cannot reach the expected value by call, by inclusion, or by construction from
+a route's output: the code computing the expectation cannot call that body,
+include its source, or receive a value the route produced. They do not rule out
+two independently written implementations sharing a fault, and they do not
+establish that the reference is *correct*; that is H-1, checked against
+independently recorded expectations, with the Python documentation model as
+corroboration over the same expectations, not as separate evidence. Nor do they
+forbid a hand-copied algorithm; the algorithmic-diversity constraint and review
+cover that, with a source scan for `checked_add` in the reference's SC-12
+module as a weak backstop.
 
 ### Obligations
 
@@ -1369,6 +1371,7 @@ Focused loop while developing:
 cargo nextest run --no-default-features --test semantic_examples
 cargo nextest run --no-default-features -p combobulate-reference
 cargo nextest run --no-default-features --test workspace_boundaries
+cargo nextest run --no-default-features --test workspace_reference_boundary
 ```
 
 Mutation evidence (EP-M5), using cargo-mutants 27.1.0 options confirmed with
@@ -1376,7 +1379,7 @@ Mutation evidence (EP-M5), using cargo-mutants 27.1.0 options confirmed with
 
 ```sh
 set -o pipefail
-cargo mutants --test-tool nextest --no-default-features \
+cargo mutants --test-tool nextest --no-default-features --workspace \
   --file crates/combobulate-kernel/src/elementwise_add.rs \
   --file src/plan/mod.rs --test-package combobulate \
   -- --test semantic_examples \
@@ -1394,8 +1397,10 @@ Quality criteria:
   `replays_contract_case::case_NN_exNN` cases, the completeness test, the
   decoder round trip and its controls, NC-1, NC-3, NC-5, the differential
   property with its tally and seeded control, and the three BDD scenarios.
-- `tests/workspace_boundaries.rs` shows the boundary checks and their fixture
-  controls passing.
+- `tests/workspace_boundaries.rs` shows the kernel and workspace boundary
+  checks and their fixture controls passing, and
+  `tests/workspace_reference_boundary.rs` shows the OIB-1 to OIB-3 checks and
+  their controls passing.
 - The route-report snapshot lists EX89 to EX93 as executed on
   `native.sequential` with the SC-12 kernel, EX94 and EX95 as refused on
   `native.sequential` with no kernel, and the other 68 as reference only.
