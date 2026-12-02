@@ -276,6 +276,63 @@ fn a_lifetime_does_not_swallow_the_rest_of_the_file() {
     );
 }
 
+/// OIB-3 control: an escaped apostrophe is part of a character literal.
+///
+/// A scanner that ended `'\''` at the escaped quote would read the closing
+/// quote as the start of a new literal, take a later `"` as an opening string,
+/// and then read a `//` inside that supposed string as a comment, losing the
+/// inclusion after it.
+#[test]
+fn an_escaped_apostrophe_does_not_hide_an_inclusion() {
+    let source = concat!(
+        "fn f() { '\\''; '\"'; let _ = \"x' //\"; ",
+        "let _ = include_str!(\"x\"); }\n",
+    );
+    let finding = reference_source::scan(source).join("; ");
+    assert!(
+        finding.contains("include_str!"),
+        "an escaped apostrophe must close only the literal it belongs to: {finding:?}"
+    );
+}
+
+/// OIB-3 control: a `cfg_attr` wrapper carries the same `path` attribute.
+///
+/// The attribute is spelled `path = "…"` inside the wrapper rather than
+/// `#[path = "…"]` on its own, so a matcher that knew only the outer spelling
+/// would let a module redirect go.
+#[test]
+fn a_cfg_attr_path_is_reported() {
+    let source = concat!(
+        "#[cfg_attr(all(), path = \"../../../src/plan/mod.rs\")] ",
+        "mod imported;\n",
+    );
+    let finding = reference_source::scan(source).join("; ");
+    assert!(
+        finding.contains("#[path"),
+        "a module path attribute nested in cfg_attr must be rejected: {finding:?}"
+    );
+}
+
+/// OIB-3 control: an ordinary `path` binding is not an attribute.
+///
+/// The attribute search is confined to bracketed attribute groups, so a local
+/// variable called `path` must not be reported as one.
+#[test]
+fn a_path_binding_is_not_an_attribute() {
+    let source = "fn f() { let path = 1; let _ = path; }\n";
+    assert_that!(reference_source::scan(source), is_empty());
+}
+
+/// OIB-3 control: a token spelled inside a string literal is not code.
+///
+/// The scan blanks literal contents, so a diagnostic string that *names* a
+/// forbidden macro is not mistaken for a use of it.
+#[test]
+fn a_token_in_a_string_is_accepted() {
+    let source = "const S: &str = \"include_str!(\\\"x\\\")\";\n";
+    assert_that!(reference_source::scan(source), is_empty());
+}
+
 /// OIB-3 control: ordinary reference code with none of the tokens is accepted.
 ///
 /// The crate writes names that merely share a prefix — `included`, `inclusive` —

@@ -118,6 +118,11 @@ fn a_perturbed_route_fails_only_the_value_cases() {
             panic!("{id} must fail with a value mismatch, got {judgement}");
         };
         assert_eq!(
+            lane_length(&expected),
+            lane_length(&actual),
+            "{id} must yield a lane of the expected length before positions can be compared"
+        );
+        assert_eq!(
             differing_position(&expected, &actual),
             Some(last_position(&expected)),
             "{id} must differ only at the last element, which is the one the control perturbs"
@@ -138,11 +143,17 @@ fn a_perturbed_route_fails_only_the_value_cases() {
     }
 }
 
-/// The single position at which two lanes differ, or `None` when they agree.
+/// The single position at which two lanes of equal length differ.
+///
+/// Lanes of different lengths have no such position: `zip` would stop at the
+/// shorter lane and could report an identical prefix as a single difference.
 fn differing_position(expected: &Operand, actual: &Operand) -> Option<usize> {
     let (Operand::I64s(want), Operand::I64s(got)) = (expected, actual) else {
         return None;
     };
+    if want.len() != got.len() {
+        return None;
+    }
     let differing: Vec<usize> = want
         .iter()
         .zip(got)
@@ -153,6 +164,14 @@ fn differing_position(expected: &Operand, actual: &Operand) -> Option<usize> {
     match differing[..] {
         [only] => Some(only),
         _ => None,
+    }
+}
+
+/// The number of elements in a lane operand, or `None` for a scalar.
+fn lane_length(operand: &Operand) -> Option<usize> {
+    match operand {
+        Operand::I64s(values) => Some(values.len()),
+        Operand::Scalar(_) => None,
     }
 }
 

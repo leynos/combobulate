@@ -11,7 +11,11 @@
 //! The scan is a pure function over source text, so it is exercised against
 //! strings that *do* use each token as well as against the live crate. A scanner
 //! that silently matched nothing would pass the live check vacuously; the
-//! controls below are what rule that out.
+//! controls below are what rule that out. [`lexer`] removes comments and blanks
+//! literal contents, so prose and data cannot be mistaken for a use.
+
+#[path = "reference_source/lexer.rs"]
+mod lexer;
 
 use std::error::Error;
 
@@ -99,9 +103,14 @@ fn has_rust_extension(name: &str) -> bool {
 ///
 /// Matching ignores whitespace between a name and its `!` or bracket, because
 /// Rust does: `include ! ("x.rs")` is the same macro call as `include!("x.rs")`,
-/// and a contiguous-text matcher would let it through. Matching is otherwise
-/// textual rather than syntactic, because an inclusion inside a macro body or a
-/// nested module is still an inclusion.
+/// and a contiguous-text matcher would let it through. String and character
+/// literal contents are blanked rather than copied, because a literal cannot
+/// include a file and a token spelled inside one is text, not code. Line
+/// numbers survive both the comment removal and the blanking.
+///
+/// A `path` attribute is matched inside attribute brackets, not by position in
+/// a list, so `#[path = "…"]` and the `path = "…"` key a `cfg_attr` carries are
+/// both found and an ordinary `let path = …` binding is not.
 ///
 /// ```text
 /// scan("fn f() { include!(\"x.rs\"); }")
@@ -112,7 +121,7 @@ fn has_rust_extension(name: &str) -> bool {
 /// // []
 /// ```
 pub(super) fn scan(source: &str) -> Vec<String> {
-    let code = strip_comments(source);
+    let code = lexer::strip_comments(source);
     // Whitespace is removed from the whole text, not from one line at a time,
     // because Rust lets a macro name and its `!` sit on different lines:
     // `include\n!` is the same call as `include!`.
@@ -122,15 +131,65 @@ pub(super) fn scan(source: &str) -> Vec<String> {
         .collect();
     let mut found = Vec::new();
     for token in FORBIDDEN_TOKENS {
-        let needle: String = token.chars().filter(|c| !c.is_whitespace()).collect();
-        if let Some(offset) = compact.find(&needle) {
+        let offset = if token == "#[path" {
+            path_attribute_offset(&compact)
+        } else {
+            let needle: String = token.chars().filter(|c| !c.is_whitespace()).collect();
+            compact.find(&needle)
+        };
+        if let Some(found_offset) = offset {
             found.push(format!(
                 "{token} at line {}",
-                line_of(&code, compact_source_offset(&code, offset))
+                line_of(&code, compact_source_offset(&code, found_offset))
             ));
         }
     }
     found
+}
+
+/// The offset of a `path = "…"` key inside an attribute, if any.
+///
+/// Both the outer form `#[path = "…"]` and the wrapper form
+/// `#[cfg_attr(pred, path = "…")]` carry the key inside attribute brackets, so
+/// the search follows `#`, an optional `!`, and a bracketed group rather than
+/// looking for one spelling. Searching only inside an attribute is what keeps
+/// an ordinary `let path = …` binding out of the findings.
+fn path_attribute_offset(compact: &str) -> Option<usize> {
+    let mut cursor = 0;
+    while cursor < compact.len() {
+        let rest = compact.get(cursor..)?;
+        let hash = rest.find('#')?;
+        let mut after = cursor + hash + 1;
+        if compact.get(after..)?.starts_with('!') {
+            after += 1;
+        }
+        if compact.get(after..)?.starts_with('[') {
+            let end = attribute_end(compact, after)?;
+            if let Some(found) = compact.get(after..end)?.find("path=") {
+                return Some(after + found);
+            }
+            cursor = end;
+        } else {
+            cursor = after;
+        }
+    }
+    None
+}
+
+/// The offset just past the `]` that closes the `[` at `open`.
+fn attribute_end(compact: &str, open: usize) -> Option<usize> {
+    let mut depth = 0_usize;
+    for (offset, character) in compact.get(open..)?.char_indices() {
+        if character == '[' {
+            depth += 1;
+        } else if character == ']' {
+            depth = depth.checked_sub(1)?;
+            if depth == 0 {
+                return Some(open + offset + 1);
+            }
+        }
+    }
+    None
 }
 
 /// The byte offset in `code` that the `position`-th compacted character came from.
@@ -152,193 +211,6 @@ fn compact_source_offset(code: &str, position: usize) -> usize {
 fn line_of(code: &str, offset: usize) -> usize {
     code.get(..offset)
         .map_or(1, |prefix| prefix.lines().count().max(1))
-}
-
-/// Removes comments, leaving string and character literals untouched.
-///
-/// A `//` inside a string literal is part of the string, not the start of a
-/// comment. Treating it as one would blank the rest of the line and could hide
-/// an inclusion written after it, which is exactly what `"https://…"` followed
-/// by an `include!` would do.
-fn strip_comments(source: &str) -> String {
-    let characters: Vec<char> = source.chars().collect();
-    let mut code = String::with_capacity(source.len());
-    let mut index = 0;
-    while index < characters.len() {
-        let Some(&character) = characters.get(index) else {
-            break;
-        };
-        if let Some(end) = raw_string_end(&characters, index) {
-            let literal: String = characters
-                .get(index..end)
-                .unwrap_or_default()
-                .iter()
-                .collect();
-            code.push_str(&literal);
-            index = end;
-            continue;
-        }
-        match character {
-            '"' => index = copy_quoted(&characters, index, &mut code, '"'),
-            '\'' => {
-                // A lifetime such as `'static` is not a literal, so the
-                // apostrophe is ordinary punctuation.
-                index = char_literal_end(&characters, index).unwrap_or_else(|| {
-                    code.push(character);
-                    index + 1
-                });
-            }
-            '/' if characters.get(index + 1) == Some(&'/') => {
-                index = consume_line_comment(&characters, index, &mut code);
-            }
-            '/' if characters.get(index + 1) == Some(&'*') => {
-                index = consume_block_comment(&characters, index + 2, &mut code);
-            }
-            other => {
-                code.push(other);
-                index += 1;
-            }
-        }
-    }
-    code
-}
-
-/// The index just past a raw string starting at `index`, if one does.
-///
-/// A raw string has no escapes, so an inner `"` is ordinary text until the
-/// closing `"` followed by the same number of `#` characters. Treating its first
-/// inner quote as the end would leave the rest of the literal to be read as
-/// syntax — and a `//` in it would then hide an inclusion after it.
-fn raw_string_end(characters: &[char], index: usize) -> Option<usize> {
-    let mut cursor = index;
-    if characters.get(cursor) == Some(&'b') {
-        cursor += 1;
-    }
-    if characters.get(cursor) != Some(&'r') {
-        return None;
-    }
-    cursor += 1;
-    let mut hashes = 0;
-    while characters.get(cursor) == Some(&'#') {
-        hashes += 1;
-        cursor += 1;
-    }
-    if characters.get(cursor) != Some(&'"') {
-        return None;
-    }
-    cursor += 1;
-    while cursor < characters.len() {
-        if characters.get(cursor) == Some(&'"') {
-            let mut closing = 0;
-            while characters.get(cursor + 1 + closing) == Some(&'#') {
-                closing += 1;
-            }
-            if closing >= hashes {
-                return Some(cursor + 1 + hashes);
-            }
-        }
-        cursor += 1;
-    }
-    Some(characters.len())
-}
-
-/// Copies a quoted literal verbatim, returning the index after its close.
-fn copy_quoted(characters: &[char], index: usize, code: &mut String, delimiter: char) -> usize {
-    let mut cursor = index;
-    code.push(characters.get(cursor).copied().unwrap_or(delimiter));
-    cursor += 1;
-    let mut escaped = false;
-    while cursor < characters.len() {
-        let Some(&character) = characters.get(cursor) else {
-            break;
-        };
-        code.push(character);
-        cursor += 1;
-        if escaped {
-            escaped = false;
-        } else if character == '\\' {
-            escaped = true;
-        } else if character == delimiter {
-            return cursor;
-        }
-    }
-    cursor
-}
-
-/// Skips a line comment, returning the index after it and keeping its newline.
-fn consume_line_comment(characters: &[char], index: usize, code: &mut String) -> usize {
-    let mut cursor = index + 2;
-    while cursor < characters.len() {
-        if characters.get(cursor) == Some(&'\n') {
-            code.push('\n');
-            return cursor + 1;
-        }
-        cursor += 1;
-    }
-    cursor
-}
-
-/// Skips a block comment, returning the index after it and keeping newlines.
-///
-/// Rust block comments nest, so the scanner tracks a depth rather than stopping
-/// at the first `*/`. An inner `//` inside a block comment is ordinary text and
-/// must not hide an inclusion after the comment closes.
-fn consume_block_comment(characters: &[char], index: usize, code: &mut String) -> usize {
-    let mut cursor = index;
-    let mut depth = 1_usize;
-    let mut previous = '\0';
-    while cursor < characters.len() {
-        let Some(&character) = characters.get(cursor) else {
-            break;
-        };
-        cursor += 1;
-        if previous == '/' && character == '*' {
-            depth += 1;
-            previous = '\0';
-            continue;
-        }
-        if previous == '*' && character == '/' {
-            depth -= 1;
-            if depth == 0 {
-                return cursor;
-            }
-            previous = '\0';
-            continue;
-        }
-        if character == '\n' {
-            code.push('\n');
-        }
-        previous = character;
-    }
-    cursor
-}
-
-/// The index after a character literal starting at `index`, if one starts there.
-///
-/// A `'` introduces a character literal only when a closing `'` follows within
-/// the literal's own length; otherwise it is a lifetime apostrophe such as
-/// `'static`. Treating a lifetime as a literal would consume text up to the next
-/// apostrophe anywhere later in the file.
-fn char_literal_end(characters: &[char], index: usize) -> Option<usize> {
-    let after = characters.get(index + 1).copied();
-    match after {
-        Some('\\') => {
-            // An escape: `'\n'`, `'\''`, `'\u{1F600}'`.
-            let mut cursor = index + 2;
-            while cursor < characters.len() {
-                if characters.get(cursor) == Some(&'\'') {
-                    return Some(cursor + 1);
-                }
-                if characters.get(cursor) == Some(&'\n') {
-                    return None;
-                }
-                cursor += 1;
-            }
-            None
-        }
-        Some(_) if characters.get(index + 2) == Some(&'\'') => Some(index + 3),
-        _ => None,
-    }
 }
 
 /// Returns every file whose source uses a forbidden token.
