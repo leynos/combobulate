@@ -38,11 +38,16 @@ pub(super) fn strip_comments(source: &str) -> String {
             '"' => index = blank_quoted(&characters, index, &mut code, '"'),
             '\'' => {
                 // A lifetime such as `'static` is not a literal, so the
-                // apostrophe is ordinary punctuation.
-                index = char_literal_end(&characters, index).unwrap_or_else(|| {
+                // apostrophe is ordinary punctuation. A literal is blanked
+                // rather than dropped, because removing it could join the
+                // tokens on either side.
+                if let Some(end) = char_literal_end(&characters, index) {
+                    push_placeholder(&characters, index, end, &mut code);
+                    index = end;
+                } else {
                     code.push(character);
-                    index + 1
-                });
+                    index += 1;
+                }
             }
             '/' if characters.get(index + 1) == Some(&'/') => {
                 index = consume_line_comment(&characters, index, &mut code);
@@ -151,11 +156,16 @@ fn consume_line_comment(characters: &[char], index: usize, code: &mut String) ->
     cursor
 }
 
-/// Skips a block comment, returning the index after it and keeping newlines.
+/// Skips a block comment, returning the index after it.
 ///
 /// Rust block comments nest, so the scanner tracks a depth rather than stopping
 /// at the first `*/`. An inner `//` inside a block comment is ordinary text and
 /// must not hide an inclusion after the comment closes.
+///
+/// A comment is whitespace to Rust, so every character becomes a placeholder
+/// instead of disappearing: `return/* c */include_str!` must not compact into
+/// `returninclude_str`, which would hide the macro name from the identifier
+/// scan. Newlines are kept so line numbers stay exact.
 fn consume_block_comment(characters: &[char], index: usize, code: &mut String) -> usize {
     let mut cursor = index;
     let mut depth = 1_usize;
@@ -178,9 +188,7 @@ fn consume_block_comment(characters: &[char], index: usize, code: &mut String) -
             previous = '\0';
             continue;
         }
-        if character == '\n' {
-            code.push('\n');
-        }
+        code.push(if character == '\n' { '\n' } else { ' ' });
         previous = character;
     }
     cursor

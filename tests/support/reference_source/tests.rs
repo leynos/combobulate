@@ -82,6 +82,24 @@ fn a_nested_block_comment_does_not_hide_an_inclusion() {
     );
 }
 
+/// OIB-3 control: a block comment separates the tokens on either side.
+///
+/// A comment is whitespace in Rust, so `return/* c */include_str!` is two
+/// tokens. Removing the comment without a placeholder would compact them into
+/// `returninclude_str` and hide the macro name from the identifier scan.
+#[test]
+fn a_block_comment_separates_adjacent_tokens() {
+    let source = concat!(
+        "fn data() -> &'static str { ",
+        "return/* token separator */include_str!(\"external.txt\"); }\n",
+    );
+    let finding = scan(source).join("; ");
+    assert!(
+        finding.contains("include_str!"),
+        "a block comment must separate the tokens around it: {finding:?}"
+    );
+}
+
 /// OIB-3 control: a lifetime apostrophe is not a character literal.
 #[test]
 fn a_lifetime_does_not_swallow_the_rest_of_the_file() {
