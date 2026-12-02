@@ -408,17 +408,19 @@ after EP-M3).
   strips comments before matching, and a control asserts that a real
   `include_str!` after a comment is still caught.
 - Observation: a textual OIB-3 scan needs a Rust lexer to avoid false negatives,
-  and the assessments found six successive evasion forms: a `//` inside a
+  and the assessments found seven successive lexical defects: a `//` inside a
   string, a raw string's inner quote, nested block comments, lifetimes read as
-  literals, an escaped apostrophe closed at the wrong quote, and a `path` key
-  inside `cfg_attr` that has no `#[path` prefix. A seventh was not about text
+  literals, an escaped apostrophe closed at the wrong quote, a `path` key inside
+  `cfg_attr` that has no `#[path` prefix, and a block comment removed without
+  a separator so the tokens on either side joined. An eighth was not about text
   shape at all: `use std::include as copy_source;` names the built-in without
-  ever spelling a call to it. Impact: the scan now blanks every literal form,
-  states the character-literal grammar, and matches forbidden macros as whole
-  identifier runs, so an alias import or a macro path argument is found. The
-  lexing lives in its own module beside the scan (`reference_source/lexer.rs`)
-  and the scan's controls in `reference_source/tests.rs`, both to stay under
-  the file limit, and DL-15 records why each form is pinned by a control.
+  ever spelling a call to it. Impact: the scan blanks every literal and comment
+  with placeholder whitespace, states the character-literal grammar, and
+  matches forbidden macros as whole identifier runs, so an alias import or a
+  macro path argument is found. The lexing lives in its own module beside the
+  scan (`reference_source/lexer.rs`) and the scan's controls in
+  `reference_source/tests.rs`, both to stay under the file limit, and DL-15
+  records why each form is pinned by a control.
 - Observation: `tests/workspace_boundaries.rs` would pass the 400-line limit
   once the OIB checks were added to it. Impact: the checks live in a new
   `tests/workspace_reference_boundary.rs` binary, as DL-11 anticipated, and it
@@ -569,13 +571,15 @@ approval.
   only by never naming the built-ins at all. `option_env!` is forbidden beside
   `env!` because it reads the same build environment; OIB-3's sentence
   enumerates `env!` alone, and the stronger match follows the reason stated for
-  it. Literal contents become placeholders so prose and data cannot be read as
-  code. The assessment counterexamples — an escaped quote closing `'\''` early,
-  a `cfg_attr(…, path = "…")` escaping a `#[path`-only match, and the renamed
-  imports above — are fixture controls, as are an ordinary `path` binding the
-  attribute search must not report and a token spelled only inside a string.
-  Each rule is pinned by a control because a missed match would be a silent
-  false negative.
+  it. Literal contents and comments become placeholder whitespace: a literal
+  cannot include a file, so prose and data are not code, while a comment *is* a
+  token separator, so `return/* c */include_str!` must not compact into one
+  identifier. The assessment counterexamples — an escaped quote closing `'\''`
+  early, a `cfg_attr(…, path = "…")` escaping a `#[path`-only match, the
+  renamed imports above, and a block comment between two tokens — are fixture
+  controls, as are an ordinary `path` binding the attribute search must not
+  report and a token spelled only inside a string. Each rule is pinned by a
+  control because a missed match would be a silent false negative.
 - DL-13. Decision: the reference crate's public surface is the approved type
   list plus `AggregateOp`, `BinaryOp`, `Dtype`, `RefFailure`, `elementwise_add`,
   `evaluate`, `is_registered_code` and `registered_error_codes`. `Operation`
@@ -611,7 +615,7 @@ escalation rather than as satisfied gates.
    and the alternative left 68 of 75 cases unreplayed. That continuation is the
    report the gate asks for; approving it is the sponsor's decision.
 2. **Tolerances.** Delivered measurement
-   `files 74 code 8931 config 149 docs 378` against `55 / 4400 / 150 / 900`.
+   `files 74 code 8957 config 149 docs 378` against `55 / 4400 / 150 / 900`.
    The files and code categories are over; the milestone-completion measurement
    was `58 / 6501 / 133 / 323`, and the growth since is recorded in "Tolerances
    measured after EP-M4".
@@ -637,7 +641,7 @@ decision; the merge is.
 Measured with the `Tolerances` counting command against the merge base:
 
 ```plaintext
-files 74 code 8931 config 149 docs 378
+files 74 code 8957 config 149 docs 378
 ```
 
 By area at EP-M4: reference crate 2,681; harness 2,900; facade route 389;
@@ -646,7 +650,7 @@ boundary checks 587; public-surface test 17.
 | Category      | Tolerance | After EP-M4 | After EP-M6 | Delivered | Verdict                  |
 | ------------- | --------- | ----------- | ----------- | --------- | ------------------------ |
 | Files         | 55        | 47          | 58          | 74        | **over by 19**           |
-| Code          | 4,400     | 6,470       | 6,501       | 8,931     | **over by 4,531 (103%)** |
+| Code          | 4,400     | 6,470       | 6,501       | 8,957     | **over by 4,557 (104%)** |
 | Configuration | 150       | 113         | 133         | 149       | within                   |
 | Documentation | 900       | 0           | 323         | 378       | within                   |
 
@@ -915,10 +919,11 @@ algorithmic-diversity constraint and review cover that, with a source scan for
   brackets, so a plain `#[path]`, the key a `cfg_attr` carries, a renamed
   import and a macro path argument are all found. Non-vacuity: the scan
   function is also run on in-memory sources that use each token, import one
-  under an alias, pass one as a macro argument, and place tokens after a
-  comment, after a URL in a string, inside a raw string, after a nested block
-  comment, after a lifetime, after an escaped apostrophe, inside a `cfg_attr`
-  path, and beside an ordinary `path` binding that must not be reported.
+  under an alias, pass one as a macro argument, place tokens after a comment,
+  after a URL in a string, inside a raw string, after a nested block comment,
+  after a lifetime, after an escaped apostrophe and inside a `cfg_attr` path,
+  separate two tokens with a block comment, and place an ordinary `path`
+  binding that must not be reported.
 - OIB-4. Discharged by Rust privacy (AXIOM-2); the rustdoc of `Verdict`
   states it, and `tests/reference_oracle_ui.rs` observes it from outside the
   crate. That test builds `tools/fixtures/reference-verdict-ui`, a program
