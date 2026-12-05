@@ -37,14 +37,20 @@ use crate::{
 ///         rhs: vec![10, 20, 30],
 ///     },
 /// );
-/// assert!(matches!(
-///     evaluate(&supported).judge(&Observed::Value(Operand::I64s(vec![11, 22, 33]))),
-///     Judgement::Agrees
-/// ));
-/// assert!(matches!(
-///     evaluate(&supported).judge(&Observed::Panicked),
-///     Judgement::Panicked
-/// ));
+/// assert!(
+///     matches!(
+///         evaluate(&supported).judge(&Observed::Value(Operand::I64s(vec![11, 22, 33]))),
+///         Judgement::Agrees
+///     ),
+///     "the pointwise sum is the value the contract requires"
+/// );
+/// assert!(
+///     matches!(
+///         evaluate(&supported).judge(&Observed::Panicked),
+///         Judgement::Panicked
+///     ),
+///     "a panic is never an agreement"
+/// );
 /// ```
 #[must_use]
 pub fn evaluate(case: &Case) -> Verdict {

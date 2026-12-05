@@ -44,11 +44,13 @@ fn a_maximum_reduces_with_the_maximum_operation() {
 fn an_empty_product_is_one_and_an_empty_sum_is_zero() {
     assert_eq!(
         of(AggregateOp::Product, &[]).expect("the registered identity applies"),
-        Operand::Scalar(Scalar::I64(1))
+        Operand::Scalar(Scalar::I64(1)),
+        "the empty product is the registered one"
     );
     assert_eq!(
         of(AggregateOp::Sum, &[]).expect("the registered identity applies"),
-        Operand::Scalar(Scalar::I64(0))
+        Operand::Scalar(Scalar::I64(0)),
+        "the empty sum is the registered zero"
     );
 }
 
@@ -65,11 +67,13 @@ fn any_and_all_reduce_over_a_non_empty_boolean_lane() {
     };
     assert_eq!(
         aggregate(AggregateOp::Any, &[false, true]).expect("any reduces"),
-        Operand::Scalar(Scalar::Bool(true))
+        Operand::Scalar(Scalar::Bool(true)),
+        "any is true when one value is true"
     );
     assert_eq!(
         aggregate(AggregateOp::All, &[true, false]).expect("all reduces"),
-        Operand::Scalar(Scalar::Bool(false))
+        Operand::Scalar(Scalar::Bool(false)),
+        "all is false when one value is false"
     );
     assert_eq!(
         aggregate(AggregateOp::Any, &[]).expect("the registered identity applies"),

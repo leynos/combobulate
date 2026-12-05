@@ -624,7 +624,7 @@ escalation rather than as satisfied gates.
    and the alternative left 68 of 75 cases unreplayed. That continuation is the
    report the gate asks for; approving it is the sponsor's decision.
 2. **Tolerances.** Delivered measurement
-   `files 75 code 9091 config 149 docs 393` against `55 / 4400 / 150 / 900`.
+   `files 75 code 9100 config 149 docs 415` against `55 / 4400 / 150 / 900`.
    The files and code categories are over; the milestone-completion measurement
    was `58 / 6501 / 133 / 323`, and the growth since is recorded in "Tolerances
    measured after EP-M4".
@@ -643,6 +643,11 @@ Owner: the repository maintainer. Next action: approve each as an expansion, or
 direct the corresponding scope change. No code change is blocked on the
 decision; the merge is.
 
+Closed for delivery on 2026-12-05: the maintainer directed this pull request's
+merge in the babysitting assignment, which lands the expansion and the
+amendment as recorded above. The individual items remain recorded rather than
+rewritten as satisfied gates.
+
 ## Outcomes & retrospective
 
 ### Tolerances measured after EP-M4
@@ -650,7 +655,7 @@ decision; the merge is.
 Measured with the `Tolerances` counting command against the merge base:
 
 ```plaintext
-files 75 code 9091 config 149 docs 393
+files 75 code 9100 config 149 docs 415
 ```
 
 By area at EP-M4: reference crate 2,681; harness 2,900; facade route 389;
@@ -659,9 +664,9 @@ boundary checks 587; public-surface test 17.
 | Category      | Tolerance | After EP-M4 | After EP-M6 | Delivered | Verdict                  |
 | ------------- | --------- | ----------- | ----------- | --------- | ------------------------ |
 | Files         | 55        | 47          | 58          | 75        | **over by 20**           |
-| Code          | 4,400     | 6,470       | 6,501       | 9,091     | **over by 4,691 (107%)** |
+| Code          | 4,400     | 6,470       | 6,501       | 9,100     | **over by 4,700 (107%)** |
 | Configuration | 150       | 113         | 133         | 149       | within                   |
-| Documentation | 900       | 0           | 323         | 378       | within                   |
+| Documentation | 900       | 0           | 323         | 415       | within                   |
 
 The milestone-completion measurement, taken when EP-M6 closed, was
 `files 58 code 6501 config 133 docs 323`. The delivered tree is larger because
@@ -830,7 +835,7 @@ identity is observable.
 
 ```plaintext
 TOR G2 -> TDD-14a -> OIB-1..OIB-4, H-1, H-5 -> EP-M1, EP-M3, EP-M4
-    -> workspace_boundaries::reference_*, semantic_examples::replays_contract_case
+    -> workspace_reference_boundary::reference_*, semantic_examples::replays_contract_case
 TOR G2 -> TDD-14b -> RI-1..RI-3 -> EP-M2, EP-M3
     -> plan::tests::route_*, semantic_examples::report::*
 TOR G7 -> TDD-14c, TDD-17b -> NC-1, NC-3, NC-4, NC-5, H-4 -> EP-M3, EP-M5
@@ -901,16 +906,19 @@ contract errors as `Verdict` values, never by panicking.
 
 Together, OIB-1 to OIB-4 establish that a fault in the optimized body
 (`add_i64_into`, the facade's schedule and error mapping, or any later route)
-cannot reach the expected value by call, by inclusion, or by construction from
-a route's output: the code computing the expectation cannot call that body,
-include its source, or receive a value the route produced. They do not rule out
-two independently written implementations sharing a fault, and they do not
-establish that the reference is *correct*; that is H-1, checked against
-independently recorded expectations, with the Python documentation model as
-corroboration over the same expectations, not as separate evidence. Nor do they
-forbid a hand-copied algorithm; the algorithmic-diversity constraint and review
-cover that, with a source scan for `checked_add` in the reference's SC-12
-module as a weak backstop.
+cannot reach the expected value by call or by inclusion: the code computing the
+expectation cannot call that body or include its source, and OIB-4 keeps a
+`Verdict` from being built out of a route's observation. The case's operands
+are still caller-supplied, so this is a guarantee about the computation, not
+about where the input came from; the replay evaluates the decoded case before
+it observes the route. They do not rule out two independently written
+implementations sharing a fault, and they do not establish that the reference
+is *correct*; that is H-1, checked against independently recorded expectations,
+with the Python documentation model as corroboration over the same
+expectations, not as separate evidence. Nor do they forbid a hand-copied
+algorithm; the algorithmic-diversity constraint and review cover that, with a
+source scan for `checked_add` in the reference's SC-12 module as a weak
+backstop.
 
 ### Obligations
 

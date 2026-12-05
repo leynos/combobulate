@@ -107,12 +107,14 @@ no deletion for task 1.2.3, and the developers' guide already distinguishes
 
 ## Consequences
 
-- A fault in an optimized body cannot reach the expected value by call, by
-  inclusion, or by construction from a route's output: the code computing the
-  expectation cannot call that body, include its source, or receive a value the
-  route produced. This does not rule out two independently written
-  implementations making the same mistake; H-1 and review cover that residual
-  risk.
+- A fault in an optimized body cannot reach the expected value by call or by
+  inclusion: the code computing the expectation cannot call that body or
+  include its source, and OIB-4 keeps a `Verdict` from being built out of a
+  route's observation. The case's operands are still caller-supplied, so this
+  is a guarantee about the computation, not about where the input came from;
+  the replay evaluates the decoded case before it observes the route. Two
+  independently written implementations can still make the same mistake, which
+  H-1 and review cover.
 - The reference is measured against the recorded expectations, so it is an
   oracle rather than a second opinion that agrees by construction.
 - Adding an operation to the facade now has a place to record what the contract
