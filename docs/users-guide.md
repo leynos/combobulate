@@ -205,6 +205,14 @@ fn main() -> Result<(), combobulate::ExpressionError> {
 names the executor followed by its kernels, and a plan with no kernel renders
 the executor alone.
 
+`NativeExecutor::id()` returns the engine's `ExecutorId`. It is also the only
+way to name the engine for an expression refused during preparation, which
+never produces a plan. `KernelId::symbol()` returns the kernel function's crate
+path on purpose: it is the identity the Verus provenance record binds, so a
+route report and a proof record name the same executable body, and it may
+change before 1.0. See [Route identity](revision-0.3.md#route-identity) in the
+library changes for the migration note.
+
 ### Current limits
 
 - I64 vectors only. There are no other dtypes, no nulls, and no scalars.

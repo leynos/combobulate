@@ -234,14 +234,18 @@ so in practice it is an outer limit on local `cargo nextest` runs; the coverage
 action's own 1,800-second Cargo watchdog stops a hung coverage lane first. An
 earlier version of this file left the bound out on purpose, and the file
 records why that was superseded. Tests that start Cargo or rustc
-(`polars_surface_ui`, `native_consumer_e2e`, `non_exhaustive_contract`, the
-cardinality gate's `cardinality_probe_ui`, and the read-only
-`workspace_profiles`, `workspace_boundaries` and `build_toolchain_contract`)
-run one at a time in the `nested-cargo` test group, so their nested builds and
-queries do not compete for cores or the package-cache lock; a new test that
-spawns Cargo, even only to read metadata, is added to that group's override
-filter. Those numbers, the arithmetic behind them, and the reasons for the
-bound are policy, and they live in that file beside the values rather than here.
+(`polars_surface_ui`, `native_consumer_e2e`, `non_exhaustive_contract`,
+`reference_oracle_ui`, the cardinality gate's `cardinality_probe_ui`, and the
+read-only `workspace_profiles`, `workspace_boundaries`,
+`workspace_reference_boundary` and `build_toolchain_contract`) run one at a
+time in the `nested-cargo` test group, so their nested builds and queries do
+not compete for cores or the package-cache lock; a new test that spawns Cargo,
+even only to read metadata, is added to that group's override filter.
+`reference_oracle_ui` builds `tools/fixtures/reference-verdict-ui/`, a separate
+workspace that depends on the reference crate by path and must fail to compile
+with `E0624`. Those numbers, the arithmetic behind them, and the reasons for
+the bound are policy, and they live in that file beside the values rather than
+here.
 
 Tests start plain `std::process::Command` children and add no deadline of their
 own. Nextest terminates the test's process group at the limit. A descendant
@@ -291,20 +295,22 @@ and are bounded by nextest when it runs them. The gate preparation itself is a
 Cargo command, but it is a Make recipe that runs before any test body, not
 something a test body starts.
 
-Two test bodies compile a downstream fixture, and both are bounded exceptions
+Three test bodies compile a downstream fixture, and all are bounded exceptions
 rather than the incident's shape. `tests/native_consumer_e2e.rs` builds
-`tools/fixtures/native-consumer/`, and `tests/non_exhaustive_contract.rs` builds
-`tools/fixtures/non-exhaustive-contract/`; each is a separate workspace whose
-only dependency is the facade by path with default features off. What that
-excludes is the root suite's dev-dependency graph: nothing either fixture
-compiles is a dev-dependency of this suite, which is the graph the incident
-compiled. The facade and the kernel still build through the facade's normal
-dependencies, and that cold build is a real part of both fixtures' cost — it is
-what the `non_exhaustive_contract` measurement below records. That separation
-is the point: the tests exist to prove the facade works for a consumer outside
-the workspace, which cannot be shown by anything already inside it. Both run
+`tools/fixtures/native-consumer/`, `tests/non_exhaustive_contract.rs` builds
+`tools/fixtures/non-exhaustive-contract/`, and `tests/reference_oracle_ui.rs`
+builds `tools/fixtures/reference-verdict-ui/`; each is a separate workspace
+whose only dependency is the facade or the reference crate by path, and the
+consumer fixtures take the facade with default features off. What that excludes
+is the root suite's dev-dependency graph: nothing either fixture compiles is a
+dev-dependency of this suite, which is the graph the incident compiled. The
+facade and the kernel still build through the facade's normal dependencies, and
+that cold build is a real part of both fixtures' cost — it is what the
+`non_exhaustive_contract` measurement below records. That separation is the
+point: the tests exist to prove the facade works for a consumer outside the
+workspace, which cannot be shown by anything already inside it. All three run
 their nested Cargo with `--locked` and a target directory under
-`CARGO_TARGET_TMPDIR`, so neither resolves a new lockfile nor writes into the
+`CARGO_TARGET_TMPDIR`, so none resolves a new lockfile or writes into the
 repository, and a later build in the same run reuses the first's output.
 `native_consumer_e2e` carries the twenty-period override: its four-second warm
 measurement on an idle host describes the case where the fixture's target
@@ -349,19 +355,25 @@ sibling prerequisite of `prepare-dependencies`.
 
 ### Nextest warms the nested builds first
 
-Three tests still start a nested build by design: the two consumer fixtures
-(`polars_surface_ui` and `native_consumer_e2e`) and the cardinality gate's
-`trybuild` cases (run by `cardinality_probe_ui`). On a cold `target` directory,
-or on a host whose compile pool is queueing, that first build used to spend a
-test's whole allowance and end it with a timeout instead of an assertion.
-`.config/nextest.toml` therefore selects a setup script for each family, which
-`scripts/nextest_warm.py` runs once before the family's tests, under an
-allowance of its own. The script repeats what the tests do (the same scrubbed
-environment, the same target directory under `<target>/tmp`, the recorded gate
-binary run from the gate's directory), so the timed body finds the build done.
-It judges nothing; every assertion stays in the tests, and a fixture or gate
-that fails is reported by its own test. A third script resolves the workspace
-once for the read-only `cargo tree` and `cargo metadata` tests.
+Four tests still start a nested build by design: the three consumer fixtures
+(`polars_surface_ui`, `native_consumer_e2e` and `non_exhaustive_contract`), the
+reference crate's compile-fail fixture (`reference_oracle_ui`), and the
+cardinality gate's `trybuild` cases (run by `cardinality_probe_ui`). The first
+four are warmed by `warm-consumer-fixtures`, which builds
+`tools/fixtures/reference-verdict-ui/` alongside the other three fixtures. On a
+cold `target` directory, or on a host whose compile pool is queueing, that
+first build used to spend a test's whole allowance and end it with a timeout
+instead of an assertion. `.config/nextest.toml` therefore selects a setup
+script for each family, which `scripts/nextest_warm.py` runs once before the
+family's tests, under an allowance of its own. The script repeats what the
+tests do (the same scrubbed environment, the same target directory under
+`<target>/tmp`, the recorded gate binary run from the gate's directory), so the
+timed body finds the build done. It judges nothing; every assertion stays in
+the tests, and a fixture or gate that fails is reported by its own test. A
+third script, `warm-workspace-reads`, resolves the workspace once for the
+read-only `cargo tree` and `cargo metadata` tests (`workspace_profiles`,
+`workspace_boundaries`, `workspace_reference_boundary` and
+`build_toolchain_contract`).
 
 A setup script is given none of the build's arguments, so the fixture warm-up
 finds the test build's target directory from the environment: the directory
