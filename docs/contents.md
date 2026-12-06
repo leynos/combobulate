@@ -44,6 +44,7 @@ implemented API or completed verification.
 - [ADR-0009: proof-first policy and evidence gate][adr-0009].
 - [ADR-0010: workspace crate boundaries and build profiles][adr-0010].
 - [ADR-0012: minimal value and expression representation][adr-0012].
+- [ADR-0013: independent reference oracle and route identity][adr-0013].
 
 ## Execution plans
 
@@ -69,6 +70,7 @@ implemented API or completed verification.
 [adr-0009]: adrs/adr-0009-proof-first-policy-and-evidence-gate.md
 [adr-0010]: adrs/adr-0010-workspace-crate-boundaries-and-build-profiles.md
 [adr-0012]: adrs/adr-0012-minimal-value-and-expression-representation.md
+[adr-0013]: adrs/adr-0013-independent-reference-oracle-and-route-identity.md
 
 ## Project guides
 

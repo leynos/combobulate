@@ -1,0 +1,197 @@
+//! The oracle independence boundary: OIB-1 to OIB-3.
+//!
+//! `crates/combobulate-reference` is an independent evaluator of the semantic
+//! contracts. Its value is entirely in its *not* sharing code with the routes it
+//! judges, so the boundary is checked rather than assumed. Each rule is a pure
+//! predicate over Cargo's metadata or over the crate's source text, exercised
+//! against the live workspace and against canned fixtures that would otherwise
+//! let the rule pass vacuously.
+//!
+//! The checks live in their own binary rather than beside the kernel and
+//! workspace boundaries because they answer a different question, and because
+//! `tests/workspace_boundaries.rs` would otherwise pass the repository's file
+//! length limit. The binary runs Cargo through the same offline, lockfile-pinned
+//! routing, so it joins the `nested-cargo` group in `.config/nextest.toml`.
+//!
+//! OIB-4 — that a `Verdict` can only be produced by `evaluate` — is discharged by
+//! Rust's own privacy rule (AXIOM-2) rather than by a test, because a test for it
+//! would only be testing the compiler.
+//!
+//! The scanner's in-memory controls are declared by the support module itself
+//! and live in `tests/support/reference_source/tests.rs`, beside the scanner
+//! they exercise. They still run in this binary.
+
+use std::error::Error;
+
+use googletest::prelude::*;
+use rstest::rstest;
+
+/// Live Cargo reads and the predicates over its declared graph.
+///
+/// The module is shared with `workspace_boundaries.rs`, which needs the tree and
+/// command half this file does not; those items are dead code here and live
+/// there. `expect` rather than `allow` so the exception fails loudly once the
+/// last unused item is gone and the declaration can be retired.
+#[expect(
+    dead_code,
+    reason = "the shared support module serves two test binaries"
+)]
+#[path = "support/live_cargo.rs"]
+mod cargo;
+
+/// The OIB-3 source scan for the reference crate.
+#[path = "support/reference_source.rs"]
+mod reference_source;
+
+use cargo::metadata::{FACADE, KERNEL, REFERENCE};
+use reference_source::ReferenceFile;
+
+/// OIB-1: the reference crate declares no dependency of any kind.
+///
+/// The oracle's independence is a compiler fact only if the crate cannot name
+/// anything: a normal edge to the kernel would let the shared faulty body into
+/// the expected side, and a build edge would run host code while producing it.
+#[test]
+fn reference_declares_no_dependency() -> Result<(), Box<dyn Error>> {
+    let metadata = cargo::live_metadata()?;
+    assert_that!(
+        cargo::metadata::package_names(&metadata),
+        contains(eq(REFERENCE)),
+        "the reference crate must be a declared package for this check to mean anything"
+    );
+    assert_that!(
+        cargo::metadata::dependency_names(&metadata, REFERENCE),
+        is_empty(),
+        "the reference crate must declare no dependency of any kind"
+    );
+    Ok(())
+}
+
+/// OIB-1 non-vacuity: the predicate reports a declared edge.
+#[rstest]
+#[case::reference_depends_on_kernel(
+    include_str!("fixtures/cargo/reference-depends-on-kernel.json"),
+    REFERENCE,
+    KERNEL
+)]
+#[case::facade_normal_depends_on_reference(
+    include_str!("fixtures/cargo/facade-normal-depends-on-reference.json"),
+    FACADE,
+    REFERENCE
+)]
+fn dependency_names_are_reported(
+    #[case] fixture: &str,
+    #[case] package: &str,
+    #[case] expected: &str,
+) {
+    let metadata =
+        cargo::metadata::parse_metadata(fixture).expect("the metadata fixture must parse");
+    assert_that!(
+        cargo::metadata::dependency_names(&metadata, package),
+        contains(eq(expected)),
+        "{package} declares a {expected} edge in the fixture, so the lookup must see it"
+    );
+}
+
+/// OIB-2: every edge naming the reference comes from the root, with kind `dev`.
+///
+/// A shipped crate reaching the reference would let production code and the
+/// oracle share a body, and a normal or build edge from the root would put the
+/// oracle inside the shipped closure again. The dev edge is the one the replay
+/// itself uses.
+#[test]
+fn only_the_root_dev_depends_on_reference() -> Result<(), Box<dyn Error>> {
+    let metadata = cargo::live_metadata()?;
+    assert_that!(
+        cargo::metadata::reference_edges(&metadata),
+        eq(&[(FACADE.to_owned(), Some("dev".to_owned()))]),
+        "the reference crate must be reachable only from the root package's dev-dependencies"
+    );
+    Ok(())
+}
+
+/// OIB-2 non-vacuity: a normal edge to the reference is reported with its kind.
+///
+/// The live check passes only because the single edge is a dev one. This
+/// control shows the projection would have said otherwise if the root manifest
+/// declared a normal edge, which is the shape a later contributor could add by
+/// mistake.
+#[test]
+fn reference_edges_are_reported() {
+    let metadata = cargo::metadata::parse_metadata(include_str!(
+        "fixtures/cargo/facade-normal-depends-on-reference.json"
+    ))
+    .expect("the metadata fixture must parse");
+    assert_eq!(
+        cargo::metadata::reference_edges(&metadata),
+        [(FACADE.to_owned(), None)],
+        "a normal edge from the root to the reference must be reported as such"
+    );
+}
+
+/// OIB-1: the reference crate has no build script or build dependency.
+///
+/// A build script runs host code before the crate is compiled, so a crate that
+/// could not name production code at run time could still read it while being
+/// built. The manifest is parsed rather than searched, because a comment that
+/// *names* the forbidden keys is not a declaration of them, and a substring
+/// check cannot tell the two apart.
+#[test]
+fn reference_has_no_build_script() -> Result<(), Box<dyn Error>> {
+    let root = cap_std::fs_utf8::Dir::open_ambient_dir(
+        camino::Utf8Path::new(env!("CARGO_MANIFEST_DIR")),
+        cap_std::ambient_authority(),
+    )?;
+    let manifest_text = root.read_to_string("crates/combobulate-reference/Cargo.toml")?;
+    let manifest: toml::Value = toml::from_str(&manifest_text)?;
+    let carries_build_script = root.exists("crates/combobulate-reference/build.rs");
+    assert_manifest_declares_no_build(&manifest, &manifest_text, carries_build_script);
+    Ok(())
+}
+
+/// Asserts the parsed manifest declares no build script and no build dependency.
+///
+/// The assertion lives here rather than in the test so the test can stay a
+/// `Result` function: asserting inside one is denied outright, because a panic
+/// in a fallible function hides which failure the `Result` was for.
+fn assert_manifest_declares_no_build(
+    manifest: &toml::Value,
+    manifest_text: &str,
+    carries_build_script: bool,
+) {
+    let has_build_table = manifest.get("build-dependencies").is_some();
+    let has_build_key = manifest
+        .get("package")
+        .and_then(|package| package.get("build"))
+        .is_some();
+    assert!(
+        !has_build_key,
+        "the reference manifest must not set a `build` key: {manifest_text}"
+    );
+    assert!(
+        !has_build_table,
+        "the reference manifest must not declare build-dependencies: {manifest_text}"
+    );
+    assert!(
+        !carries_build_script,
+        "the reference crate must not carry a build.rs"
+    );
+}
+
+/// OIB-3: the reference reaches no file outside itself at compile time.
+#[test]
+fn reference_includes_nothing_outside_itself() -> Result<(), Box<dyn Error>> {
+    let files =
+        reference_source::files_under(camino::Utf8Path::new("crates/combobulate-reference/src"))?;
+    assert_scanned_sources_are_clean(&files);
+    Ok(())
+}
+
+/// Asserts the scan read something and found no forbidden token in it.
+fn assert_scanned_sources_are_clean(files: &[ReferenceFile]) {
+    assert!(
+        !files.is_empty(),
+        "the scan must read the crate's sources, or it would pass vacuously"
+    );
+    assert_that!(reference_source::violations(files), is_empty());
+}

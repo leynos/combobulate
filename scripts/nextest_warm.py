@@ -50,6 +50,10 @@ FIXTURE_BUILDS = (
         'tools/fixtures/non-exhaustive-contract/Cargo.toml',
         'non-exhaustive-contract',
     ),
+    (
+        'tools/fixtures/reference-verdict-ui/Cargo.toml',
+        'reference-verdict-ui',
+    ),
 )
 
 

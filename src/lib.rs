@@ -19,7 +19,7 @@ mod profile;
 pub use array::{Array, Dtype};
 pub use error::{ExpressionError, Failure, Stage};
 pub use expr::{AExpr, Binary, OperationId, Unary, add, identity};
-pub use plan::{NativeExecutor, PreparedPlan};
+pub use plan::{ExecutorId, KernelId, NativeExecutor, PreparedPlan, Route};
 
 #[cfg(feature = "polars")]
 pub(crate) mod polars_backend;

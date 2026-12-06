@@ -6,7 +6,18 @@
 //! thread and break that program. The end-to-end fixture proves the rest of
 //! FACADE-7 from outside the workspace.
 
-use combobulate::{AExpr, Array, ExpressionError, Failure, NativeExecutor, PreparedPlan, add};
+use combobulate::{
+    AExpr,
+    Array,
+    ExecutorId,
+    ExpressionError,
+    Failure,
+    KernelId,
+    NativeExecutor,
+    PreparedPlan,
+    Route,
+    add,
+};
 
 use super::{engine, expr};
 
@@ -26,6 +37,9 @@ fn every_public_type_is_send_and_sync() {
     assert_send_sync::<combobulate::Stage>();
     assert_send_sync::<combobulate::Unary>();
     assert_send_sync::<combobulate::Binary>();
+    assert_send_sync::<ExecutorId>();
+    assert_send_sync::<KernelId>();
+    assert_send_sync::<Route>();
 }
 
 #[test]
@@ -42,6 +56,9 @@ fn every_public_type_has_a_non_generic_name() {
         core::any::type_name::<combobulate::Stage>(),
         core::any::type_name::<combobulate::Unary>(),
         core::any::type_name::<combobulate::Binary>(),
+        core::any::type_name::<ExecutorId>(),
+        core::any::type_name::<KernelId>(),
+        core::any::type_name::<Route>(),
     ];
     for name in names {
         assert!(

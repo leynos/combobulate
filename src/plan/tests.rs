@@ -3,7 +3,7 @@
 use combobulate_kernel::elementwise_add::AddFailure;
 use rstest::rstest;
 
-use super::{NativeExecutor, dispatch_add};
+use super::{ADD_KERNEL, KernelId, NativeExecutor, dispatch_add};
 use crate::{
     array::Array,
     error::{Failure, Stage},
@@ -306,4 +306,45 @@ fn a_plan_can_be_executed_more_than_once() {
         first.as_i64_slice().map(<[i64]>::as_ptr) != second.as_i64_slice().map(<[i64]>::as_ptr),
         "each execution allocates its own destination"
     );
+}
+
+/// RI-1: the reported kernel symbol is the one the Verus record binds.
+///
+/// The provenance record's `"symbol"` is what the proof names, so a route
+/// report that disagreed with it would claim a verified kernel the executable
+/// does not necessarily call (V14).
+#[test]
+fn kernel_symbol_matches_the_verus_provenance_record() {
+    let recorded = recorded_kernel_symbol().expect("the provenance record must be readable");
+    assert_eq!(
+        ADD_KERNEL.symbol(),
+        recorded,
+        "the route's kernel symbol must be the one the Verus provenance record binds"
+    );
+    assert_eq!(
+        KernelId::add().symbol(),
+        recorded,
+        "the public kernel identity must name the same body as the private constant"
+    );
+    assert_eq!(
+        ADD_KERNEL.operation(),
+        OperationId::ADD,
+        "the kernel identity must name the operation whose steps it implements"
+    );
+}
+
+/// The `"symbol"` the Verus provenance record binds.
+fn recorded_kernel_symbol() -> Result<String, Box<dyn std::error::Error>> {
+    let root = cap_std::fs_utf8::Dir::open_ambient_dir(
+        camino::Utf8Path::new(env!("CARGO_MANIFEST_DIR")),
+        cap_std::ambient_authority(),
+    )?;
+    let text = root.read_to_string("tools/verifier-fixtures/verus-kernel/provenance.json")?;
+    let record: serde_json::Value = serde_json::from_str(&text)?;
+    record
+        .get("identity")
+        .and_then(|identity| identity.get("symbol"))
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned)
+        .ok_or_else(|| "the provenance record must name the kernel symbol".into())
 }

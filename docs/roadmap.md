@@ -138,7 +138,7 @@ baseline dependency lock. See `technical-design.md` §§3-4, 7, 10.
   - Success: A public fixture constructs an I64 vector, applies identity/add,
     prepares, and collects it without exposing internal graph generics or
     copying input buffers unnecessarily.
-- [ ] 1.2.3. Introduce the independent semantic-example runner and
+- [x] 1.2.3. Introduce the independent semantic-example runner and
   route-identifying harness.
   - Requires 1.2.2.
   - See `technical-design.md` §14, 17.

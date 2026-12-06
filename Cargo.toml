@@ -1,6 +1,11 @@
 [workspace]
 members = ["crates/*"]
-default-members = [".", "crates/combobulate-kernel", "crates/combobulate-macros"]
+default-members = [
+    ".",
+    "crates/combobulate-kernel",
+    "crates/combobulate-macros",
+    "crates/combobulate-reference",
+]
 exclude = ["tools"]
 resolver = "3"
 
@@ -47,6 +52,10 @@ cardinality-probe = { path = "tools/calibration/cardinality-probe" }
 # suppression is stated once at the macro boundary instead of copied per
 # fixture. It is not re-exported and is outside the shipped closure.
 combobulate-test-macros = { path = "crates/combobulate-test-macros", version = "0.1.0" }
+# Test-only: the independent evaluator the semantic-example replay measures the
+# production routes against. It declares no dependency of its own, and this dev
+# edge is the only one naming it (OIB-2, ADR-0013).
+combobulate-reference = { path = "crates/combobulate-reference", version = "0.1.0" }
 camino = "1.2.0"
 cap-std = { version = "3.4.6", features = ["fs_utf8"] }
 googletest = "0.14.3"

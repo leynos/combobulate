@@ -1,0 +1,79 @@
+---
+source: tests/semantic_examples/report.rs
+expression: report
+---
+EX21 SC-01 reference-only -                                                              agrees
+EX22 SC-01 reference-only -                                                              agrees
+EX23 SC-02 reference-only -                                                              agrees
+EX24 SC-02 reference-only -                                                              agrees
+EX25 SC-02 reference-only -                                                              agrees
+EX26 SC-02 reference-only -                                                              agrees
+EX27 SC-02 reference-only -                                                              agrees
+EX28 SC-02 reference-only -                                                              agrees
+EX29 SC-02 reference-only -                                                              agrees
+EX30 SC-02 reference-only -                                                              agrees
+EX31 SC-02 reference-only -                                                              agrees
+EX32 SC-02 reference-only -                                                              agrees
+EX33 SC-02 reference-only -                                                              agrees
+EX34 SC-03 reference-only -                                                              agrees
+EX35 SC-03 reference-only -                                                              agrees
+EX36 SC-03 reference-only -                                                              agrees
+EX37 SC-03 reference-only -                                                              agrees
+EX38 SC-04 reference-only -                                                              agrees
+EX39 SC-04 reference-only -                                                              agrees
+EX40 SC-04 reference-only -                                                              agrees
+EX41 SC-04 reference-only -                                                              agrees
+EX42 SC-04 reference-only -                                                              agrees
+EX43 SC-04 reference-only -                                                              agrees
+EX44 SC-04 reference-only -                                                              agrees
+EX45 SC-04 reference-only -                                                              agrees
+EX46 SC-04 reference-only -                                                              agrees
+EX47 SC-04 reference-only -                                                              agrees
+EX48 SC-05 reference-only -                                                              agrees
+EX49 SC-05 reference-only -                                                              agrees
+EX50 SC-05 reference-only -                                                              agrees
+EX51 SC-06 reference-only -                                                              agrees
+EX52 SC-06 reference-only -                                                              agrees
+EX53 SC-06 reference-only -                                                              agrees
+EX54 SC-06 reference-only -                                                              agrees
+EX55 SC-06 reference-only -                                                              agrees
+EX56 SC-06 reference-only -                                                              agrees
+EX57 SC-06 reference-only -                                                              agrees
+EX58 SC-06 reference-only -                                                              agrees
+EX59 SC-06 reference-only -                                                              agrees
+EX60 SC-07 reference-only -                                                              agrees
+EX61 SC-07 reference-only -                                                              agrees
+EX62 SC-07 reference-only -                                                              agrees
+EX63 SC-07 reference-only -                                                              agrees
+EX64 SC-07 reference-only -                                                              agrees
+EX65 SC-07 reference-only -                                                              agrees
+EX66 SC-07 reference-only -                                                              agrees
+EX67 SC-07 reference-only -                                                              agrees
+EX68 SC-08 reference-only -                                                              agrees
+EX69 SC-08 reference-only -                                                              agrees
+EX70 SC-09 reference-only -                                                              agrees
+EX71 SC-09 reference-only -                                                              agrees
+EX72 SC-02 reference-only -                                                              agrees
+EX73 SC-02 reference-only -                                                              agrees
+EX74 SC-11 reference-only -                                                              agrees
+EX75 SC-11 reference-only -                                                              agrees
+EX76 SC-11 reference-only -                                                              agrees
+EX77 SC-11 reference-only -                                                              agrees
+EX78 SC-11 reference-only -                                                              agrees
+EX79 SC-11 reference-only -                                                              agrees
+EX80 SC-11 reference-only -                                                              agrees
+EX81 SC-11 reference-only -                                                              agrees
+EX82 SC-11 reference-only -                                                              agrees
+EX83 SC-11 reference-only -                                                              agrees
+EX84 SC-01 reference-only -                                                              agrees
+EX85 SC-01 reference-only -                                                              agrees
+EX86 SC-08 reference-only -                                                              agrees
+EX87 SC-04 reference-only -                                                              agrees
+EX88 SC-04 reference-only -                                                              agrees
+EX89 SC-12 ran            native.sequential [combobulate_kernel::elementwise_add::add_i64_into] agrees
+EX90 SC-12 ran            native.sequential [combobulate_kernel::elementwise_add::add_i64_into] agrees
+EX91 SC-12 ran            native.sequential [combobulate_kernel::elementwise_add::add_i64_into] agrees
+EX92 SC-12 ran            native.sequential [combobulate_kernel::elementwise_add::add_i64_into] agrees
+EX93 SC-12 ran            native.sequential [combobulate_kernel::elementwise_add::add_i64_into] agrees
+EX94 SC-12 refused        native.sequential (refused)                                    agrees
+EX95 SC-12 refused        native.sequential (refused)                                    agrees
