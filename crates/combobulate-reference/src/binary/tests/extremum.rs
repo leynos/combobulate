@@ -43,7 +43,8 @@ fn a_nan_propagates_through_min_and_max() {
     );
     assert_eq!(
         value(BinaryOp::Max, Scalar::F64(bits_of(1.0)), Scalar::F64(nan)),
-        Operand::Scalar(Scalar::F64(nan))
+        Operand::Scalar(Scalar::F64(nan)),
+        "a maximum propagates a NaN operand"
     );
 }
 
@@ -60,11 +61,13 @@ fn a_null_outranks_a_nan_in_min_and_max() {
 fn integer_extremum_orders_numerically() {
     assert_eq!(
         value(BinaryOp::Min, Scalar::I64(3), Scalar::I64(-4)),
-        Operand::Scalar(Scalar::I64(-4))
+        Operand::Scalar(Scalar::I64(-4)),
+        "a minimum keeps the smaller integer"
     );
     assert_eq!(
         value(BinaryOp::Max, Scalar::I64(3), Scalar::I64(-4)),
-        Operand::Scalar(Scalar::I64(3))
+        Operand::Scalar(Scalar::I64(3)),
+        "a maximum keeps the larger integer"
     );
     assert_eq!(
         value(BinaryOp::Min, Scalar::I64(5), Scalar::I64(5)),
@@ -77,11 +80,13 @@ fn integer_extremum_orders_numerically() {
 fn boolean_extremum_orders_false_before_true() {
     assert_eq!(
         value(BinaryOp::Min, Scalar::Bool(false), Scalar::Bool(true)),
-        Operand::Scalar(Scalar::Bool(false))
+        Operand::Scalar(Scalar::Bool(false)),
+        "a minimum orders false before true"
     );
     assert_eq!(
         value(BinaryOp::Max, Scalar::Bool(false), Scalar::Bool(true)),
-        Operand::Scalar(Scalar::Bool(true))
+        Operand::Scalar(Scalar::Bool(true)),
+        "a maximum orders true after false"
     );
     assert_eq!(
         value(BinaryOp::Min, Scalar::Bool(true), Scalar::Bool(true)),
@@ -90,7 +95,8 @@ fn boolean_extremum_orders_false_before_true() {
     );
     assert_eq!(
         value(BinaryOp::Max, Scalar::Bool(false), Scalar::Bool(false)),
-        Operand::Scalar(Scalar::Bool(false))
+        Operand::Scalar(Scalar::Bool(false)),
+        "two equal booleans return that boolean"
     );
 }
 
@@ -104,7 +110,8 @@ fn a_nan_in_either_position_propagates() {
     );
     assert_eq!(
         value(BinaryOp::Max, Scalar::F64(nan), Scalar::F64(bits_of(1.0))),
-        Operand::Scalar(Scalar::F64(nan))
+        Operand::Scalar(Scalar::F64(nan)),
+        "a NaN on the left still propagates"
     );
 }
 
@@ -118,7 +125,8 @@ fn equal_signed_zeros_keep_the_rule_that_selected_them() {
             Scalar::F64(ZERO_BITS),
             Scalar::F64(ZERO_BITS)
         ),
-        Operand::Scalar(Scalar::F64(ZERO_BITS))
+        Operand::Scalar(Scalar::F64(ZERO_BITS)),
+        "the minimum keeps the positive zero"
     );
     assert_eq!(
         value(
@@ -126,7 +134,8 @@ fn equal_signed_zeros_keep_the_rule_that_selected_them() {
             Scalar::F64(NEGATIVE_ZERO_BITS),
             Scalar::F64(NEGATIVE_ZERO_BITS)
         ),
-        Operand::Scalar(Scalar::F64(NEGATIVE_ZERO_BITS))
+        Operand::Scalar(Scalar::F64(NEGATIVE_ZERO_BITS)),
+        "the maximum keeps the negative zero"
     );
 }
 
@@ -138,7 +147,8 @@ fn extremum_orders_finite_values_both_ways() {
             Scalar::F64(bits_of(2.0)),
             Scalar::F64(bits_of(1.0))
         ),
-        Operand::Scalar(Scalar::F64(bits_of(1.0)))
+        Operand::Scalar(Scalar::F64(bits_of(1.0))),
+        "a minimum keeps the smaller binary64 value"
     );
     assert_eq!(
         value(
@@ -146,7 +156,8 @@ fn extremum_orders_finite_values_both_ways() {
             Scalar::F64(bits_of(1.0)),
             Scalar::F64(bits_of(2.0))
         ),
-        Operand::Scalar(Scalar::F64(bits_of(2.0)))
+        Operand::Scalar(Scalar::F64(bits_of(2.0))),
+        "a maximum keeps the larger binary64 value"
     );
 }
 
@@ -184,19 +195,23 @@ fn the_remainder_overflows_where_the_quotient_does() {
 fn every_boolean_truth_table_row_is_reachable() {
     assert_eq!(
         value(BinaryOp::And, Scalar::Bool(true), Scalar::Bool(true)),
-        Operand::Scalar(Scalar::Bool(true))
+        Operand::Scalar(Scalar::Bool(true)),
+        "true and true is true"
     );
     assert_eq!(
         value(BinaryOp::Or, Scalar::Bool(false), Scalar::Bool(false)),
-        Operand::Scalar(Scalar::Bool(false))
+        Operand::Scalar(Scalar::Bool(false)),
+        "false or false is false"
     );
     assert_eq!(
         value(BinaryOp::Xor, Scalar::Bool(true), Scalar::Bool(false)),
-        Operand::Scalar(Scalar::Bool(true))
+        Operand::Scalar(Scalar::Bool(true)),
+        "a differing pair is an exclusive-or"
     );
     assert_eq!(
         value(BinaryOp::Xor, Scalar::Bool(false), Scalar::Bool(false)),
-        Operand::Scalar(Scalar::Bool(false))
+        Operand::Scalar(Scalar::Bool(false)),
+        "equal operands are not an exclusive-or"
     );
 }
 
@@ -266,11 +281,13 @@ fn a_lane_result_cannot_be_accumulated_and_is_reported() {
     // defensive; the direct call is what keeps it from being unreachable code.
     assert_eq!(
         crate::binary::scalar_of(&Operand::I64s(vec![1])).expect_err("a lane is not a scalar"),
-        ContractFailure::code("DtypeMismatch")
+        ContractFailure::code("DtypeMismatch"),
+        "a lane operand is not a scalar"
     );
     assert_eq!(
         crate::binary::scalar_of(&Operand::Scalar(Scalar::I64(4)))
             .expect("a scalar projects to itself"),
-        Scalar::I64(4)
+        Scalar::I64(4),
+        "a scalar operand is returned unchanged"
     );
 }

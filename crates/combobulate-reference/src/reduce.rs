@@ -73,11 +73,13 @@ mod tests {
     fn a_fold_over_one_value_returns_it_without_applying_the_operation() {
         assert_eq!(
             fold_left(BinaryOp::Sub, &[Scalar::I64(7)]).expect("a singleton cannot fail"),
-            Operand::Scalar(Scalar::I64(7))
+            Operand::Scalar(Scalar::I64(7)),
+            "a singleton fold returns its element"
         );
         assert_eq!(
             reduce(BinaryOp::Sub, &[Scalar::I64(7)]).expect("a singleton cannot fail"),
-            Operand::Scalar(Scalar::I64(7))
+            Operand::Scalar(Scalar::I64(7)),
+            "a singleton reduce returns its element"
         );
     }
 
@@ -100,11 +102,13 @@ mod tests {
     fn a_null_operand_propagates_through_a_reduction() {
         assert_eq!(
             reduce(BinaryOp::Add, &[Scalar::I64(1), Scalar::Null]).expect("a null propagates"),
-            Operand::Scalar(Scalar::Null)
+            Operand::Scalar(Scalar::Null),
+            "a null propagates before reducing"
         );
         assert_eq!(
             fold_left(BinaryOp::Add, &[Scalar::Null, Scalar::I64(1)]).expect("a null propagates"),
-            Operand::Scalar(Scalar::Null)
+            Operand::Scalar(Scalar::Null),
+            "a leading null propagates"
         );
     }
 }

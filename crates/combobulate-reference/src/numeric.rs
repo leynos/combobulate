@@ -219,8 +219,14 @@ mod tests {
 
     #[test]
     fn zeros_and_signs_are_distinguished() {
-        assert!(is_zero(ZERO_BITS) && is_zero(NEGATIVE_ZERO_BITS));
-        assert_ne!(ZERO_BITS, NEGATIVE_ZERO_BITS);
+        assert!(
+            is_zero(ZERO_BITS) && is_zero(NEGATIVE_ZERO_BITS),
+            "both signed zeros are zero"
+        );
+        assert_ne!(
+            ZERO_BITS, NEGATIVE_ZERO_BITS,
+            "the signed zeros have different bit patterns"
+        );
     }
 
     #[test]
@@ -243,8 +249,14 @@ mod tests {
     fn integrality_matches_the_contract() {
         assert!(!is_integral(bits_of(1.5)), "1.5 is not an integer");
         assert!(is_integral(bits_of(-0.0)), "-0.0 is the integer zero");
-        assert!(is_integral(bits_of(3.0)));
-        assert!(!is_integral(bits_of(f64::INFINITY)));
+        assert!(
+            is_integral(bits_of(3.0)),
+            "a whole binary64 value is integral"
+        );
+        assert!(
+            !is_integral(bits_of(f64::INFINITY)),
+            "an infinity is not integral"
+        );
     }
 
     #[test]
@@ -280,10 +292,18 @@ mod tests {
 
     #[test]
     fn conversions_round_trip_where_they_must() {
-        assert_eq!(from_i64(7), bits_of(7.0));
-        assert_eq!(from_bool(true), bits_of(1.0));
-        assert_eq!(from_bool(false), ZERO_BITS);
-        assert_eq!(value(add(bits_of(1.0), bits_of(2.0))), 3.0);
+        assert_eq!(
+            from_i64(7),
+            bits_of(7.0),
+            "the conversion preserves the value"
+        );
+        assert_eq!(from_bool(true), bits_of(1.0), "a true converts to one");
+        assert_eq!(from_bool(false), ZERO_BITS, "a false converts to zero");
+        assert_eq!(
+            value(add(bits_of(1.0), bits_of(2.0))),
+            3.0,
+            "adding the bit patterns yields the sum"
+        );
         assert_eq!(
             from_i64(9_007_199_254_740_993),
             bits_of(9_007_199_254_740_992.0),

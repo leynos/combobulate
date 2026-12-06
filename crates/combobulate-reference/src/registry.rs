@@ -49,8 +49,14 @@ pub const fn registered_error_codes() -> &'static [&'static str] {
 /// ```
 /// use combobulate_reference::is_registered_code;
 ///
-/// assert!(is_registered_code("ShapeAgreement"));
-/// assert!(!is_registered_code("ShapeMismatch"));
+/// assert!(
+///     is_registered_code("ShapeAgreement"),
+///     "a registered code is accepted"
+/// );
+/// assert!(
+///     !is_registered_code("ShapeMismatch"),
+///     "an unregistered code is refused"
+/// );
 /// ```
 #[must_use]
 pub fn is_registered_code(code: &str) -> bool { registered_error_codes().contains(&code) }

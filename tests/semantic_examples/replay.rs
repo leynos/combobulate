@@ -161,7 +161,8 @@ pub(crate) fn replay_one(id: &str) {
 /// The route the library reported must equal the one the adapter declared —
 /// otherwise the comparison proves nothing about the declared route — and the
 /// observation must agree with the reference. An unsupported observation is not
-/// a pass and is rejected here, because a listed case must run.
+/// a pass: the plan makes it a reference-only outcome, so only the reference
+/// check participates and the report records that no route ran.
 fn assert_route_agrees(
     route: &impl RouteUnderTest,
     case: &DecodedCase,

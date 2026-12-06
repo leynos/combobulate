@@ -28,14 +28,20 @@ use crate::scalar::{Operand, Scalar};
 ///     },
 /// );
 /// let verdict = evaluate(&case);
-/// assert!(matches!(
-///     verdict.judge(&Observed::error_at("IntegerOverflow", 1)),
-///     Judgement::Agrees
-/// ));
-/// assert!(matches!(
-///     verdict.judge(&Observed::error_at("IntegerOverflow", 0)),
-///     Judgement::ErrorMismatch { .. }
-/// ));
+/// assert!(
+///     matches!(
+///         verdict.judge(&Observed::error_at("IntegerOverflow", 1)),
+///         Judgement::Agrees
+///     ),
+///     "the expected position is the one the route reported"
+/// );
+/// assert!(
+///     matches!(
+///         verdict.judge(&Observed::error_at("IntegerOverflow", 0)),
+///         Judgement::ErrorMismatch { .. }
+///     ),
+///     "a different position must not agree"
+/// );
 /// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Observed {
@@ -121,24 +127,31 @@ mod tests {
     fn a_failure_renders_its_code_and_optional_position() {
         assert_eq!(
             Observed::error("ShapeAgreement").to_string(),
-            "ShapeAgreement"
+            "ShapeAgreement",
+            "a code without a position renders alone"
         );
         assert_eq!(
             Observed::error_at("IntegerOverflow", 7).to_string(),
-            "IntegerOverflow at 7"
+            "IntegerOverflow at 7",
+            "a position renders after the code"
         );
     }
 
     #[test]
     fn a_panic_renders_as_its_own_word() {
-        assert_eq!(Observed::Panicked.to_string(), "panicked");
+        assert_eq!(
+            Observed::Panicked.to_string(),
+            "panicked",
+            "a panic renders as its own word"
+        );
     }
 
     #[test]
     fn a_lane_renders_as_its_values() {
         assert_eq!(
             Observed::Value(Operand::I64s(vec![11, 22, 33])).to_string(),
-            "[11, 22, 33]"
+            "[11, 22, 33]",
+            "a lane renders its values"
         );
     }
 

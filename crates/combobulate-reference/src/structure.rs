@@ -78,7 +78,8 @@ mod tests {
             batch_axis(&[usize::MAX, 2], 0)
                 .expect_err("the product has no representable cardinality")
                 .code,
-            "CountTooLarge"
+            "CountTooLarge",
+            "the overflowing product has no representable cardinality"
         );
     }
 
@@ -99,7 +100,8 @@ mod tests {
     fn a_rank_one_frame_counts_its_own_extent() {
         assert_eq!(
             batch_axis(&[4], 0).expect("one axis over one extent is in range"),
-            Operand::Scalar(Scalar::I64(4))
+            Operand::Scalar(Scalar::I64(4)),
+            "one axis over one extent is that extent"
         );
     }
 

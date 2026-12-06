@@ -131,11 +131,13 @@ mod tests {
     fn a_boolean_converts_to_one_or_zero() {
         assert_eq!(
             evaluate(Scalar::Bool(true), Dtype::I64).expect("a Bool converts to I64"),
-            Operand::Scalar(Scalar::I64(1))
+            Operand::Scalar(Scalar::I64(1)),
+            "a true converts to one"
         );
         assert_eq!(
             evaluate(Scalar::Bool(false), Dtype::I64).expect("a Bool converts to I64"),
-            Operand::Scalar(Scalar::I64(0))
+            Operand::Scalar(Scalar::I64(0)),
+            "a false converts to zero"
         );
     }
 
@@ -143,7 +145,8 @@ mod tests {
     fn an_i64_converts_to_an_exact_f64_where_it_can() {
         assert_eq!(
             evaluate(Scalar::I64(3), Dtype::F64).expect("3 is exactly representable"),
-            Operand::Scalar(Scalar::F64(numeric::bits_of(3.0)))
+            Operand::Scalar(Scalar::F64(numeric::bits_of(3.0))),
+            "an I64 converts exactly to binary64"
         );
     }
 }

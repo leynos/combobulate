@@ -355,7 +355,7 @@ sibling prerequisite of `prepare-dependencies`.
 
 ### Nextest warms the nested builds first
 
-Four tests still start a nested build by design: the three consumer fixtures
+Five tests still start a nested build by design: the three consumer fixtures
 (`polars_surface_ui`, `native_consumer_e2e` and `non_exhaustive_contract`), the
 reference crate's compile-fail fixture (`reference_oracle_ui`), and the
 cardinality gate's `trybuild` cases (run by `cardinality_probe_ui`). The first

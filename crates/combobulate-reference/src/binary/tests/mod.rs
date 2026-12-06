@@ -29,7 +29,8 @@ pub(super) const NULL: Scalar = Scalar::Null;
 fn checked_addition_reports_an_overflow_without_wrapping() {
     assert_eq!(
         value(BinaryOp::Add, Scalar::I64(2), Scalar::I64(3)),
-        Operand::Scalar(Scalar::I64(5))
+        Operand::Scalar(Scalar::I64(5)),
+        "matching integers add without wrapping"
     );
     assert_eq!(
         failure(BinaryOp::Add, Scalar::I64(i64::MAX), Scalar::I64(1)),
@@ -38,7 +39,8 @@ fn checked_addition_reports_an_overflow_without_wrapping() {
     );
     assert_eq!(
         failure(BinaryOp::Mul, Scalar::I64(i64::MIN), Scalar::I64(-1)),
-        ContractFailure::code("IntegerOverflow")
+        ContractFailure::code("IntegerOverflow"),
+        "the multiplication leaves the I64 range"
     );
 }
 
@@ -94,7 +96,8 @@ fn the_two_integer_division_failures_stay_distinguishable() {
 fn true_division_converts_and_never_errors_on_a_zero_divisor() {
     assert_eq!(
         value(BinaryOp::Div, Scalar::I64(5), Scalar::I64(2)),
-        Operand::Scalar(Scalar::F64(bits_of(2.5)))
+        Operand::Scalar(Scalar::F64(bits_of(2.5))),
+        "true division converts both operands to F64"
     );
     assert_eq!(
         value(BinaryOp::Div, Scalar::I64(1), Scalar::I64(0)),
@@ -103,7 +106,8 @@ fn true_division_converts_and_never_errors_on_a_zero_divisor() {
     );
     assert_eq!(
         value(BinaryOp::Div, Scalar::I64(-7), Scalar::I64(2)),
-        Operand::Scalar(Scalar::F64(bits_of(-3.5)))
+        Operand::Scalar(Scalar::F64(bits_of(-3.5))),
+        "the quotient keeps the dividend's sign"
     );
 }
 
@@ -126,7 +130,8 @@ fn kleene_logic_lets_the_absorbing_value_beat_unknown() {
     );
     assert_eq!(
         value(BinaryOp::Or, Scalar::Bool(false), NULL),
-        Operand::Scalar(Scalar::Null)
+        Operand::Scalar(Scalar::Null),
+        "a null propagates through a boolean connective"
     );
     assert_eq!(
         value(BinaryOp::Xor, Scalar::Bool(true), NULL),
@@ -141,15 +146,18 @@ fn f64_arithmetic_is_ieee_at_every_operation() {
     let two = bits_of(2.0);
     assert_eq!(
         value(BinaryOp::Add, Scalar::F64(one), Scalar::F64(two)),
-        Operand::Scalar(Scalar::F64(bits_of(3.0)))
+        Operand::Scalar(Scalar::F64(bits_of(3.0))),
+        "binary64 addition yields the exact sum"
     );
     assert_eq!(
         value(BinaryOp::Sub, Scalar::F64(two), Scalar::F64(one)),
-        Operand::Scalar(Scalar::F64(bits_of(1.0)))
+        Operand::Scalar(Scalar::F64(bits_of(1.0))),
+        "binary64 subtraction yields the exact difference"
     );
     assert_eq!(
         value(BinaryOp::Mul, Scalar::F64(two), Scalar::F64(two)),
-        Operand::Scalar(Scalar::F64(bits_of(4.0)))
+        Operand::Scalar(Scalar::F64(bits_of(4.0))),
+        "binary64 multiplication yields the exact product"
     );
     assert_eq!(
         value(
@@ -203,7 +211,8 @@ fn only_the_three_checked_operations_are_computed_by_the_integer_helper() {
         crate::binary::arithmetic::integer(BinaryOp::Div, 7, 2)
             .expect_err("true division is not a checked I64 operation")
             .code,
-        "IntegerOverflow"
+        "IntegerOverflow",
+        "the integer helper reports division as unsupported"
     );
     assert_eq!(
         crate::binary::arithmetic::integer(BinaryOp::Add, 2, 3).expect("2 + 3 fits"),

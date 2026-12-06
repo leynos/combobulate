@@ -624,7 +624,7 @@ escalation rather than as satisfied gates.
    and the alternative left 68 of 75 cases unreplayed. That continuation is the
    report the gate asks for; approving it is the sponsor's decision.
 2. **Tolerances.** Delivered measurement
-   `files 75 code 9100 config 149 docs 415` against `55 / 4400 / 150 / 900`.
+   `files 75 code 9181 config 149 docs 415` against `55 / 4400 / 150 / 900`.
    The files and code categories are over; the milestone-completion measurement
    was `58 / 6501 / 133 / 323`, and the growth since is recorded in "Tolerances
    measured after EP-M4".
@@ -655,7 +655,7 @@ rewritten as satisfied gates.
 Measured with the `Tolerances` counting command against the merge base:
 
 ```plaintext
-files 75 code 9100 config 149 docs 415
+files 75 code 9181 config 149 docs 415
 ```
 
 By area at EP-M4: reference crate 2,681; harness 2,900; facade route 389;
@@ -664,7 +664,7 @@ boundary checks 587; public-surface test 17.
 | Category      | Tolerance | After EP-M4 | After EP-M6 | Delivered | Verdict                  |
 | ------------- | --------- | ----------- | ----------- | --------- | ------------------------ |
 | Files         | 55        | 47          | 58          | 75        | **over by 20**           |
-| Code          | 4,400     | 6,470       | 6,501       | 9,100     | **over by 4,700 (107%)** |
+| Code          | 4,400     | 6,470       | 6,501       | 9,181     | **over by 4,781 (109%)** |
 | Configuration | 150       | 113         | 133         | 149       | within                   |
 | Documentation | 900       | 0           | 323         | 415       | within                   |
 

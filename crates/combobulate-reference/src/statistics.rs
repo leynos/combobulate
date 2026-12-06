@@ -175,7 +175,8 @@ mod tests {
         });
         assert_eq!(
             result.expect_err("a boolean is not a numeric element").code,
-            "DtypeMismatch"
+            "DtypeMismatch",
+            "a Bool element is not a numeric element"
         );
     }
 
@@ -215,7 +216,8 @@ mod tests {
                 is_deviation: true,
             })
             .expect("a propagated null is not a failure"),
-            Operand::Scalar(Scalar::Null)
+            Operand::Scalar(Scalar::Null),
+            "a null propagates before any statistic is computed"
         );
     }
 }

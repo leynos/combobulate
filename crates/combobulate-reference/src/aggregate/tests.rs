@@ -77,11 +77,13 @@ fn any_and_all_reduce_over_a_non_empty_boolean_lane() {
     );
     assert_eq!(
         aggregate(AggregateOp::Any, &[]).expect("the registered identity applies"),
-        Operand::Scalar(Scalar::Bool(false))
+        Operand::Scalar(Scalar::Bool(false)),
+        "an empty any is the registered false"
     );
     assert_eq!(
         aggregate(AggregateOp::All, &[]).expect("the registered identity applies"),
-        Operand::Scalar(Scalar::Bool(true))
+        Operand::Scalar(Scalar::Bool(true)),
+        "an empty all is the registered true"
     );
 }
 
@@ -165,7 +167,8 @@ fn a_mean_whose_identity_is_an_f64_is_accepted_whatever_the_lane_dtype() {
             skip_nulls: false,
         })
         .expect("an F64 identity matches the mean's output dtype"),
-        Operand::Scalar(Scalar::F64(crate::numeric::bits_of(9.0)))
+        Operand::Scalar(Scalar::F64(crate::numeric::bits_of(9.0))),
+        "a mean's identity is checked against its F64 output dtype"
     );
 }
 
@@ -180,6 +183,7 @@ fn an_identity_of_the_lane_dtype_is_accepted_for_the_other_aggregates() {
             skip_nulls: false,
         })
         .expect("an I64 identity matches an I64 sum"),
-        Operand::Scalar(Scalar::I64(5))
+        Operand::Scalar(Scalar::I64(5)),
+        "an identity of the lane's dtype fills an empty sum"
     );
 }
