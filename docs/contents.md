@@ -58,11 +58,15 @@ implemented API or completed verification.
 - [Roadmap 1.2.2: minimal ordinary application path][roadmap-1-2-2]: ExecPlan
   for the materialized values, deferred expression handles, and the verified
   elementwise `add` kernel.
+- [Roadmap 1.2.4: checked cardinality kernel][roadmap-1-2-4]: draft ExecPlan
+  for one checked cardinality kernel shared by runtime, constant evaluation,
+  Kani, and Verus, awaiting approval.
 
 [roadmap-1-1]: execplans/1-1-resolve-acceptance-control-decisions.md
 [roadmap-1-2-1]: execplans/1-2-1-establish-workspace-and-profiles.md
 [roadmap-1-2-1-continuation]: execplans/1-2-1-ep-m3-and-ep-m4.md
 [roadmap-1-2-2]: execplans/1-2-2-minimal-ordinary-application-path.md
+[roadmap-1-2-4]: execplans/1-2-4-runtime-to-proof-cardinality-kernel.md
 [adr-0005]: adrs/adr-0005-pre-1-0-api-and-proof-interface-policy.md
 [adr-0006]: adrs/adr-0006-numeric-validity-and-reduction-contracts.md
 [adr-0007]: adrs/adr-0007-comb-macro-grammar-and-staging.md
