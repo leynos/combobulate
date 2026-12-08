@@ -280,7 +280,7 @@ another.
   medium. Mitigation: EP-M5 begins with a prototype that captures each class
   from the real tool and records how. If a class is unreachable for Verus, the
   per-tool class list is amended through ADR-0009 with the owner's agreement,
-  not faked with a hand-written log.
+  not faked with a handwritten log.
 - Risk: a single `verdict_source.log` cannot carry a Verus verdict whose
   negative controls are separate runs. Severity: high. Likelihood: medium.
   Mitigation: DL-09 defines a result manifest that binds the positive log and
@@ -734,8 +734,8 @@ comparison `acc > limit` decides the remaining case directly.
   fail: a body using a non-const path would not compile, and a host-dependent
   value would differ.
 - VO-5 (independent examples and oracles, C1 to C6, C9). Method:
-  `rstest` tables with hand-written expectations, including `[]`, `[0]`, zero
-  at first, middle and last position, `[usize::MAX, 1]`, the I64 boundary rows
+  `rstest` tables with handwritten expectations, including `[]`, `[0]`, zero at
+  first, middle and last position, `[usize::MAX, 1]`, the I64 boundary rows
   `[i64::MAX]` accepted, `[1 << 63]` refused and `[1 << 32, 1 << 31]` refused
   through the facade, and K06 to K09 read from `spec/cost-cases.json`. K07 and
   K08 name a 32-bit target; they are replayed with `limit = u32::MAX` and
