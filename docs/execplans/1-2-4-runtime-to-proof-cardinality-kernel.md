@@ -5,7 +5,8 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT (expert-panel design review applied; awaiting user approval).
+Status: DRAFT (design review applied; owner decisions OD-1 to OD-8 accepted as
+recommended; awaiting explicit approval to implement).
 
 Branch: `1-2-4-runtime-to-proof-cardinality-kernel`, cut from `main` at
 `129cc3e`.
@@ -272,8 +273,8 @@ another.
   before joining `make kani`. A harness that cannot meet AC-02 is removed and
   recorded, not given more time.
 - Risk: AC-02 allows ten harnesses per job across tasks 1.2.4 and 1.2.5.
-  Severity: low. Likelihood: medium. Mitigation: this plan uses four, or five
-  if OD-7 adds one.
+  Severity: low. Likelihood: medium. Mitigation: this plan uses five, including
+  the OD-7 harness.
 - Risk: the Verus parser cannot reach every outcome class the registration
   check requires from real logs of the pinned tool (in particular "skipped",
   "undetermined", and an unsatisfied witness). Severity: high. Likelihood:
@@ -306,12 +307,14 @@ another.
   prover wiring, evidence gate and parsers, design documents, and prior plans.
 - [x] (2026-12-09) Draft written; three-expert design review applied (formal
   verification, Rust API and semantics, evidence and delivery).
-- [ ] Plan approved by the user, with owner decisions OD-1 to OD-8 answered.
+- [x] (2026-12-09) Owner accepted the recommendation for each of OD-1 to OD-8.
+- [ ] Plan approved by the user for implementation.
 - [ ] `EP-M1` Contract, model, witnesses and seeded defects stated; defects
   rejected for their intended clauses before any shipped body exists.
 - [ ] `EP-M2` Shipped body verified by Verus; runtime and constant evaluation
   agree; table, property and differential tests pass.
-- [ ] `EP-M3` Kani witnesses and structural harnesses on the shipped body.
+- [ ] `EP-M3` Kani witnesses and structural harnesses on the shipped body,
+  including the OD-7 cross-check harness.
 - [ ] `EP-M4` Public path, target coverage check, behavioural tests,
   documentation of the kernel half; gate G1.
 - [ ] `EP-M5` Verus log parser registered; Kani decisions for this kernel;
@@ -429,11 +432,14 @@ another.
   amended to "one call site per kernel". Date/Author: 2026-12-09, planning
   agent.
 
-### Owner decisions required
+### Owner decisions
 
-Only the owner (`leynos`, decision D01) can make these. Each has a
-recommendation; approving the plan accepts the recommendations unless the owner
-says otherwise.
+Only the owner (`leynos`, decision D01) can make these. On 2026-12-09 the owner
+accepted the recommendation for every one of OD-1 to OD-8. Each entry below
+keeps its recommendation and the alternative that was declined, so the choice
+stays auditable; the accepted outcomes are restated in DL-11. OD-4 is a
+standing rule, not a one-off choice: it still requires the implementer to stop
+and report if a budget fails.
 
 - OD-1. Public surface. Recommended:
   `combobulate::cardinality(&[usize]) -> Result<usize, Failure>` as a
@@ -475,6 +481,24 @@ says otherwise.
   counts only. Recommended: add an error clause and one golden example for an
   unrepresentable shape count to the semantic contract that owns shape queries,
   so the refusal has an independent example. Alternative: register a new code.
+
+- DL-11. Decision: the owner accepted the recommendations for OD-1 to OD-8.
+  The outcomes are: (OD-1) `combobulate::cardinality` is public, a `const fn`
+  bounded by I64, with the new variant `Failure::CountTooLarge { rank }`;
+  (OD-2) a 64-bit `usize` is the only width with pinned proof coverage, and
+  B03's 32-bit half stays open; (OD-3) Kani `type-complete` derivation is
+  deferred again through an ADR-0009 amendment; (OD-4) on a failed AC-01 or
+  AC-02 budget the implementer stops and the owner chooses; (OD-5) task 1.2.4
+  is removed from PF09's task list by a ledger amendment, with the product
+  cases recorded as supporting evidence under PF01; (OD-6) delivery is two
+  stacked pull requests split at gate G1; (OD-7) one Kani harness cross-checks
+  `checked_add` through `add_i64_into` if it meets AC-02, and is otherwise
+  measured and deferred; (OD-8) the semantic contract that owns shape queries
+  gains an error clause and one golden example for an unrepresentable count.
+  Rationale: the owner's instruction in the planning session, "Please accept
+  the recommendations for these decisions". Accepting the decisions is not
+  approval to implement, which the plan still requires explicitly. Date/Author:
+  2026-12-09, owner (`leynos`), recorded by the planning agent.
 
 ## Outcomes & retrospective
 
@@ -843,8 +867,8 @@ require.
 
 ### EP-M3: Kani on the shipped body
 
-Create `tools/verifier-fixtures/kani-kernel/` with the four harnesses (five if
-OD-7 says so). Measure each alone:
+Create `tools/verifier-fixtures/kani-kernel/` with the four harnesses and the
+OD-7 cross-check harness for `add_i64_into`. Measure each alone:
 
 ```sh
 cd tools/verifier-fixtures/kani-kernel
@@ -927,18 +951,20 @@ if it differs from the job. One run counts; a rerun is recorded as a rerun.
 
 Create `spec/evidence/` with the Verus proof-evidence record for
 `PF01.proof@1.2.4`, bound to the measured commit, target, digests and DL-09
-manifest, and resolve PF09 per OD-5. The Kani result is not filed under a
-component that accepts only `proof`; it is cited in the Verus record's
-supporting artefacts and kept in the fixture directory. Add the entries in
-`spec/evidence-bindings.json` and `spec/task-completion.json`. Check with
-`scripts/check_evidence.py`. Write ADR-0014 (the contract, the limit parameter,
-the three-step body, target coverage, and the proof-driven choices) and cite it
-from technical design sections 4.2 and 18.1. Record the B01 verdict and B03's
-open half in the bets source and regenerate. Regenerate `spec/roadmap.json`,
-the generated blocks of `scripts/generate_bets.py`, `generate_decisions.py` and
-`generate_reference.py`, `docs/validation-results.json`, and `typos.toml` if
-`make spelling` changes it; recheck `spec/traceability.json` and
-`docs/revision-comparison.json`. Update `docs/contents.md`. Tick roadmap 1.2.4.
+manifest, and amend the ledger so that 1.2.4 leaves PF09's task list, with K06
+to K09 cited as supporting evidence under PF01 (OD-5). The Kani result is not
+filed under a component that accepts only `proof`; it is cited in the Verus
+record's supporting artefacts and kept in the fixture directory. Add the
+entries in `spec/evidence-bindings.json` and `spec/task-completion.json`. Check
+with `scripts/check_evidence.py`. Write ADR-0014 (the contract, the limit
+parameter, the three-step body, target coverage, and the proof-driven choices)
+and cite it from technical design sections 4.2 and 18.1. Record the B01 verdict
+and B03's open half in the bets source and regenerate. Regenerate
+`spec/roadmap.json`, the generated blocks of `scripts/generate_bets.py`,
+`generate_decisions.py` and `generate_reference.py`,
+`docs/validation-results.json`, and `typos.toml` if `make spelling` changes it;
+recheck `spec/traceability.json` and `docs/revision-comparison.json`. Update
+`docs/contents.md`. Tick roadmap 1.2.4.
 
 ## Milestones and plateaus
 
@@ -1076,8 +1102,9 @@ The task is done when all of the following are observed:
 
 ### Human-only and owner-only actions
 
-- Approve this plan and answer OD-1 to OD-8, or accept the recommendations.
-  Expected result: a written approval on the pull request or in the session.
+- Approve this plan for implementation. The owner decisions are already settled
+  (DL-11). Expected result: a written approval on the pull request or in the
+  session.
 - Hosted runs. `formal.yml` runs automatically on push. The EP-M6 measurement
   job needs the owner (or a maintainer with label rights) to apply its label or
   dispatch it at the named commit. Expected result: the job completes and
@@ -1192,3 +1219,8 @@ a hosted measurement job were recognized as required for the roadmap tick; the
 budgets were re-estimated and delivery split into two stacked pull requests
 (OD-6); owner decisions OD-5 to OD-8 were added. No implementation has started,
 so the remaining work is the whole plan.
+
+2026-12-09, owner decisions: the owner accepted the recommendation for each of
+OD-1 to OD-8 (DL-11). No scope changed, because the plan was already written to
+the recommendations; the conditional wording around OD-5 and OD-7 now reads as
+settled. The plan still awaits explicit approval before implementation.
