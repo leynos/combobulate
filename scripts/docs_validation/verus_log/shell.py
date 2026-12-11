@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from ..evidence_gate import VerifiedLogResult
@@ -41,6 +42,17 @@ ONE_ARTEFACT = (
     "the record must bind exactly one result artefact: its Verus result manifest"
 )
 UNNAMED_RECORD = "record"
+
+
+@dataclass(frozen=True, slots=True)
+class ResultIdentity:
+    """One decision and the artefact identities whose bytes produced it."""
+
+    decision: Decision
+    log_path: str
+    log_sha256: str
+    manifest_path: str
+    manifest_sha256: str
 
 
 def bind_verdict(
@@ -97,19 +109,13 @@ def bind_verdict(
     try:
         log = parse(log_data.decode("utf-8", errors="replace"))
     except VerusLogError as error:
-        return _result(
-            _refused(manifest, str(error)),
-            log_path,
-            log_sha256,
-            manifest_path,
-            manifest_sha256,
-        )
+        decision = _refused(manifest, str(error))
+    else:
+        decision = decide(log, manifest, control_logs)
     return _result(
-        decide(log, manifest, control_logs),
-        log_path,
-        log_sha256,
-        manifest_path,
-        manifest_sha256,
+        ResultIdentity(
+            decision, log_path, log_sha256, manifest_path, manifest_sha256
+        )
     )
 
 
@@ -179,26 +185,59 @@ def _first_mismatch(record: Mapping[str, object]) -> str | None:
     source = record["verdict_source"]
     log = source["log"] if isinstance(source, Mapping) else None
     method = record["method"]
-    if not isinstance(source, Mapping) or source.get("kind") != "log-parser":
+    problem = _source_problem(source)
+    if problem is not None:
+        return problem
+    problem = _tool_problem(method)
+    if problem is not None:
+        return problem
+    problem = _log_problem(log)
+    if problem is not None:
+        return problem
+    return _artefact_problem(record)
+
+
+def _source_problem(source: object) -> str | None:
+    """Return why the verdict source is not a parsed-log claim, if it is not."""
+    if not isinstance(source, Mapping):
         return "the record does not claim a parsed verdict"
+    if source.get("kind") != "log-parser":
+        return "the record does not claim a parsed verdict"
+    return None
+
+
+def _tool_problem(method: Mapping[str, object]) -> str | None:
+    """Return why the named tool is not one this adapter reads, if so."""
     if str(method["tool"]) not in TOOL_ALIASES:
         return (
             f'the record names tool {method["tool"]!r}, which this adapter does '
             "not read"
         )
-    if not isinstance(log, Mapping) or not all(
-        isinstance(log.get(key), str) for key in ("path", "sha256")
-    ):
-        return "the record names no log path and digest"
+    return None
+
+
+def _log_problem(log: object) -> str | None:
+    """Return why the log citation names no path and digest, if it does not."""
+    if _has_text_fields(log, ("path", "sha256")):
+        return None
+    return "the record names no log path and digest"
+
+
+def _has_text_fields(entry: object, keys: tuple[str, ...]) -> bool:
+    """Return whether ``entry`` is a mapping whose keys all hold strings."""
+    if not isinstance(entry, Mapping):
+        return False
+    return all(isinstance(entry.get(key), str) for key in keys)
+
+
+def _artefact_problem(record: Mapping[str, object]) -> str | None:
+    """Return why the bound result artefact is not one path-and-digest citation."""
     artefacts = record.get("result_artefacts") or ()
     if not isinstance(artefacts, Sequence) or len(artefacts) != 1:
         return ONE_ARTEFACT
-    only = artefacts[0]
-    if not isinstance(only, Mapping) or not all(
-        isinstance(only.get(key), str) for key in ("path", "sha256")
-    ):
-        return "the bound result artefact names no path and digest"
-    return None
+    if _has_text_fields(artefacts[0], ("path", "sha256")):
+        return None
+    return "the bound result artefact names no path and digest"
 
 
 def _refused(manifest: Manifest, reason: str) -> Decision:
@@ -213,20 +252,15 @@ def _refused(manifest: Manifest, reason: str) -> Decision:
     )
 
 
-def _result(
-    decision: Decision,
-    log_path: str,
-    log_sha256: str,
-    manifest_path: str,
-    manifest_sha256: str,
-) -> VerifiedLogResult:
+def _result(identity: ResultIdentity) -> VerifiedLogResult:
     """Render one decision in the shape the gate compares with the record."""
+    decision = identity.decision
     return VerifiedLogResult(
         tool=VERUS,
-        log_path=log_path,
-        log_sha256=log_sha256,
-        manifest_path=manifest_path,
-        manifest_sha256=manifest_sha256,
+        log_path=identity.log_path,
+        log_sha256=identity.log_sha256,
+        manifest_path=identity.manifest_path,
+        manifest_sha256=identity.manifest_sha256,
         outcome=decision.outcome,
         bounds=decision.bounds,
         witness_statuses=decision.witness_statuses,

@@ -54,16 +54,10 @@ def parse(text: str) -> VerusLog:
         True
     """
     document = _document(text)
-    summary = _summary(text, document)
-    errors = tuple(
-        line
-        for line in text.splitlines()
-        if line.startswith("error:") and not line.startswith(syntax.ABORT_SUMMARY)
-    )
     log = VerusLog(
-        summary=summary,
+        summary=_summary(text, document),
         functions=_functions(document),
-        errors=errors,
+        errors=_errors(text),
         tool_failure=_marker(text, syntax.TOOL_FAILURE),
         unsupported=_marker(text, (syntax.UNSUPPORTED,)),
         resource_exhausted=syntax.RESOURCE_EXHAUSTED in text,
@@ -73,6 +67,15 @@ def parse(text: str) -> VerusLog:
     ):
         raise VerusLogError("the log carries no verification result")
     return log
+
+
+def _errors(text: str) -> tuple[str, ...]:
+    """Return the failure diagnostics, excluding the summary's abort line."""
+    return tuple(
+        line
+        for line in text.splitlines()
+        if line.startswith("error:") and not line.startswith(syntax.ABORT_SUMMARY)
+    )
 
 
 def _document(text: str) -> dict[str, Any]:
@@ -89,14 +92,9 @@ def _document(text: str) -> dict[str, Any]:
 
 def _summary(text: str, document: dict[str, Any]) -> Summary | None:
     """Return the run's summary from the JSON, else from the text line."""
-    results = document.get("verification-results")
-    if isinstance(results, dict) and "verified" in results and "errors" in results:
-        partial = not bool(results.get("is-verifying-entire-crate", False))
-        return Summary(
-            verified=int(results["verified"]),
-            errors=int(results["errors"]),
-            partial=partial,
-        )
+    summary = _json_summary(document)
+    if summary is not None:
+        return summary
     match = syntax.SUMMARY.search(text)
     if match is None:
         return None
@@ -104,6 +102,23 @@ def _summary(text: str, document: dict[str, Any]) -> Summary | None:
         verified=int(match["verified"]),
         errors=int(match["errors"]),
         partial=syntax.PARTIAL in match["suffix"],
+    )
+
+
+def _json_summary(document: dict[str, Any]) -> Summary | None:
+    """Return the summary in the JSON verification results, if it is complete."""
+    results = document.get("verification-results")
+    if not isinstance(results, dict):
+        return None
+    if "verified" not in results:
+        return None
+    if "errors" not in results:
+        return None
+    partial = not bool(results.get("is-verifying-entire-crate", False))
+    return Summary(
+        verified=int(results["verified"]),
+        errors=int(results["errors"]),
+        partial=partial,
     )
 
 
@@ -135,25 +150,31 @@ def _functions(document: dict[str, Any]) -> tuple[FunctionResult, ...]:
 
 def _breakdowns(document: dict[str, Any]) -> list[dict[str, Any]]:
     """Return every ``function-breakdown`` entry the timing block holds."""
-    times = document.get("times-ms")
-    if not isinstance(times, dict):
-        return []
-    smt = times.get("smt")
-    if not isinstance(smt, dict):
-        return []
-    modules = smt.get("smt-run-module-times")
+    modules = _document_value(document, "times-ms", "smt", "smt-run-module-times")
     if not isinstance(modules, list):
         return []
     entries: list[dict[str, Any]] = []
     for module in modules:
-        if not isinstance(module, dict):
-            continue
-        breakdown = module.get("function-breakdown")
-        if isinstance(breakdown, list):
-            entries.extend(
-                entry for entry in breakdown if isinstance(entry, dict)
-            )
+        entries.extend(_module_entries(module))
     return entries
+
+
+def _document_value(document: Any, *keys: str) -> Any:
+    """Return the value at a nested mapping path, or None when it is absent."""
+    value = document
+    for key in keys:
+        if not isinstance(value, dict):
+            return None
+        value = value.get(key)
+    return value
+
+
+def _module_entries(module: Any) -> list[dict[str, Any]]:
+    """Return the function-breakdown entries one module timing holds."""
+    breakdown = _document_value(module, "function-breakdown")
+    if not isinstance(breakdown, list):
+        return []
+    return [entry for entry in breakdown if isinstance(entry, dict)]
 
 
 def _marker(text: str, markers: tuple[str, ...]) -> str | None:

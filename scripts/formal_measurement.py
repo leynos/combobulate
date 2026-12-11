@@ -34,6 +34,7 @@ import json
 import re
 import statistics
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
@@ -43,7 +44,7 @@ from jsonschema import validate
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from docs_validation.kani_log import parse as parse_kani
-from docs_validation.verus_log import parse as parse_verus
+from docs_validation.verus_log import VerusLog, parse as parse_verus
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = ROOT / "spec/measurement-record.schema.json"
@@ -66,55 +67,80 @@ MIB = 1024 * 1024
 app = App(help="Transcribe AC-01 and AC-02 raw measurements into records.")
 
 
+@dataclass(frozen=True, slots=True)
+class RecordContext:
+    """The identity and runner metadata every acceptance record repeats."""
+
+    identifier: str
+    control: str
+    recorded_on: str
+    metadata: dict
+
+
+@dataclass(frozen=True, slots=True)
+class Workload:
+    """One measured workload and the facts its record carries."""
+
+    identifier: str
+    description: str
+    command: str
+    metric: str
+    unit: str
+    samples: list[float]
+
+    def record(self) -> dict:
+        """Render the workload in the schema's shape, with its median."""
+        return {
+            "id": self.identifier,
+            "description": self.description,
+            "command": self.command,
+            "metric": self.metric,
+            "unit": self.unit,
+            "samples": self.samples,
+            "median": statistics.median(self.samples),
+        }
+
+
 def ac01_record(raw: Path, metadata: dict, recorded_on: str) -> dict:
     """Build the AC-01 record and outcome from one raw run directory."""
     wrapper = json.loads((raw / "ac01.json").read_text(encoding="utf-8"))
-    text = _log(raw / "ac01.log")
-    parsed = parse_verus(text)
-    functions = parsed.functions
-    rlimits = [result.rlimit for result in functions] or [0]
+    parsed = parse_verus(_log(raw / "ac01.log"))
+    rlimits = [result.rlimit for result in parsed.functions] or [0]
     peak = _mib(wrapper.get("peak_rss_bytes"))
     wall = float(wrapper["wall_seconds"])
-    outcome = _ac01_outcome(wrapper, parsed, wall, max(rlimits), peak, metadata)
+    outcome = _ac01_outcome(wrapper, parsed, metadata)
     return _record(
-        identifier=f"ac-01-verus-{recorded_on}",
-        control="AC-01",
-        recorded_on=recorded_on,
-        metadata=metadata,
-        outcome=outcome,
-        workloads=[
-            _workload(
+        RecordContext(
+            identifier=f"ac-01-verus-{recorded_on}",
+            control="AC-01",
+            recorded_on=recorded_on,
+            metadata=metadata,
+        ),
+        outcome,
+        [
+            Workload(
                 "verus-wall",
                 "Wall time of the whole pinned Verus invocation on the cardinality root",
-                " ".join(wrapper["command"]),
-                "wall time",
-                "s",
-                [wall],
-            ),
-            _workload(
+                " ".join(wrapper["command"]), "wall time", "s", [wall],
+            ).record(),
+            Workload(
                 "verus-rlimit-max-function",
                 "Largest per-function SMT rlimit reported by Verus",
                 "verus --output-json --time-expanded, function-breakdown",
-                "rlimit",
-                "rlimit units",
-                [float(max(rlimits))],
-            ),
-            _workload(
+                "rlimit", "rlimit units", [float(max(rlimits))],
+            ).record(),
+            Workload(
                 "verus-rlimit-total",
                 "Total SMT rlimit reported by Verus",
                 "verus --output-json --time-expanded, smt.rlimit-run",
-                "rlimit",
-                "rlimit units",
-                [float(sum(rlimits))],
-            ),
-            _workload(
+                "rlimit", "rlimit units", [float(sum(rlimits))],
+            ).record(),
+            Workload(
                 "verus-memory-peak",
                 "Peak resident memory of the Verus process tree",
                 "GNU time -v, Maximum resident set size",
-                "peak memory",
-                "MiB",
-                [peak],
-            ),
+                "peak memory", "MiB", [peak],
+            ).record(),
         ],
         conditions=(
             "GitHub-hosted runner; one run per candidate; the timed region is "
@@ -128,22 +154,22 @@ def ac02_record(raw: Path, metadata: dict, recorded_on: str) -> dict:
     harnesses = sorted(raw.glob("ac02-*.json"))
     if not harnesses:
         return _record(
-            identifier=f"ac-02-kani-{recorded_on}",
-            control="AC-02",
-            recorded_on=recorded_on,
-            metadata=metadata,
-            outcome="missing",
-            workloads=[
-                _workload(
+            RecordContext(
+                identifier=f"ac-02-kani-{recorded_on}",
+                control="AC-02",
+                recorded_on=recorded_on,
+                metadata=metadata,
+            ),
+            "missing",
+            [
+                Workload(
                     "kani-job",
                     "Whole cargo kani invocation",
                     "cargo-kani kani",
-                    "wall time",
-                    "s",
-                    [float(metadata.get("job_seconds", 0))],
-                )
+                    "wall time", "s", [float(metadata.get("job_seconds", 0))],
+                ).record()
             ],
-            conditions="No harness record was produced.",
+            "No harness record was produced.",
         )
     samples = []
     failures = []
@@ -155,21 +181,21 @@ def ac02_record(raw: Path, metadata: dict, recorded_on: str) -> dict:
         failures.extend(_harness_failures(name, raw / f"{path.stem}.log", wrapper, seconds))
     outcome = _ac02_outcome(metadata, failures)
     return _record(
-        identifier=f"ac-02-kani-{recorded_on}",
-        control="AC-02",
-        recorded_on=recorded_on,
-        metadata=metadata,
-        outcome=outcome,
-        workloads=[
+        RecordContext(
+            identifier=f"ac-02-kani-{recorded_on}",
+            control="AC-02",
+            recorded_on=recorded_on,
+            metadata=metadata,
+        ),
+        outcome,
+        [
             *samples,
-            _workload(
+            Workload(
                 "kani-job",
                 "Whole cargo kani invocation over every kernel harness",
                 "cargo-kani kani (per-harness)",
-                "wall time",
-                "s",
-                [float(metadata.get("job_seconds", 0))],
-            ),
+                "wall time", "s", [float(metadata.get("job_seconds", 0))],
+            ).record(),
         ],
         conditions=(
             "GitHub-hosted runner; each harness run alone with unwinding "
@@ -178,25 +204,47 @@ def ac02_record(raw: Path, metadata: dict, recorded_on: str) -> dict:
     )
 
 
-def _ac01_outcome(
-    wrapper: dict, parsed, wall: float, rlimit: int, peak: float, metadata: dict
-) -> str:
+def _ac01_outcome(wrapper: dict, log: VerusLog, metadata: dict) -> str:
     """Decide AC-01's outcome; a budget overrun is not a pass."""
-    if wrapper.get("timed_out") or wrapper.get("exit_code", 0) not in (0, 1):
+    if _ac01_resource_exhausted(wrapper):
         return "resource-exhausted"
     expected = int(metadata.get("expected_verified", 0))
-    summary = parsed.summary
-    if summary is None or summary.errors or summary.partial:
+    if _ac01_summary_failed(log, expected):
         return "fail"
-    if expected and summary.verified != expected:
-        return "fail"
-    if (
-        wall > AC01["wall_seconds"]
-        or rlimit > AC01["rlimit_per_function"]
-        or peak > AC01["memory_mib"]
-    ):
+    if _ac01_over_budget(wrapper, log):
         return "budget-exceeded"
     return "pass"
+
+
+def _ac01_resource_exhausted(wrapper: dict) -> bool:
+    """Return whether the wrapper reports a kill or an unexpected exit."""
+    if wrapper.get("timed_out"):
+        return True
+    return wrapper.get("exit_code", 0) not in (0, 1)
+
+
+def _ac01_summary_failed(log: VerusLog, expected: int) -> bool:
+    """Return whether the summary is missing, failed, partial or short."""
+    summary = log.summary
+    if summary is None:
+        return True
+    if summary.errors:
+        return True
+    if summary.partial:
+        return True
+    if expected and summary.verified != expected:
+        return True
+    return False
+
+
+def _ac01_over_budget(wrapper: dict, log: VerusLog) -> bool:
+    """Return whether any measured budget exceeds its AC-01 threshold."""
+    if float(wrapper["wall_seconds"]) > AC01["wall_seconds"]:
+        return True
+    rlimits = [result.rlimit for result in log.functions] or [0]
+    if max(rlimits) > AC01["rlimit_per_function"]:
+        return True
+    return _mib(wrapper.get("peak_rss_bytes")) > AC01["memory_mib"]
 
 
 def _ac02_outcome(metadata: dict, failures: list[str]) -> str:
@@ -217,10 +265,14 @@ def _ac02_outcome(metadata: dict, failures: list[str]) -> str:
     return "pass"
 
 
-def _harness_failures(
-    name: str, log_path: Path, wrapper: dict, seconds: float
-) -> list[str]:
+def _harness_failures(name: str, log_path: Path, wrapper: dict, seconds: float) -> list[str]:
     """Return the reasons one harness record does not pass AC-02."""
+    failures = _harness_budget_failures(name, wrapper, seconds)
+    return failures + _harness_verdict_failures(name, log_path)
+
+
+def _harness_budget_failures(name: str, wrapper: dict, seconds: float) -> list[str]:
+    """Return the AC-02 budget facts one harness record exceeds."""
     failures = []
     if wrapper.get("timed_out"):
         failures.append(f"{name} timed out")
@@ -228,12 +280,22 @@ def _harness_failures(
         failures.append(f"{name} exceeded {AC02['harness_seconds']} s")
     if _mib(wrapper.get("peak_rss_bytes")) > AC02["memory_mib"]:
         failures.append(f"{name} exceeded {AC02['memory_mib']} MiB")
+    return failures
+
+
+def _harness_verdict_failures(name: str, log_path: Path) -> list[str]:
+    """Return the verification failures one harness log reports."""
     try:
         log = parse_kani(_log(log_path))
     except ValueError as error:
-        failures.append(f"{name} log could not be parsed: {error}")
-        return failures
-    for block in log.blocks:
+        return [f"{name} log could not be parsed: {error}"]
+    return _harness_block_failures(name, log.blocks)
+
+
+def _harness_block_failures(name: str, blocks) -> list[str]:
+    """Return one failure per unverified block or unsatisfied cover."""
+    failures = []
+    for block in blocks:
         if not block.succeeded:
             failures.append(f"{name} did not verify")
         if any(cover.status != "SATISFIED" for cover in block.covers):
@@ -243,14 +305,12 @@ def _harness_failures(
 
 def _harness_workload(name: str, wrapper: dict, seconds: float) -> dict:
     """Render one harness's measured time."""
-    return _workload(
+    return Workload(
         f"kani-{name}",
         f"CBMC verification time of harness {name}",
         " ".join(wrapper["command"]),
-        "harness time",
-        "s",
-        [seconds],
-    )
+        "harness time", "s", [seconds],
+    ).record()
 
 
 def _kani_seconds(text: str, wrapper: dict) -> float:
@@ -259,62 +319,33 @@ def _kani_seconds(text: str, wrapper: dict) -> float:
     return float(match["seconds"]) if match else float(wrapper["wall_seconds"])
 
 
-def _record(
-    *,
-    identifier: str,
-    control: str,
-    recorded_on: str,
-    metadata: dict,
-    outcome: str,
-    workloads: list[dict],
-    conditions: str,
-) -> dict:
+def _record(context: RecordContext, outcome: str, workloads: list[dict], conditions: str) -> dict:
     """Render one acceptance record in the schema's shape."""
     return {
-        "id": identifier,
+        "id": context.identifier,
         "purpose": "acceptance",
-        "control_ids": [control],
-        "recorded_on": recorded_on,
+        "control_ids": [context.control],
+        "recorded_on": context.recorded_on,
         "outcome": outcome,
         "runner_image": "ubuntu-24.04",
         "runner_metadata": {
-            "image_os": str(metadata["image_os"]),
-            "image_version": str(metadata["image_version"]),
+            "image_os": str(context.metadata["image_os"]),
+            "image_version": str(context.metadata["image_version"]),
         },
         "hardware": {
             "class": "github-hosted-runner",
-            "cpu_model": str(metadata["cpu_model"]),
-            "cores": int(metadata["cores"]),
+            "cpu_model": str(context.metadata["cpu_model"]),
+            "cores": int(context.metadata["cores"]),
             "threads": 4,
             "vcpus": 4,
             "memory_gib": 16,
             "architecture": "x64",
             "os_family": "Ubuntu 24.04",
-            "kernel_major": int(metadata["kernel_major"]),
+            "kernel_major": int(context.metadata["kernel_major"]),
         },
-        "toolchains": metadata["toolchains"],
+        "toolchains": context.metadata["toolchains"],
         "conditions": conditions,
         "workloads": workloads,
-    }
-
-
-def _workload(
-    identifier: str,
-    description: str,
-    command: str,
-    metric: str,
-    unit: str,
-    samples: list[float],
-) -> dict:
-    """Render one measured workload, with its median."""
-    return {
-        "id": identifier,
-        "description": description,
-        "command": command,
-        "metric": metric,
-        "unit": unit,
-        "samples": samples,
-        "median": statistics.median(samples),
     }
 
 

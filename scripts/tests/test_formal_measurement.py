@@ -50,6 +50,7 @@ class RawDirectory:
     """A temporary raw directory holding selected fixture files."""
 
     def __init__(self, *names: str) -> None:
+        """Copy the metadata and the named fixture files into a scratch directory."""
         self._directory = tempfile.TemporaryDirectory()
         self.path = Path(self._directory.name)
         for name in ("metadata.json", *names):
@@ -63,9 +64,11 @@ class RawDirectory:
         return self
 
     def __enter__(self) -> "RawDirectory":
+        """Return the scratch directory handle for a ``with`` block."""
         return self
 
     def __exit__(self, *_exc: object) -> None:
+        """Remove the scratch directory when the block ends."""
         self._directory.cleanup()
 
 

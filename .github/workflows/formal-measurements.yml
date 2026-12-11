@@ -57,15 +57,16 @@ jobs:
               for line in Path('/proc/cpuinfo').read_text().splitlines()
               if line.startswith('model name')
           )
+          # `lscpu -p=Core` prints comma-separated columns; the first is the
+          # core id. Only the distinct ids answer how many physical cores ran.
           cores = len({
-              line.split(':', 1)[1].strip()
+              line.split(',')[0].strip()
               for line in output('lscpu', '-p=Core').splitlines()
               if line and not line.startswith('#')
           })
           version = Path('tools/verus/VERSION').read_text().strip()
           pins = json.loads(Path('spec/toolchain-profiles.json').read_text())['pins']
           z3 = pins['verus_z3']['value']
-          pins = json.loads(Path('spec/toolchain-profiles.json').read_text())['pins']
           metadata = {
               'image_os': os.environ.get('ImageOS', 'unknown'),
               'image_version': os.environ.get('ImageVersion', 'unknown'),
@@ -155,8 +156,10 @@ jobs:
               for line in Path('/proc/cpuinfo').read_text().splitlines()
               if line.startswith('model name')
           )
+          # `lscpu -p=Core` prints comma-separated columns; the first is the
+          # core id. Only the distinct ids answer how many physical cores ran.
           cores = len({
-              line.split(':', 1)[1].strip()
+              line.split(',')[0].strip()
               for line in output('lscpu', '-p=Core').splitlines()
               if line and not line.startswith('#')
           })

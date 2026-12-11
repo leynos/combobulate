@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from . import syntax
-from .model import VerusLog
+from .model import FunctionResult, Summary, VerusLog
 from .manifest import Manifest
 
 # Outcomes, matching the evidence schema's vocabulary.
@@ -117,16 +117,19 @@ def _outcome(log: VerusLog) -> str:
     if log.summary is None:
         return TOOL_ERROR
     if log.summary.errors > 0:
-        if any(
-            error.startswith(syntax.COUNTEREXAMPLE) for error in log.errors
-        ):
-            return COUNTEREXAMPLE
-        return TOOL_ERROR
+        return _failed_outcome(log)
     if log.summary.partial:
         return SKIPPED
     if log.summary.verified == 0:
         return SKIPPED
     return VERIFIED
+
+
+def _failed_outcome(log: VerusLog) -> str:
+    """Classify a log that reached a summary reporting errors."""
+    if any(error.startswith(syntax.COUNTEREXAMPLE) for error in log.errors):
+        return COUNTEREXAMPLE
+    return TOOL_ERROR
 
 
 def _witness(log: VerusLog, name: str) -> str:
@@ -140,9 +143,18 @@ def _witness(log: VerusLog, name: str) -> str:
     result = log.function(name)
     if result is None or not result.success:
         return UNSATISFIED
-    if log.summary is not None and log.summary.partial and result.rlimit == 0:
+    if _partial_witness(log, result):
         return UNSATISFIED
     return SATISFIED
+
+
+def _partial_witness(log: VerusLog, result: FunctionResult) -> bool:
+    """Return whether a partial run skipped this zero-resource entry."""
+    if log.summary is None:
+        return False
+    if not log.summary.partial:
+        return False
+    return result.rlimit == 0
 
 
 def _control(name: str, control_logs: dict[str, VerusLog]) -> tuple[bool, str]:
@@ -181,8 +193,13 @@ def _reason(log: VerusLog, outcome: str) -> str:
         return log.unsupported
     if log.resource_exhausted:
         return syntax.RESOURCE_EXHAUSTED
-    if log.summary is None:
+    return _summary_reason(log.summary)
+
+
+def _summary_reason(summary: Summary | None) -> str:
+    """Render the summary fact that decided a run with no failure marker."""
+    if summary is None:
         return "no verification summary"
-    if log.summary.partial:
+    if summary.partial:
         return "partial verification"
-    return f"{log.summary.verified} verified, {log.summary.errors} errors"
+    return f"{summary.verified} verified, {summary.errors} errors"

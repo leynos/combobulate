@@ -125,12 +125,24 @@ def _package_dependencies(root: Path, manifest: str) -> tuple[str, ...]:
     document = _metadata(root, manifest)
     names = set()
     for entry in document.get("packages", []):
-        if not isinstance(entry, dict):
-            continue
-        for dependency in entry.get("dependencies", []):
-            if isinstance(dependency, dict) and isinstance(dependency.get("name"), str):
-                names.add(dependency["name"])
+        names.update(_entry_dependencies(entry))
     return tuple(sorted(names))
+
+
+def _entry_dependencies(entry: object) -> set[str]:
+    """Return the dependency names one Cargo metadata package entry declares."""
+    if not isinstance(entry, dict):
+        return set()
+    declared = (_dependency_name(item) for item in entry.get("dependencies", []))
+    return {name for name in declared if name is not None}
+
+
+def _dependency_name(dependency: object) -> str | None:
+    """Return a declared dependency's package name, or None when malformed."""
+    if not isinstance(dependency, dict):
+        return None
+    name = dependency.get("name")
+    return name if isinstance(name, str) else None
 
 
 def _metadata(root: Path, manifest: str) -> dict:

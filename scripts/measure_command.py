@@ -28,9 +28,21 @@ import resource
 import subprocess
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 TIME = "/usr/bin/time"
+
+
+@dataclass(frozen=True, slots=True)
+class RunRequest:
+    """One command and the wrapper settings it runs under."""
+
+    command: list[str]
+    record_path: Path
+    log_path: Path
+    timeout_seconds: float
+    memory_limit_bytes: int | None
 
 
 def parse_time_report(path: Path) -> dict:
@@ -72,19 +84,14 @@ def limit_memory(limit_bytes: int | None):
         return None
 
     def apply() -> None:
+        """Apply the address-space limit in the child before it execs."""
         resource.setrlimit(resource.RLIMIT_AS, (limit_bytes, limit_bytes))
 
     return apply
 
 
-def run(
-    command: list[str],
-    record_path: Path,
-    log_path: Path,
-    timeout_seconds: float,
-    memory_limit_bytes: int | None,
-) -> dict:
-    """Run ``command`` and write the record, even when it is killed.
+def run(request: RunRequest) -> dict:
+    """Run ``request.command`` and write the record, even when it is killed.
 
     Raises
     ------
@@ -92,21 +99,21 @@ def run(
         When the command cannot be started; the error is recorded before it is
         re-raised so a missing tool is not mistaken for a failed run.
     """
-    time_path = record_path.with_suffix(".time")
+    time_path = request.record_path.with_suffix(".time")
     time_path.parent.mkdir(parents=True, exist_ok=True)
-    log_path.parent.mkdir(parents=True, exist_ok=True)
-    argv = [TIME, "-v", "-o", str(time_path), *command]
+    request.log_path.parent.mkdir(parents=True, exist_ok=True)
+    argv = [TIME, "-v", "-o", str(time_path), *request.command]
     started = time.monotonic()
     timed_out = False
-    with log_path.open("wb") as log:
+    with request.log_path.open("wb") as log:
         process = subprocess.Popen(
             argv,
             stdout=log,
             stderr=subprocess.STDOUT,
-            preexec_fn=limit_memory(memory_limit_bytes),
+            preexec_fn=limit_memory(request.memory_limit_bytes),
         )
         try:
-            exit_code = process.wait(timeout=timeout_seconds)
+            exit_code = process.wait(timeout=request.timeout_seconds)
         except subprocess.TimeoutExpired:
             process.kill()
             exit_code = process.wait()
@@ -114,16 +121,18 @@ def run(
     wall_seconds = round(time.monotonic() - started, 3)
     facts = parse_time_report(time_path)
     record = {
-        "command": command,
+        "command": request.command,
         "exit_code": exit_code,
         "timed_out": timed_out,
         "wall_seconds": wall_seconds,
-        "memory_limit_bytes": memory_limit_bytes,
+        "memory_limit_bytes": request.memory_limit_bytes,
         "peak_rss_bytes": facts.get("peak_rss_bytes"),
         "cgroup_peak_bytes": cgroup_peak(),
-        "log": str(log_path),
+        "log": str(request.log_path),
     }
-    record_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    request.record_path.write_text(
+        json.dumps(record, indent=2) + "\n", encoding="utf-8"
+    )
     return record
 
 
@@ -142,11 +151,13 @@ def main(argv: list[str] | None = None) -> int:
     log = arguments.log or arguments.record.with_suffix(".log")
     try:
         record = run(
-            command,
-            arguments.record,
-            log,
-            arguments.timeout,
-            arguments.memory_limit,
+            RunRequest(
+                command=command,
+                record_path=arguments.record,
+                log_path=log,
+                timeout_seconds=arguments.timeout,
+                memory_limit_bytes=arguments.memory_limit,
+            )
         )
     except OSError as error:
         arguments.record.write_text(

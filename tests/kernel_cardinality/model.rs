@@ -129,26 +129,36 @@ pub fn property_config() -> Config {
     }
 }
 
-/// Run `check` over a fixed-seed draw and report what it observed.
+/// Run `visit` over the fixed-seed draw, returning the accumulated state.
 ///
-/// A fixed seed makes the counts reproducible, and the concrete
+/// A fixed seed makes the draw reproducible, and the concrete
 /// multiply-before-zero disagreement in the strategy makes the defective
 /// copy's count certain rather than likely.
-pub fn observe<Check>(check: Check) -> Counts
+fn run_with<State, Visit>(initial: State, visit: Visit) -> State
 where
-    Check: Fn(&[usize], usize) -> Result<usize, CardinalityFailure>,
+    Visit: Fn(&mut State, &[usize], usize),
 {
     let config = property_config();
     let algorithm = config.rng_algorithm;
     let mut runner = TestRunner::new_with_rng(config, TestRng::deterministic_rng(algorithm));
-    let drawn = RefCell::new(Counts::default());
+    let state = RefCell::new(initial);
     runner
         .run(&shape_and_limit(), |(shape, limit)| {
-            drawn.borrow_mut().observe(check(&shape, limit));
+            visit(&mut state.borrow_mut(), &shape, limit);
             Ok(())
         })
         .expect("the strategy must not fail its own run");
-    drawn.into_inner()
+    state.into_inner()
+}
+
+/// Run `check` over a fixed-seed draw and report what it observed.
+pub fn observe<Check>(check: Check) -> Counts
+where
+    Check: Fn(&[usize], usize) -> Result<usize, CardinalityFailure>,
+{
+    run_with(Counts::default(), |counts, shape, limit| {
+        counts.observe(check(shape, limit));
+    })
 }
 
 /// Count the inputs on which `check` disagrees with the oracle.
@@ -156,17 +166,9 @@ pub fn disagreements<Check>(check: Check) -> usize
 where
     Check: Fn(&[usize], usize) -> Result<usize, CardinalityFailure>,
 {
-    let config = property_config();
-    let algorithm = config.rng_algorithm;
-    let mut runner = TestRunner::new_with_rng(config, TestRng::deterministic_rng(algorithm));
-    let count = RefCell::new(0_usize);
-    runner
-        .run(&shape_and_limit(), |(shape, limit)| {
-            if check(&shape, limit) != oracle(&shape, limit) {
-                *count.borrow_mut() += 1;
-            }
-            Ok(())
-        })
-        .expect("the strategy must not fail its own run");
-    count.into_inner()
+    run_with(0_usize, |mismatches, shape, limit| {
+        if check(shape, limit) != oracle(shape, limit) {
+            *mismatches += 1;
+        }
+    })
 }

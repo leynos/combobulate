@@ -90,27 +90,29 @@ def manifest_from_document(document: Mapping[str, Any]) -> Manifest:
     )
 
 
-def _witness(entry: Any) -> Witness:
-    """Read one witness entry."""
+def _entry(entry: Any, kind: str) -> tuple[str, str]:
+    """Read the function and description shared by a witness and a control."""
     if not isinstance(entry, Mapping):
-        raise ValueError("a witness must be an object")
+        raise ValueError(f"a {kind} must be an object")
     function = entry.get("function")
     if not isinstance(function, str) or not function:
-        raise ValueError("a witness must name its function")
-    return Witness(function=function, description=str(entry.get("description", "")))
+        raise ValueError(f"a {kind} must name its function")
+    return function, str(entry.get("description", ""))
+
+
+def _witness(entry: Any) -> Witness:
+    """Read one witness entry."""
+    function, description = _entry(entry, "witness")
+    return Witness(function=function, description=description)
 
 
 def _control(entry: Any) -> Control:
     """Read one control entry."""
-    if not isinstance(entry, Mapping):
-        raise ValueError("a control must be an object")
-    function = entry.get("function")
-    if not isinstance(function, str) or not function:
-        raise ValueError("a control must name its function")
+    function, description = _entry(entry, "control")
     return Control(
         function=function,
         log=_artefact(_mapping(entry, "log")),
-        description=str(entry.get("description", "")),
+        description=description,
     )
 
 
@@ -118,12 +120,24 @@ def _artefact(entry: Any) -> Artefact:
     """Read one artefact entry, requiring a plain lowercase SHA-256."""
     if not isinstance(entry, Mapping):
         raise ValueError("an artefact must be an object")
-    path, digest = entry.get("path"), entry.get("sha256")
+    path = _artefact_path(entry)
+    return Artefact(path=path, sha256=_artefact_digest(entry, path))
+
+
+def _artefact_path(entry: Mapping[str, Any]) -> str:
+    """Return an artefact's non-empty path."""
+    path = entry.get("path")
     if not isinstance(path, str) or not path:
         raise ValueError("an artefact must name its path")
+    return path
+
+
+def _artefact_digest(entry: Mapping[str, Any], path: str) -> str:
+    """Return an artefact's lowercase SHA-256 digest."""
+    digest = entry.get("sha256")
     if not isinstance(digest, str) or DIGEST.match(digest) is None:
         raise ValueError(f"{path}: an artefact must carry a lowercase SHA-256")
-    return Artefact(path=path, sha256=digest)
+    return digest
 
 
 def _mapping(document: Mapping[str, Any], key: str) -> Mapping[str, Any]:
