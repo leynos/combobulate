@@ -338,6 +338,10 @@ another.
   spelling pass. The full local `make kani` route and the polars-enabled gate
   profile are left to hosted CI because the shared compile queue made them
   impractical on this host; the kernel subject itself was run directly.
+- [x] (2026-12-11) Pull request 130 published with the kernel and evidence
+  halves; hosted `Kani` and `Verus` jobs pass. The hosted audit failed on
+  three `serde_json` advisories in the pre-existing lockfile, fixed by
+  prerequisite pull request 135 (merged as `4ea2256`) and a rebase.
 - [ ] Pending: commit the kernel half and the evidence half as two commits,
   open the pull request, label it `measure-formal`, transcribe the hosted
   AC-01/AC-02 records into `spec/measurements/`, then commit the PF01 record,
@@ -628,6 +632,14 @@ and report if a budget fails.
   commits keep the review granularity the split existed for. This is a
   deviation from an owner decision; it is recorded here and in the pull request
   so the owner can reject it at review. Date/Author: 2026-12-11, implementer.
+
+- DL-16. Decision: the `serde_json` advisories are fixed in a separate
+  prerequisite pull request (135, merged as `4ea2256`) rather than in this
+  feature diff, and this branch is rebased onto it. Rationale: the advisories
+  are published against the lockfile the base branch already had, so the
+  failure is repository-wide prerequisite work, not a defect of the cardinality
+  change. Serde_json is reached only through dev and build dependencies here.
+  Date/Author: 2026-12-11, implementer.
 
 ## Outcomes & retrospective
 

@@ -184,9 +184,13 @@ jobs:
               json.dumps(metadata, indent=2) + '\n', encoding='utf-8'
           )
           PY
-      - name: Build the Kani subject once, outside the measured region
+      - name: Warm the Kani subject once, outside the measured region
+        # `cargo-kani` has no `build` subcommand. A cheap harness run compiles
+        # the subject and its dependencies so the measured loop pays only for
+        # each selection's reachability rebuild. Its output is discarded: the
+        # measured record comes from the per-harness runs below.
         working-directory: tools/verifier-fixtures/kani-kernel
-        run: cargo-kani build
+        run: cargo-kani kani --harness verification::scalar_is_one --exact > /dev/null 2>&1
       - name: Measure each harness alone
         run: |
           set -euo pipefail
