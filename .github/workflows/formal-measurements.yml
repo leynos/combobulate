@@ -96,10 +96,19 @@ jobs:
           version="$(cat tools/verus/VERSION)"
           # The direct binary needs the Rust toolchain that Verus pins; the
           # package-runner helper installs it, and this step does so explicitly
-          # outside the measured region.
-          toolchain="$("$PWD/.verus/${version}/verus/verus" --version |
-            sed -n 's/^  Toolchain: \([^ ]*\).*/\1/p')"
-          rustup toolchain install "$toolchain" --profile minimal
+          # outside the measured region. The version comes from the toolchain
+          # profile rather than `verus --version`, which itself needs the
+          # toolchain to be present.
+          rust_version="$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+          components = json.loads(
+              Path('spec/toolchain-profiles.json').read_text()
+          )['toolchains']['verus']['components']
+          print(next(c.removeprefix('Rust ') for c in components if c.startswith('Rust ')))
+          PY
+          )"
+          rustup toolchain install "$rust_version" --profile minimal
           # The control's timed region is the Verus invocation, as calibrated
           # on the probe: the pinned binary directly, not a package-runner
           # helper whose own startup is not part of the proof.
