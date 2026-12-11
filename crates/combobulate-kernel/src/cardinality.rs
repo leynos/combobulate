@@ -248,7 +248,7 @@ mod tests {
 
     #[test]
     fn a_zero_extent_wins_wherever_it_sits() {
-        for shape in ([0, 2, 3], [2, 0, 3], [2, 3, 0]) {
+        for shape in [[0, 2, 3], [2, 0, 3], [2, 3, 0]] {
             assert_eq!(
                 checked_cardinality(&shape),
                 Ok(0),
