@@ -1,0 +1,505 @@
+{
+  "verus": "0.2026.09.06.8dea4a2",
+  "z3": "<repo>/.verus/z3/z3",
+  "z3_sha256": "e583c4186a45e72411fa2cb2048401eed03f0f8e5f24694676a8f6271a50b765",
+  "admission": "PF01.proof@1.2.4 re-runs these; the committed result manifest is the artefact the proof-evidence record admits",
+  "identity": {
+    "catalogue_id": "V034",
+    "operation": {
+      "name": "size",
+      "catalogue_id": "V034"
+    },
+    "dtype": "USIZE",
+    "symbol": "combobulate_kernel::cardinality::checked_cardinality",
+    "executable": {
+      "path": "crates/combobulate-kernel/src/cardinality.rs",
+      "digest": "ast-sha256:e0e1b245f10103e7876313f983e08665cdce9a1c6af9ae5648b89f8e001e7513"
+    },
+    "specification": {
+      "path": "crates/combobulate-kernel/verus/cardinality_contract.rs",
+      "digest": "ast-sha256:55e446d34a169cc99deb16c428060c082b3228f363cd126977fec28b036245a4"
+    },
+    "semantic_policy": "checked-cardinality"
+  },
+  "source_digests": {
+    "crates/combobulate-kernel/verus/cardinality_contract.rs": "ast-sha256:55e446d34a169cc99deb16c428060c082b3228f363cd126977fec28b036245a4",
+    "crates/combobulate-kernel/src/cardinality.rs": "ast-sha256:e0e1b245f10103e7876313f983e08665cdce9a1c6af9ae5648b89f8e001e7513",
+    "crates/combobulate-kernel/verus/cardinality.rs": "ast-sha256:43b35472ab7d7d117ffe54ccfc3a12bd1f3292d21c426a8148a30c27cbe7b2c9",
+    "crates/combobulate-kernel/verus/cardinality_mutants.rs": "ast-sha256:ac8d445a6adf1e6d56b62a15b0c93597f9ec551854e88205ad12ca8af05901f0",
+    "scripts/verus_kernel.py": "ast-sha256:e8c0a12865874f3da7a2688e732e85c66240fe0dc08a7cdf3f6f63929fbcfa06",
+    "scripts/verus_kernel_verdicts.py": "ast-sha256:55a52dd9976bcbcee73d6b5bb6b3823970482aa9f6453623502edcb0140b5fb2",
+    "scripts/verus_kernel_diagnostic.py": "ast-sha256:73ccfb4f8aa78af4feaae1f5e65dba4f6dc24bdb6a4ce917d167535e23d62f21",
+    "scripts/verus_kernel_body.py": "ast-sha256:c26f4b36ca41d4f7aad6bf4d2a1fd0830455580b535e3adbc49046c9d6ed0d4a",
+    "scripts/verus_kernel_identity.py": "ast-sha256:5af957459bab849ae993eec71045184c936616c3e39e29e7f94b34343f91215c",
+    "scripts/kernel_record.py": "ast-sha256:bd6ee1ad459573658928caa7797596f9e1dda1fad23c4ce4ef133aae51ef075f",
+    "scripts/verus_kernel_table.py": "ast-sha256:64c715c75f24b84766cfdb77398a7e201ac4a8849cae93b97884e15b8193c85e",
+    "scripts/verus_kernel_record.py": "ast-sha256:7d01eef782e64d865c318609986c328f8c73e5ee238c03ca1cac6e7fed2cd02c"
+  },
+  "observations": [
+    {
+      "command": [
+        "uv",
+        "tool",
+        "run",
+        "--from",
+        "git+https://github.com/leynos/rust-prover-tools@592558f7183b554fc749696246984c5d7300d029",
+        "prover-tools",
+        "verus",
+        "run",
+        "--repo-root",
+        "<repo>",
+        "--proof-file",
+        "<repo>/crates/combobulate-kernel/verus/cardinality.rs",
+        "--verus-bin",
+        "<repo>/.verus/0.2026.09.06.8dea4a2/verus",
+        "--extra-arg=--crate-type=lib",
+        "--extra-arg=--edition=2024"
+      ],
+      "cwd": ".",
+      "exit_code": 0,
+      "log": "tools/verifier-fixtures/verus-kernel/cardinality/positive.log",
+      "sha256": "819aa80f761ff95f6e6c31211cf1efe37794cb6598735f503308c77ff19a746a",
+      "candidate": "positive",
+      "verdict": {
+        "kind": "positive",
+        "verified": 24
+      }
+    },
+    {
+      "command": [
+        "uv",
+        "tool",
+        "run",
+        "--from",
+        "git+https://github.com/leynos/rust-prover-tools@592558f7183b554fc749696246984c5d7300d029",
+        "prover-tools",
+        "verus",
+        "run",
+        "--repo-root",
+        "<repo>",
+        "--proof-file",
+        "<repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs",
+        "--verus-bin",
+        "<repo>/.verus/0.2026.09.06.8dea4a2/verus",
+        "--extra-arg=--crate-type=lib",
+        "--extra-arg=--edition=2024",
+        "--extra-arg=--verify-root",
+        "--extra-arg=--verify-function=mutant_multiply_before_zero",
+        "--extra-arg=--multiple-errors=12"
+      ],
+      "cwd": ".",
+      "exit_code": 1,
+      "log": "tools/verifier-fixtures/verus-kernel/cardinality/mutant_multiply_before_zero.log",
+      "sha256": "1ea16ea003859e8e746bfa34f46ab970a74add9118c0dc5b81c9a85c04838ebb",
+      "candidate": "mutant_multiply_before_zero",
+      "verdict": {
+        "kind": "mutant",
+        "clauses": [
+          "c1",
+          "c3",
+          "c4"
+        ],
+        "lines": {
+          "46": "c1",
+          "47": "c2",
+          "48": "c3",
+          "49": "c4"
+        }
+      }
+    },
+    {
+      "command": [
+        "uv",
+        "tool",
+        "run",
+        "--from",
+        "git+https://github.com/leynos/rust-prover-tools@592558f7183b554fc749696246984c5d7300d029",
+        "prover-tools",
+        "verus",
+        "run",
+        "--repo-root",
+        "<repo>",
+        "--proof-file",
+        "<repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs",
+        "--verus-bin",
+        "<repo>/.verus/0.2026.09.06.8dea4a2/verus",
+        "--extra-arg=--crate-type=lib",
+        "--extra-arg=--edition=2024",
+        "--extra-arg=--verify-root",
+        "--extra-arg=--verify-function=mutant_wrapping_product",
+        "--extra-arg=--multiple-errors=12"
+      ],
+      "cwd": ".",
+      "exit_code": 1,
+      "log": "tools/verifier-fixtures/verus-kernel/cardinality/mutant_wrapping_product.log",
+      "sha256": "46ca7e027915817a687f1d488a69ad3c0136c509ca408c7b9b71f1a64b464d69",
+      "candidate": "mutant_wrapping_product",
+      "verdict": {
+        "kind": "mutant",
+        "clauses": [
+          "c2"
+        ],
+        "lines": {
+          "84": "c1",
+          "85": "c2",
+          "86": "c3",
+          "87": "c4"
+        }
+      }
+    },
+    {
+      "command": [
+        "uv",
+        "tool",
+        "run",
+        "--from",
+        "git+https://github.com/leynos/rust-prover-tools@592558f7183b554fc749696246984c5d7300d029",
+        "prover-tools",
+        "verus",
+        "run",
+        "--repo-root",
+        "<repo>",
+        "--proof-file",
+        "<repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs",
+        "--verus-bin",
+        "<repo>/.verus/0.2026.09.06.8dea4a2/verus",
+        "--extra-arg=--crate-type=lib",
+        "--extra-arg=--edition=2024",
+        "--extra-arg=--verify-root",
+        "--extra-arg=--verify-function=mutant_first_extent_only",
+        "--extra-arg=--multiple-errors=12"
+      ],
+      "cwd": ".",
+      "exit_code": 1,
+      "log": "tools/verifier-fixtures/verus-kernel/cardinality/mutant_first_extent_only.log",
+      "sha256": "49e2828d45b16f4b5db4b5a065c2bde0ad82a9526198a78f6484694692572fee",
+      "candidate": "mutant_first_extent_only",
+      "verdict": {
+        "kind": "mutant",
+        "clauses": [
+          "c1",
+          "c3",
+          "c4"
+        ],
+        "lines": {
+          "110": "c1",
+          "111": "c2",
+          "112": "c3",
+          "113": "c4"
+        }
+      }
+    },
+    {
+      "command": [
+        "uv",
+        "tool",
+        "run",
+        "--from",
+        "git+https://github.com/leynos/rust-prover-tools@592558f7183b554fc749696246984c5d7300d029",
+        "prover-tools",
+        "verus",
+        "run",
+        "--repo-root",
+        "<repo>",
+        "--proof-file",
+        "<repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs",
+        "--verus-bin",
+        "<repo>/.verus/0.2026.09.06.8dea4a2/verus",
+        "--extra-arg=--crate-type=lib",
+        "--extra-arg=--edition=2024",
+        "--extra-arg=--verify-root",
+        "--extra-arg=--verify-function=mutant_strict_limit",
+        "--extra-arg=--multiple-errors=12"
+      ],
+      "cwd": ".",
+      "exit_code": 1,
+      "log": "tools/verifier-fixtures/verus-kernel/cardinality/mutant_strict_limit.log",
+      "sha256": "9131b9044dad620bd23851e33fb0636730ef5f5632c823717f44443f573e5cf4",
+      "candidate": "mutant_strict_limit",
+      "verdict": {
+        "kind": "mutant",
+        "clauses": [
+          "c3",
+          "c4"
+        ],
+        "lines": {
+          "147": "c1",
+          "148": "c2",
+          "149": "c3",
+          "150": "c4"
+        }
+      }
+    },
+    {
+      "command": [
+        "uv",
+        "tool",
+        "run",
+        "--from",
+        "git+https://github.com/leynos/rust-prover-tools@592558f7183b554fc749696246984c5d7300d029",
+        "prover-tools",
+        "verus",
+        "run",
+        "--repo-root",
+        "<repo>",
+        "--proof-file",
+        "<repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs",
+        "--verus-bin",
+        "<repo>/.verus/0.2026.09.06.8dea4a2/verus",
+        "--extra-arg=--crate-type=lib",
+        "--extra-arg=--edition=2024",
+        "--extra-arg=--verify-root",
+        "--extra-arg=--verify-function=mutant_empty_zero",
+        "--extra-arg=--multiple-errors=12"
+      ],
+      "cwd": ".",
+      "exit_code": 1,
+      "log": "tools/verifier-fixtures/verus-kernel/cardinality/mutant_empty_zero.log",
+      "sha256": "58ef9aedd036e5208d006c23207c6677fb0df3b476adb3e4cde1030f766537f5",
+      "candidate": "mutant_empty_zero",
+      "verdict": {
+        "kind": "mutant",
+        "clauses": [
+          "c2",
+          "c4",
+          "c6"
+        ],
+        "lines": {
+          "178": "c2",
+          "180": "c4",
+          "182": "c6"
+        }
+      }
+    },
+    {
+      "command": [
+        "uv",
+        "tool",
+        "run",
+        "--from",
+        "git+https://github.com/leynos/rust-prover-tools@592558f7183b554fc749696246984c5d7300d029",
+        "prover-tools",
+        "verus",
+        "run",
+        "--repo-root",
+        "<repo>",
+        "--proof-file",
+        "<repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs",
+        "--verus-bin",
+        "<repo>/.verus/0.2026.09.06.8dea4a2/verus",
+        "--extra-arg=--crate-type=lib",
+        "--extra-arg=--edition=2024",
+        "--extra-arg=--verify-root",
+        "--extra-arg=--verify-function=mutant_ignores_limit",
+        "--extra-arg=--multiple-errors=12"
+      ],
+      "cwd": ".",
+      "exit_code": 1,
+      "log": "tools/verifier-fixtures/verus-kernel/cardinality/mutant_ignores_limit.log",
+      "sha256": "c450a2940c732bc1614378a6d5f640c3e15d24b4ba03ce175c165de9caeed6ff",
+      "candidate": "mutant_ignores_limit",
+      "verdict": {
+        "kind": "mutant",
+        "clauses": [
+          "c4"
+        ],
+        "lines": {
+          "198": "c1",
+          "199": "c2",
+          "200": "c3",
+          "201": "c4",
+          "202": "c5"
+        }
+      }
+    },
+    {
+      "command": [
+        "uv",
+        "tool",
+        "run",
+        "--from",
+        "git+https://github.com/leynos/rust-prover-tools@592558f7183b554fc749696246984c5d7300d029",
+        "prover-tools",
+        "verus",
+        "run",
+        "--repo-root",
+        "<repo>",
+        "--proof-file",
+        "<repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs",
+        "--verus-bin",
+        "<repo>/.verus/0.2026.09.06.8dea4a2/verus",
+        "--extra-arg=--crate-type=lib",
+        "--extra-arg=--edition=2024",
+        "--extra-arg=--verify-root",
+        "--extra-arg=--verify-function=mutant_saturates",
+        "--extra-arg=--multiple-errors=12"
+      ],
+      "cwd": ".",
+      "exit_code": 1,
+      "log": "tools/verifier-fixtures/verus-kernel/cardinality/mutant_saturates.log",
+      "sha256": "129815682817f1bf75573cc0aba4af45e379654cdc9456435b68b44d7a84e334",
+      "candidate": "mutant_saturates",
+      "verdict": {
+        "kind": "mutant",
+        "clauses": [
+          "c2"
+        ],
+        "lines": {
+          "233": "c1",
+          "234": "c2",
+          "235": "c3",
+          "236": "c4"
+        }
+      }
+    },
+    {
+      "command": [
+        "uv",
+        "tool",
+        "run",
+        "--from",
+        "git+https://github.com/leynos/rust-prover-tools@592558f7183b554fc749696246984c5d7300d029",
+        "prover-tools",
+        "verus",
+        "run",
+        "--repo-root",
+        "<repo>",
+        "--proof-file",
+        "<repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs",
+        "--verus-bin",
+        "<repo>/.verus/0.2026.09.06.8dea4a2/verus",
+        "--extra-arg=--crate-type=lib",
+        "--extra-arg=--edition=2024",
+        "--extra-arg=--verify-root",
+        "--extra-arg=--verify-function=mutant_drops_last",
+        "--extra-arg=--multiple-errors=12"
+      ],
+      "cwd": ".",
+      "exit_code": 1,
+      "log": "tools/verifier-fixtures/verus-kernel/cardinality/mutant_drops_last.log",
+      "sha256": "5ff8d3081c4fd1145265142c8a00abf12c221f2b642fea9ad6f71952b84a896e",
+      "candidate": "mutant_drops_last",
+      "verdict": {
+        "kind": "mutant",
+        "clauses": [
+          "c2"
+        ],
+        "lines": {
+          "267": "c1",
+          "268": "c2",
+          "269": "c3",
+          "270": "c4"
+        }
+      }
+    },
+    {
+      "command": [
+        "uv",
+        "tool",
+        "run",
+        "--from",
+        "git+https://github.com/leynos/rust-prover-tools@592558f7183b554fc749696246984c5d7300d029",
+        "prover-tools",
+        "verus",
+        "run",
+        "--repo-root",
+        "<repo>",
+        "--proof-file",
+        "<repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs",
+        "--verus-bin",
+        "<repo>/.verus/0.2026.09.06.8dea4a2/verus",
+        "--extra-arg=--crate-type=lib",
+        "--extra-arg=--edition=2024",
+        "--extra-arg=--verify-root",
+        "--extra-arg=--verify-function=mutant_ignore_zero_limit",
+        "--extra-arg=--multiple-errors=12"
+      ],
+      "cwd": ".",
+      "exit_code": 1,
+      "log": "tools/verifier-fixtures/verus-kernel/cardinality/mutant_ignore_zero_limit.log",
+      "sha256": "06e5503976650bb2d391e5536a62060df9171422651960d4453118f7356cf9cc",
+      "candidate": "mutant_ignore_zero_limit",
+      "verdict": {
+        "kind": "mutant",
+        "clauses": [
+          "c6"
+        ],
+        "lines": {
+          "293": "c2",
+          "295": "c4",
+          "296": "c5",
+          "297": "c6"
+        }
+      }
+    },
+    {
+      "command": [
+        "uv",
+        "tool",
+        "run",
+        "--from",
+        "git+https://github.com/leynos/rust-prover-tools@592558f7183b554fc749696246984c5d7300d029",
+        "prover-tools",
+        "verus",
+        "run",
+        "--repo-root",
+        "<repo>",
+        "--proof-file",
+        "<repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs",
+        "--verus-bin",
+        "<repo>/.verus/0.2026.09.06.8dea4a2/verus",
+        "--extra-arg=--crate-type=lib",
+        "--extra-arg=--edition=2024",
+        "--extra-arg=--verify-root",
+        "--extra-arg=--verify-function=mutant_zero_limit_first",
+        "--extra-arg=--multiple-errors=12"
+      ],
+      "cwd": ".",
+      "exit_code": 1,
+      "log": "tools/verifier-fixtures/verus-kernel/cardinality/mutant_zero_limit_first.log",
+      "sha256": "7feb83ceec83454a741ae1fd41b628a1096289df2a3364a05aec7e0905c6cbb1",
+      "candidate": "mutant_zero_limit_first",
+      "verdict": {
+        "kind": "mutant",
+        "clauses": [
+          "c1"
+        ],
+        "lines": {
+          "309": "c1",
+          "310": "c2",
+          "311": "c3",
+          "312": "c4"
+        }
+      }
+    },
+    {
+      "command": [
+        "uv",
+        "tool",
+        "run",
+        "--from",
+        "git+https://github.com/leynos/rust-prover-tools@592558f7183b554fc749696246984c5d7300d029",
+        "prover-tools",
+        "verus",
+        "run",
+        "--repo-root",
+        "<repo>",
+        "--proof-file",
+        "<repo>/target/verus-kernel-wrap-cardinality/wrap.rs",
+        "--verus-bin",
+        "<repo>/.verus/0.2026.09.06.8dea4a2/verus",
+        "--extra-arg=--crate-type=lib",
+        "--extra-arg=--edition=2024"
+      ],
+      "cwd": ".",
+      "exit_code": 1,
+      "log": "tools/verifier-fixtures/verus-kernel/cardinality/wrap.log",
+      "sha256": "8ceaed9f4f0306d11df1a565f916a79a97313deeccf076bd8d75c46e6caea324",
+      "candidate": "wrap",
+      "verdict": {
+        "kind": "body-mutant",
+        "clause": "loop-invariant"
+      }
+    }
+  ]
+}

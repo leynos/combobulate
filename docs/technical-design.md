@@ -219,6 +219,11 @@ overflow an intermediate product before noticing that zero. Strides and byte
 counts still need their own representability checks if a consumer constructs
 them.
 
+The shipped kernel implements this rule as one checked body with an inclusive
+limit;
+[ADR-0014](adrs/adr-0014-one-checked-cardinality-kernel-under-four-readers.md)
+records the contract, the limit parameter and the proof split.
+
 A schema function returns an output description and obligations. It must handle
 empty frames without evaluating a kernel. An opaque operation supplies a schema
 function or an explicit checked declaration. Returning a different shape or
@@ -1370,6 +1375,11 @@ Never substitute the procedural-macro host's pointer width or layout for the
 target. Verus/const compatibility is an early testable bet, not an assumed
 feature. If the chosen subset needs separate bodies, their refinement becomes
 an explicit obligation before either can issue a certificate.
+
+The cardinality kernel is the first shipped body that all three readers share:
+its `const fn` is executed, constant-evaluated, checked by Kani and proved by
+Verus
+([ADR-0014](adrs/adr-0014-one-checked-cardinality-kernel-under-four-readers.md)).
 
 The macro never runs arbitrary `host { ... }` reads during compilation. It
 emits static descriptors or ordinary runtime construction with single

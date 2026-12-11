@@ -69,7 +69,26 @@ def load_driver() -> ModuleType:
         stubs['verus_kernel_identity'] = load(
             'verus_kernel_identity', SCRIPTS / 'verus_kernel_identity.py'
         )
+        # The body mutation imports nothing local, so the table it does not
+        # yet need is registered first; the driver's own import of the body
+        # module then resolves from this same registration.
+        stubs['verus_kernel_body'] = load(
+            'verus_kernel_body', SCRIPTS / 'verus_kernel_body.py'
+        )
+        stubs['verus_kernel_table'] = load_table()
         return load('verus_kernel', SCRIPTS / 'verus_kernel.py')
+
+
+def load_table() -> ModuleType:
+    """Load the kernel proof table with its identity module available.
+
+    The table states each kernel's identity, so it imports the identity module
+    by bare name as the driver imports its siblings. Loading it directly is
+    what lets a test read the pinned counts without loading the driver's
+    pipeline.
+    """
+    load('verus_kernel_identity', SCRIPTS / 'verus_kernel_identity.py')
+    return load('verus_kernel_table', SCRIPTS / 'verus_kernel_table.py')
 
 
 def load_verdicts() -> ModuleType:

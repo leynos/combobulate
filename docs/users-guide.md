@@ -156,6 +156,43 @@ whose own operands disagree, and `execute` stops at the first overflowing
 addition. Formatting an `ExpressionError` gives the stage sentence and one line
 per failure.
 
+`CountTooLarge` is the one registered code that carries no stage. It is
+returned directly by [`cardinality`](#shape-cardinality), which asks a question
+about a shape rather than running an expression, so it never appears in an
+`ExpressionError`.
+
+### Shape cardinality
+
+`cardinality` reports the number of logical cells in a shape, which is a list
+of non-negative extents. A scalar has shape `[]` and one cell; an empty vector
+has shape `[0]` and no cells; any zero extent makes the count zero, even when
+an earlier product would have overflowed. The count is bounded by I64, so a
+shape whose product exceeds it is refused with `CountTooLarge` naming the
+shape's rank. The function is `const`, so a consumer can fold a shape's count
+into a constant and the same kernel body answers at run time.
+
+```rust
+use combobulate::{Failure, cardinality};
+
+const CELLS: Result<usize, Failure> = cardinality(&[4096, 4096]);
+
+assert_eq!(CELLS, Ok(16_777_216), "the const evaluation agrees at run time");
+assert_eq!(cardinality(&[]), Ok(1), "a scalar has one cell");
+assert_eq!(cardinality(&[0]), Ok(0), "an empty vector has no cells");
+assert_eq!(
+    cardinality(&[usize::MAX, usize::MAX, 0]),
+    Ok(0),
+    "a zero extent wins over an overflowing prefix"
+);
+let failure = cardinality(&[usize::MAX, 2]).expect_err("the count exceeds I64");
+assert_eq!(failure.code(), "CountTooLarge");
+```
+
+The array algebra in this preview is still rank-one: `Array` values are I64
+vectors, and `cardinality` is a query on the shape you pass rather than a
+method on an array. Task 2.1.1 supplies the array-level `size` operation the
+[language reference](language-reference.md) catalogues as V034.
+
 ### Copying and sharing
 
 `Array::from_i64` moves your vector into the array's shared buffer, so building

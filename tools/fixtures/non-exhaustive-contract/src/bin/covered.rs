@@ -42,6 +42,7 @@ fn describe_failure(failure: Failure) -> String {
             format!("ShapeAgreement({lhs_len}, {rhs_len})")
         }
         Failure::IntegerOverflow { position, .. } => format!("IntegerOverflow({position})"),
+        Failure::CountTooLarge { rank, .. } => format!("CountTooLarge({rank})"),
         _ => "another failure".to_owned(),
     }
 }

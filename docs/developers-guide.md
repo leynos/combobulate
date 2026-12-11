@@ -815,16 +815,25 @@ lives only in a review comment is not a boundary.
 - `toolchain_profiles` validates pins. Other checks read pins from
   `spec/toolchain-profiles.json` rather than duplicating them, so a pin bump
   edits one record and the sites it names, not every consumer.
-- `elementwise_add` is reached only through the facade's single crate-private
-  dispatch function. No other module calls the kernel, and the kernel does not
-  reach back: its only input is the borrowed slices the dispatch supplies, so
-  the facade's storage, error and plan types never appear in a kernel
-  signature. Each new kernel gets its own file, its own `verus_spec`, its own
-  contract file, its own mutant root and its own `verus_kernel.py` entry rather
-  than joining a shared multi-operation proof, because a proof root that
-  verified two bodies at once would leave a reader unable to tell which body a
-  rejection belonged to. Reusing `elementwise_add` for a second operation is
-  therefore not a re-use of the kernel but a second kernel.
+- `elementwise_add` is reached only through the facade's crate-private dispatch
+  function. No other module calls the kernel, and the kernel does not reach
+  back: its only input is the borrowed slices the dispatch supplies, so the
+  facade's storage, error and plan types never appear in a kernel signature.
+- `cardinality` is the second shipped kernel and is reached only by the facade's
+  `cardinality` query, which is its one call site. `checked_cardinality_within`
+  is the only place in the shipped crates where extents are multiplied; later
+  shape, reshape, view and cost code calls it, or `checked_cardinality`, rather
+  than opening its own product, and a new bound is a new `limit` argument
+  rather than a new body. The query is not a `PreparedPlan` operation: it gains
+  no `KernelId` or `Route`, and its failure carries no `Stage`.
+- The rule is one call site **per kernel**, not one for the whole crate. Each
+  kernel gets its own file, its own `verus_spec`, its own contract file, its
+  own mutant root, its own body-tier mutation, its own record directory and its
+  own `verus_kernel_table.py` entry rather than joining a shared
+  multi-operation proof, because a proof root that verified two bodies at once
+  would leave a reader unable to tell which body a rejection belonged to.
+  Reusing a kernel for a second operation is therefore not a re-use of the
+  kernel but a second kernel.
 
 ## Spelling policy
 
@@ -1529,17 +1538,20 @@ cooldown would delay nothing.
 ## Formal verification
 
 The proofs fall in two groups. The calibration probes and fixtures came first;
-the kernel's own proof is `make verus-kernel`, and its Kani harnesses arrive
-with task 1.2.4 and join `make kani` then. What runs, and where:
+the kernel's own proofs are `make verus-kernel` and the proof subject in
+`tools/verifier-fixtures/kani-kernel`, which `make kani` runs. What runs, and
+where:
 
 | Proof                                                          | Target              | What it must show                                               |
 | -------------------------------------------------------------- | ------------------- | --------------------------------------------------------------- |
 | `tools/calibration/cardinality-probe` (2 Kani harnesses)       | `make kani`         | Both verify                                                     |
 | `tools/verifier-fixtures/kani-native-workspace` (1 harness)    | `make kani`         | The facade's target-facts harness verifies, cover satisfied     |
 | `tools/verifier-fixtures/kani-corpus` (9 mixed Kani harnesses) | `make kani-corpus`  | Each run decides as `kani_logs/expected.json` records           |
+| `tools/verifier-fixtures/kani-kernel` (5 harnesses)            | `make kani`         | Structural, boundary and add cross-check harnesses verify       |
 | `tools/calibration/cardinality-probe/verus/cardinality.rs`     | `make verus`        | 8 functions verified, 0 errors                                  |
 | `tools/verifier-fixtures/verus-wiring-probe` (4 Verus wirings) | `make verus`        | Macro, attributes and single-root qualify; companion is refused |
 | `crates/combobulate-kernel/verus/elementwise_add.rs`           | `make verus-kernel` | 20 verified, 0 errors; five mutants and `wrap` rejected         |
+| `crates/combobulate-kernel/verus/cardinality.rs`               | `make verus-kernel` | 24 verified, 0 errors; ten mutants and `wrap` rejected          |
 
 `.github/workflows/formal.yml` runs all of them on a pull request that touches
 them and weekly. The ordinary commit gates do not install or execute a
@@ -1609,17 +1621,22 @@ before Kani selects the one it bundles.
 
 Kani harness inventory (all subjects are deliberately separate fixture bodies):
 
-| Harness                  | Inputs and bounds                                   | Observation                                |
-| ------------------------ | --------------------------------------------------- | ------------------------------------------ |
-| `verified`               | Every `u8`                                          | Saturation property and a reachable cover  |
-| `counterexample`         | Every `u8`                                          | Deliberately false upper bound             |
-| `unsatisfied_cover`      | Every `u8`                                          | Passing assertion with an impossible cover |
-| `multiplication_timeout` | Two `u128` values restricted to `2..=u64::MAX`; 5 s | Solver timeout                             |
-| `insufficient_unwind`    | Count `0..=4`; unwind 2                             | Failed unwinding check                     |
-| `vacuous_assumption`     | Contradictory assumption                            | Unsatisfied witness                        |
-| `unsupported`            | Empty inline assembly                               | Unsupported operation                      |
-| `expected_panic`         | No symbolic inputs                                  | Expected-panic output semantics            |
-| `seeded_wrapping_mutant` | Every `u8`                                          | Failed wrapping arithmetic mutant          |
+| Harness                     | Inputs and bounds                                                       | Observation                                                           |
+| --------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `verified`                  | Every `u8`                                                              | Saturation property and a reachable cover                             |
+| `counterexample`            | Every `u8`                                                              | Deliberately false upper bound                                        |
+| `unsatisfied_cover`         | Every `u8`                                                              | Passing assertion with an impossible cover                            |
+| `multiplication_timeout`    | Two `u128` values restricted to `2..=u64::MAX`; 5 s                     | Solver timeout                                                        |
+| `insufficient_unwind`       | Count `0..=4`; unwind 2                                                 | Failed unwinding check                                                |
+| `vacuous_assumption`        | Contradictory assumption                                                | Unsatisfied witness                                                   |
+| `unsupported`               | Empty inline assembly                                                   | Unsupported operation                                                 |
+| `expected_panic`            | No symbolic inputs                                                      | Expected-panic output semantics                                       |
+| `seeded_wrapping_mutant`    | Every `u8`                                                              | Failed wrapping arithmetic mutant                                     |
+| `zero_extent_wins`          | Three symbolic `usize` extents, symbolic zero index and limit; unwind 4 | Zero wins; covers per position, neighbour at `usize::MAX`, zero limit |
+| `scalar_is_one`             | Empty slice, symbolic limit; unwind 1                                   | The scalar rule and both arms covered                                 |
+| `single_extent_is_identity` | One symbolic extent and limit; unwind 2                                 | Identity within the limit; four covers                                |
+| `overflow_witnesses`        | Concrete pairs and one triple at the target width; unwind 4             | Refusals, the exact accepted value, zero-wins                         |
+| `add_i64_into_cross_check`  | Two symbolic `i64` operands; unwind 3                                   | OD-7 `checked_add` cross-check, failure writes nothing                |
 
 Run definitions are in `harnesses.json`, and the committed logs of the same
 runs sit in `scripts/tests/fixtures/kani_logs/` with the command and exit
@@ -1643,14 +1660,17 @@ adopt; the request is <https://github.com/leynos/rust-prover-tools/issues/250>.
 
 ## Product Verus proofs
 
-`make verus-kernel` is the first proof about shipped product code rather than
-about a probe fixture. It verifies `add_i64_into` in
-`crates/combobulate-kernel/src/elementwise_add.rs` against SC-12 and rejects
-the seeded mutants that would otherwise pass for a proof. The proofs are ADR
-evidence for a claim this repository makes about its own kernel, and they are
-committed as observations rather than admitted as evidence: DL-1 hands
-admission to `PF05.proof@2.3.5`, which re-runs the roots instead of adopting
-these logs.
+`make verus-kernel` proves shipped product code rather than a probe fixture. It
+verifies two kernels: `add_i64_into` in
+`crates/combobulate-kernel/src/elementwise_add.rs` against SC-12, and
+`checked_cardinality_within`/`checked_cardinality` in
+`crates/combobulate-kernel/src/cardinality.rs` against clauses C1 to C6 of the
+cardinality contract. Each proof also rejects the seeded mutants that would
+otherwise pass for a proof. The proofs are ADR evidence for claims this
+repository makes about its own kernels. The add kernel's observations are
+committed for `PF05.proof@2.3.5`, which re-runs the roots rather than adopting
+these logs; the cardinality observations are the development artefact behind the
+`PF01.proof@1.2.4` record (ADR-0014).
 
 Two roots run. `verus/elementwise_add.rs` includes the production file by
 `#[path]`, so the proof is about the bytes Cargo compiles, and it must report
@@ -1665,6 +1685,25 @@ root, which would include the unmutated production file. That sixth run is what
 shows the shipped body's own annotation catches a wrong body rather than only a
 wrong wrapper: without it, a mutant suite could be satisfied entirely by the
 wrapper's postcondition.
+
+The cardinality entry in `scripts/verus_kernel_table.py` runs the same three
+tiers. `verus/cardinality.rs` includes `src/cardinality.rs` by `#[path]` and
+must report exactly its pinned `24 verified, 0 errors`;
+`verus/cardinality_mutants.rs` states C1 to C6 for ten loop-free wrong bodies,
+each run alone with `--verify-root --verify-function=<name>`; and a body-tier
+`wrap` mutant replaces the checked product with a wrapping one and must fail
+the product loop's invariant. A cardinality mutant states six conjuncts, and
+Verus reports only one failure per exit at its default bound, so the table
+gives that root `--multiple-errors=12`; the add kernel keeps its default so its
+committed logs do not move. The clause alphabet travels with the table entry
+(`k1` to `k5` for addition, `c1` to `c6` for cardinality), because a rule that
+guessed the alphabet from the file name would misattribute one kernel's line to
+another.
+
+What the cardinality proof does not show: the facade's I64 mapping, constant
+evaluation, the real `usize::checked_mul` (assumption A1), or the 32-bit
+target. Kani checks the compiled body at the target width for shapes of at most
+three extents; the tests run the public boundary. None replaces another.
 
 A mutant counts as rejected only when its diagnostic is a postcondition failure
 located inside its own declaration, at a clause it owes — the clause line is
@@ -1709,19 +1748,23 @@ both differ between checkouts and cache states, so keeping either would make
 the record irreproducible. `scripts/kernel_record.py` owns both rewrites, in
 `portable_argument` and `portable_log`.
 
-The record lives at `tools/verifier-fixtures/verus-kernel/provenance.json`
-beside one log per candidate. It binds the tool identities, a structural digest
-of every input, and the DL-14 identity tuple — catalogue id `V001`, the
-operation `add`, dtype `I64`, the symbol, and the executable and specification
-digests — so a later release cannot read these observations as evidence for a
-different body. The tuple is composed by `scripts/verus_kernel_identity.py` and
-checked against the shipped Rust declarations, so a catalogue id or symbol that
-drifts from the code fails a test rather than leaving a record about an
-operation that no longer exists. Re-run `make verus-kernel` after any edit to
-the kernel, the contract, the mutants, or any of the scripts the record binds:
-the record is fully regenerated, and a committed digest that disagrees with its
-source fails a test. The bound set is the driver, the verdict rules, the
-diagnostic reader, the body mutation, the identity statement and the record
+The add kernel's record lives at
+`tools/verifier-fixtures/verus-kernel/provenance.json` beside one log per
+candidate; the cardinality record lives at
+`tools/verifier-fixtures/verus-kernel/cardinality/provenance.json`. Each binds
+the tool identities, a structural digest of every input, and the DL-14 identity
+tuple — catalogue id, operation, dtype, symbol, and the executable and
+specification digests — so a later release cannot read these observations as
+evidence for a different body. The add tuple is `V001`/`add`/`I64`; the
+cardinality tuple is `V034`/`size`/`USIZE` with policy `checked-cardinality`.
+The tuple is composed by `scripts/verus_kernel_identity.py` and checked against
+the shipped Rust declarations, so a catalogue id or symbol that drifts from the
+code fails a test rather than leaving a record about an operation that no
+longer exists. Re-run `make verus-kernel` after any edit to the kernel, the
+contract, the mutants, or any of the scripts the record binds: the record is
+fully regenerated, and a committed digest that disagrees with its source fails
+a test. The bound set is the driver, the verdict rules, the diagnostic reader,
+the body mutation, the identity statement, the kernel table and the record
 writer, so splitting one of them does not leave a deciding rule outside the
 record.
 
@@ -1730,9 +1773,8 @@ the shared install-prover-tools action has installed Verus and Z3, and uploads
 the log unconditionally so a failed proof still names the clause or mutant that
 failed. The target is not part of `make test`, `make lint` or `make all`,
 because it needs an installed Verus release that most checkouts do not have. It
-is the only Make target that verifies product code; `make kani` runs the
-cardinality probe's and the native-workspace fixture's harnesses, and the
-kernel's own Kani harnesses arrive with task 1.2.4.
+is the Make target that verifies product code; `make kani` runs the cardinality
+probe's, the native-workspace fixture's and the kernel subject's harnesses.
 
 ## YAML lint
 

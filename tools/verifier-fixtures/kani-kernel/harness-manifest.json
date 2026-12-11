@@ -1,0 +1,64 @@
+{
+  "revision": "0.1",
+  "corpus": "kani-kernel",
+  "description": "The kernel proof subject's five harnesses: structural cardinality witnesses and the OD-7 checked_add cross-check.",
+  "sources": [
+    {
+      "path": "tools/verifier-fixtures/kani-kernel/Cargo.toml",
+      "sha256": "ede8db5c2a5b15a8805ecd4aeec488a62abf24d64f773d09fb7df9494d05cc18"
+    },
+    {
+      "path": "tools/verifier-fixtures/kani-kernel/src/lib.rs",
+      "sha256": "3ab8c937e2c48726f465f44d33e53b7525d7c9f9a6b056d111fc1ab312149560"
+    },
+    {
+      "path": "crates/combobulate-kernel/src/cardinality.rs",
+      "sha256": "37d3bd901dc4a1a50d596b42ee955943fdc3defd913ada130c624923c8e4691b"
+    },
+    {
+      "path": "crates/combobulate-kernel/src/elementwise_add.rs",
+      "sha256": "1bccb2f4794e95d927d36d183b4242fef36128c4bea4caefb3374a12da0b3801"
+    }
+  ],
+  "harnesses": [
+    {
+      "name": "verification::zero_extent_wins",
+      "role": "claim",
+      "covers": [
+        "the first extent can be the zero",
+        "the middle extent can be the zero",
+        "the last extent can be the zero",
+        "a neighbour can be the largest extent",
+        "the zero limit reaches the zero product"
+      ]
+    },
+    {
+      "name": "verification::scalar_is_one",
+      "role": "claim",
+      "covers": [
+        "an admitting limit reaches the scalar",
+        "the zero limit reaches the refusal"
+      ]
+    },
+    {
+      "name": "verification::single_extent_is_identity",
+      "role": "claim",
+      "covers": [
+        "the largest extent is reachable",
+        "the inclusive boundary is reachable",
+        "a refusal is reachable",
+        "the empty frame is reachable"
+      ]
+    },
+    {
+      "name": "verification::overflow_witnesses",
+      "role": "claim",
+      "covers": []
+    },
+    {
+      "name": "verification::add_i64_into_cross_check",
+      "role": "claim",
+      "covers": []
+    }
+  ]
+}

@@ -125,6 +125,7 @@ listed_cases! {
     ex93 => "EX93",
     ex94 => "EX94",
     ex95 => "EX95",
+    ex96 => "EX96",
 }
 
 /// Replays one case: the reference against the record, then the route against

@@ -5,85 +5,89 @@ request 11. The facade, `#![no_std]` kernel, and procedural-macro crates now
 exist, together with the `native-only` and `polars-enabled` build profiles the
 facade features select. The facade carries a minimal array algebra — I64
 vectors, `identity`, and elementwise `add`, with checked addition proved
-against SC-12 in Verus — while the wider algebra and the `comb!` notation
-described in the [technical design](technical-design.md) remain a delivery
-proposal.
+against SC-12 in Verus, beside the checked cardinality query proved against its
+C1-C6 contract — while the wider algebra and the `comb!` notation described in
+the [technical design](technical-design.md) remain a delivery proposal.
 
 ## Paths and responsibilities
 
-| Path                                            | Responsibility                                                                                 |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `src/lib.rs`                                    | Facade crate root; re-exports the public items and the gated Polars probe.                     |
-| `src/profile.rs`                                | `BuildProfile`, reporting compiled features and target facts.                                  |
-| `src/array.rs`                                  | `Array` and `Dtype`: shared I64 storage and its constructors and accessors.                    |
-| `src/expr/`                                     | Expression handles, `OperationId`, and the `identity` and `add` operations.                    |
-| `src/plan/`                                     | `NativeExecutor`, `PreparedPlan`, and the linear schedule preparation walks.                   |
-| `src/error/`                                    | `Stage`, `Failure`, and `ExpressionError`, the closed registered error-code set.               |
-| `src/polars_backend.rs`                         | Crate-private Polars module, compiled only under `cfg(feature = "polars")`.                    |
-| `crates/combobulate-kernel/`                    | `#![no_std]` kernel crate that owns `TargetFacts` and the verified elementwise kernels.        |
-| `crates/combobulate-kernel/verus/`              | Verus roots: the positive proof, the mutant suite, and the shared SC-12 contract.              |
-| `crates/combobulate-macros/`                    | `proc-macro` crate for the future `comb!` notation; it exports no macro yet.                   |
-| `crates/combobulate-reference/`                 | Test-only independent evaluator for the semantic contracts; no dependency of any kind.         |
-| `tests/`                                        | Integration tests for build routes, workflow policy, Make commands, and shell preflights.      |
-| `tests/semantic_examples.rs`                    | Replays the 75 golden cases against the reference and snapshots the route report.              |
-| `tests/support/`                                | Private helpers owned by the corresponding integration test modules.                           |
-| `scripts/`                                      | Toolchain installation, build preflights, native Clang linker wrapper, and all Python scripts. |
-| `scripts/verus_kernel.py`                       | Pipeline that verifies the shipped kernel, rejects its mutants, and writes the record.         |
-| `scripts/verus_kernel_verdicts.py`              | The log-reading rules that decide a positive, mutant, or body-mutant verdict.                  |
-| `scripts/verus_kernel_identity.py`              | Composes the DL-14 identity tuple naming the operation a proof record is about.                |
-| `scripts/kernel_record.py`                      | Structural digests for the record, and the log rewriting that keeps it reproducible.           |
-| `scripts/tests/`                                | Python unittest and pytest suites, supporting helpers, and fixtures.                           |
-| `scripts/docs_validation/`                      | Documentation-model checker package.                                                           |
-| `scripts/docs_validation/trust_audit/`          | Trusted-item scanner behind the evidence gate and the trust-audit design check.                |
-| `scripts/docs_validation/kani_log/`             | Kani log parser behind the evidence gate's I/O shell, with a pure decision function.           |
-| `scripts/docs_validation/toolchain_profiles.py` | Checker binding `spec/toolchain-profiles.json` to every site that asserts a pin.               |
-| `scripts/docs_validation/candidate_deferral.py` | Checker refusing a roadmap tick that a deferred candidate ADR subject has outrun.              |
-| `scripts/requirements.txt`                      | Shared Python validation and test dependencies.                                                |
-| `.cargo/config.toml`                            | Development compiler/backend/linker defaults.                                                  |
-| `.github/workflows/ci.yml`                      | Authoritative hosted Rust and build-contract gate.                                             |
-| `.github/workflows/design.yml`                  | Design-fixture and documentation-generator validation.                                         |
-| `.github/workflows/coverage-main.yml`           | Main-branch coverage publication and ratchet baseline.                                         |
-| `.github/workflows/act-validation.yml`          | Manually dispatched full Act compatibility check.                                              |
-| `.github/workflows/profile-measurements.yml`    | Hosted profile and build-budget measurements that feed the acceptance controls.                |
-| `.github/workflows/formal.yml`                  | Kani and Verus proofs, on pull requests that touch them and weekly.                            |
-| `.github/workflows/audit.yml`                   | Scheduled dependency audit.                                                                    |
-| `.github/workflows/mutation-testing.yml`        | Scheduled shared Rust mutation workflow.                                                       |
-| `.github/dependabot.yml`                        | Cargo and GitHub Actions dependency updates.                                                   |
-| `.verus/`                                       | Verus release unpacked by `make install-verus`; Git-ignored, about 1.5 GB per worktree.        |
-| `docs/`                                         | Design, guides, reference material, and recorded decisions.                                    |
-| `docs/contents.md`                              | Canonical documentation index.                                                                 |
-| `docs/adrs/`                                    | ADRs named `adr-nnnn-title-slug.md`; four-digit, zero-padded numbers.                          |
-| `docs/rfcs/`                                    | RFCs (none yet), named `rfc-nnnn-title-slug.md`; four-digit, zero-padded numbers.              |
-| `docs/execplans/`                               | Execution plans for roadmap work, named after their branch.                                    |
-| `spec/`                                         | Machine-readable language, roadmap, proof, cost, and backend contracts.                        |
-| `spec/decisions.json`                           | Decision register master, rendered into `docs/decision-register.md`.                           |
-| `spec/semantic-contracts.json`                  | Semantic contract records `SC-01` onward, with excluded names.                                 |
-| `spec/macro-grammar.json`                       | The `comb!` precedence table and grammar corpus.                                               |
-| `spec/acceptance-controls.json`                 | Pre-registered acceptance controls `AC-01` onward.                                             |
-| `spec/calibration/`                             | Calibration measurement records behind the control thresholds.                                 |
-| `spec/measurements/`                            | Acceptance measurement records; calibration evidence belongs in `spec/calibration/`.           |
-| `spec/exceptions.json`                          | Trusted-boundary exception register (D02).                                                     |
-| `spec/evidence-reason-codes.json`               | Evidence-gate levels, reason codes, and registered log parsers.                                |
-| `spec/task-completion.json`                     | Completion records for ticked roadmap tasks.                                                   |
-| `tools/`                                        | Calibration probes, linker pins, and reviewed tool metadata.                                   |
-| `tools/calibration/`                            | Standalone calibration probes; not workspace members.                                          |
-| `tools/kani/`                                   | Pinned Kani version used by the corpus routes.                                                 |
-| `tools/verus/`                                  | Pinned Verus release markers and archive checksums.                                            |
-| `tools/rust-prover-tools/`                      | Pinned `rust-prover-tools` revision that installs and runs both verifiers.                     |
-| `tools/verifier-fixtures/`                      | Non-member Kani corpus, Kani native-workspace and Verus wiring fixtures.                       |
-| `tools/verifier-fixtures/verus-kernel/`         | The kernel proof record and one captured log per candidate; development artefacts only.        |
-| `tools/probes/`                                 | Recorded toolchain and Polars capability observations, plus the Polars profile probe.          |
-| `tools/gates/`                                  | Standalone compile-fail gates; each is its own workspace with its own lockfile.                |
-| `tools/mold/`                                   | Pinned native linker version and archive digest.                                               |
-| `Cargo.toml`, `Cargo.lock`                      | Package metadata, dependencies, lint policy, and lockfile.                                     |
-| `rust-toolchain.toml`                           | Pinned nightly and required components.                                                        |
-| `Makefile`                                      | Public build, test, lint, coverage, and documentation entrypoints.                             |
-| `AGENTS.md`                                     | Contributor and agent instructions.                                                            |
-| `clippy.toml`, `.rustfmt.toml`                  | Rust lint and formatting configuration.                                                        |
-| `.markdownlint-cli2.jsonc`                      | Markdown lint policy.                                                                          |
-| `typos.local.toml`, `typos.toml`                | Local spelling overlay and generated dictionary configuration.                                 |
-| `codecov.yml`                                   | Coverage service configuration.                                                                |
-| `README.md`, `LICENSE`                          | Project introduction and ISC licence.                                                          |
+| Path                                            | Responsibility                                                                                          |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `src/lib.rs`                                    | Facade crate root; re-exports the public items and the gated Polars probe.                              |
+| `src/profile.rs`                                | `BuildProfile`, reporting compiled features and target facts.                                           |
+| `src/array.rs`                                  | `Array` and `Dtype`: shared I64 storage and its constructors and accessors.                             |
+| `src/expr/`                                     | Expression handles, `OperationId`, and the `identity` and `add` operations.                             |
+| `src/plan/`                                     | `NativeExecutor`, `PreparedPlan`, and the linear schedule preparation walks.                            |
+| `src/error/`                                    | `Stage`, `Failure`, and `ExpressionError`, the closed registered error-code set.                        |
+| `src/cardinality.rs`                            | `cardinality`: the checked I64-bounded cell count of a shape.                                           |
+| `src/polars_backend.rs`                         | Crate-private Polars module, compiled only under `cfg(feature = "polars")`.                             |
+| `crates/combobulate-kernel/`                    | `#![no_std]` kernel crate that owns `TargetFacts` and the verified elementwise and cardinality kernels. |
+| `crates/combobulate-kernel/verus/`              | Verus roots: one positive proof, mutant suite and contract per kernel, plus the body-tier mutations.    |
+| `crates/combobulate-macros/`                    | `proc-macro` crate for the future `comb!` notation; it exports no macro yet.                            |
+| `crates/combobulate-reference/`                 | Test-only independent evaluator for the semantic contracts; no dependency of any kind.                  |
+| `tests/`                                        | Integration tests for build routes, workflow policy, Make commands, and shell preflights.               |
+| `tests/semantic_examples.rs`                    | Replays the 76 golden cases against the reference and snapshots the route report.                       |
+| `tests/support/`                                | Private helpers owned by the corresponding integration test modules.                                    |
+| `scripts/`                                      | Toolchain installation, build preflights, native Clang linker wrapper, and all Python scripts.          |
+| `scripts/verus_kernel.py`                       | Pipeline that verifies each shipped kernel, rejects its mutants, and writes the records.                |
+| `scripts/verus_kernel_table.py`                 | The kernel proof table: roots, mutants, pinned counts, clause alphabets and identities.                 |
+| `scripts/verus_kernel_verdicts.py`              | The log-reading rules that decide a positive, mutant, or body-mutant verdict.                           |
+| `scripts/verus_kernel_record.py`                | Writes one kernel's observations, source digests, identity and admission statement.                     |
+| `scripts/verus_kernel_identity.py`              | Composes the DL-14 identity tuple naming the operation a proof record is about.                         |
+| `scripts/kernel_record.py`                      | Structural digests for the record, and the log rewriting that keeps it reproducible.                    |
+| `scripts/tests/`                                | Python unittest and pytest suites, supporting helpers, and fixtures.                                    |
+| `scripts/docs_validation/`                      | Documentation-model checker package.                                                                    |
+| `scripts/docs_validation/trust_audit/`          | Trusted-item scanner behind the evidence gate and the trust-audit design check.                         |
+| `scripts/docs_validation/kani_log/`             | Kani log parser behind the evidence gate's I/O shell, with a pure decision function.                    |
+| `scripts/docs_validation/toolchain_profiles.py` | Checker binding `spec/toolchain-profiles.json` to every site that asserts a pin.                        |
+| `scripts/docs_validation/candidate_deferral.py` | Checker refusing a roadmap tick that a deferred candidate ADR subject has outrun.                       |
+| `scripts/requirements.txt`                      | Shared Python validation and test dependencies.                                                         |
+| `.cargo/config.toml`                            | Development compiler/backend/linker defaults.                                                           |
+| `.github/workflows/ci.yml`                      | Authoritative hosted Rust and build-contract gate.                                                      |
+| `.github/workflows/design.yml`                  | Design-fixture and documentation-generator validation.                                                  |
+| `.github/workflows/coverage-main.yml`           | Main-branch coverage publication and ratchet baseline.                                                  |
+| `.github/workflows/act-validation.yml`          | Manually dispatched full Act compatibility check.                                                       |
+| `.github/workflows/profile-measurements.yml`    | Hosted profile and build-budget measurements that feed the acceptance controls.                         |
+| `.github/workflows/formal.yml`                  | Kani and Verus proofs, on pull requests that touch them and weekly.                                     |
+| `.github/workflows/audit.yml`                   | Scheduled dependency audit.                                                                             |
+| `.github/workflows/mutation-testing.yml`        | Scheduled shared Rust mutation workflow.                                                                |
+| `.github/dependabot.yml`                        | Cargo and GitHub Actions dependency updates.                                                            |
+| `.verus/`                                       | Verus release unpacked by `make install-verus`; Git-ignored, about 1.5 GB per worktree.                 |
+| `docs/`                                         | Design, guides, reference material, and recorded decisions.                                             |
+| `docs/contents.md`                              | Canonical documentation index.                                                                          |
+| `docs/adrs/`                                    | ADRs named `adr-nnnn-title-slug.md`; four-digit, zero-padded numbers.                                   |
+| `docs/rfcs/`                                    | RFCs (none yet), named `rfc-nnnn-title-slug.md`; four-digit, zero-padded numbers.                       |
+| `docs/execplans/`                               | Execution plans for roadmap work, named after their branch.                                             |
+| `spec/`                                         | Machine-readable language, roadmap, proof, cost, and backend contracts.                                 |
+| `spec/decisions.json`                           | Decision register master, rendered into `docs/decision-register.md`.                                    |
+| `spec/semantic-contracts.json`                  | Semantic contract records `SC-01` onward, with excluded names.                                          |
+| `spec/macro-grammar.json`                       | The `comb!` precedence table and grammar corpus.                                                        |
+| `spec/acceptance-controls.json`                 | Pre-registered acceptance controls `AC-01` onward.                                                      |
+| `spec/calibration/`                             | Calibration measurement records behind the control thresholds.                                          |
+| `spec/measurements/`                            | Acceptance measurement records; calibration evidence belongs in `spec/calibration/`.                    |
+| `spec/exceptions.json`                          | Trusted-boundary exception register (D02).                                                              |
+| `spec/evidence-reason-codes.json`               | Evidence-gate levels, reason codes, and registered log parsers.                                         |
+| `spec/task-completion.json`                     | Completion records for ticked roadmap tasks.                                                            |
+| `tools/`                                        | Calibration probes, linker pins, and reviewed tool metadata.                                            |
+| `tools/calibration/`                            | Standalone calibration probes; not workspace members.                                                   |
+| `tools/kani/`                                   | Pinned Kani version used by the corpus routes.                                                          |
+| `tools/verus/`                                  | Pinned Verus release markers and archive checksums.                                                     |
+| `tools/rust-prover-tools/`                      | Pinned `rust-prover-tools` revision that installs and runs both verifiers.                              |
+| `tools/verifier-fixtures/`                      | Non-member Kani corpus, Kani native-workspace and kernel subjects, and Verus wiring fixtures.           |
+| `tools/verifier-fixtures/kani-kernel/`          | Kani proof subject that depends on the kernel and calls only its public bodies.                         |
+| `tools/verifier-fixtures/verus-kernel/`         | Each kernel's proof record and one captured log per candidate; development artefacts only.              |
+| `tools/probes/`                                 | Recorded toolchain and Polars capability observations, plus the Polars profile probe.                   |
+| `tools/gates/`                                  | Standalone compile-fail gates; each is its own workspace with its own lockfile.                         |
+| `tools/mold/`                                   | Pinned native linker version and archive digest.                                                        |
+| `Cargo.toml`, `Cargo.lock`                      | Package metadata, dependencies, lint policy, and lockfile.                                              |
+| `rust-toolchain.toml`                           | Pinned nightly and required components.                                                                 |
+| `Makefile`                                      | Public build, test, lint, coverage, and documentation entrypoints.                                      |
+| `AGENTS.md`                                     | Contributor and agent instructions.                                                                     |
+| `clippy.toml`, `.rustfmt.toml`                  | Rust lint and formatting configuration.                                                                 |
+| `.markdownlint-cli2.jsonc`                      | Markdown lint policy.                                                                                   |
+| `typos.local.toml`, `typos.toml`                | Local spelling overlay and generated dictionary configuration.                                          |
+| `codecov.yml`                                   | Coverage service configuration.                                                                         |
+| `README.md`, `LICENSE`                          | Project introduction and ISC licence.                                                                   |
 
 ## Ownership boundaries
 

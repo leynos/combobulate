@@ -1,0 +1,99 @@
+verification results:: 0 verified, 1 errors (partial verification with `--verify-*`)
+note: verifying root module (selected functions)
+
+error: postcondition not satisfied
+   --> <repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs:147:9
+    |
+147 |         c1(seq![a, b, c], limit, r),
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+165 |         None => return Err(CardinalityFailure::ExceedsLimit),
+    |                 -------------------------------------------- at this exit
+
+error: postcondition not satisfied
+   --> <repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs:147:9
+    |
+147 |         c1(seq![a, b, c], limit, r),
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+161 |         None => return Err(CardinalityFailure::ExceedsLimit),
+    |                 -------------------------------------------- at this exit
+
+error: postcondition not satisfied
+   --> <repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs:147:9
+    |
+147 |         c1(seq![a, b, c], limit, r),
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+167 |     if acc >= limit { Err(CardinalityFailure::ExceedsLimit) } else { Ok(acc) }
+    |     -------------------------------------------------------------------------- at the end of the function body
+
+error: postcondition not satisfied
+   --> <repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs:148:9
+    |
+148 |         c2(seq![a, b, c], limit, r),
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+167 |     if acc >= limit { Err(CardinalityFailure::ExceedsLimit) } else { Ok(acc) }
+    |     -------------------------------------------------------------------------- at the end of the function body
+
+error: postcondition not satisfied
+   --> <repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs:149:9
+    |
+149 |         c3(seq![a, b, c], limit, r),
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+165 |         None => return Err(CardinalityFailure::ExceedsLimit),
+    |                 -------------------------------------------- at this exit
+
+error: postcondition not satisfied
+   --> <repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs:149:9
+    |
+149 |         c3(seq![a, b, c], limit, r),
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+161 |         None => return Err(CardinalityFailure::ExceedsLimit),
+    |                 -------------------------------------------- at this exit
+
+error: postcondition not satisfied
+   --> <repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs:149:9
+    |
+149 |         c3(seq![a, b, c], limit, r),
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+167 |     if acc >= limit { Err(CardinalityFailure::ExceedsLimit) } else { Ok(acc) }
+    |     -------------------------------------------------------------------------- at the end of the function body
+
+error: postcondition not satisfied
+   --> <repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs:150:9
+    |
+150 |         c4(seq![a, b, c], limit, r),
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+165 |         None => return Err(CardinalityFailure::ExceedsLimit),
+    |                 -------------------------------------------- at this exit
+
+error: postcondition not satisfied
+   --> <repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs:150:9
+    |
+150 |         c4(seq![a, b, c], limit, r),
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+161 |         None => return Err(CardinalityFailure::ExceedsLimit),
+    |                 -------------------------------------------- at this exit
+
+error: postcondition not satisfied
+   --> <repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs:150:9
+    |
+150 |         c4(seq![a, b, c], limit, r),
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+167 |     if acc >= limit { Err(CardinalityFailure::ExceedsLimit) } else { Ok(acc) }
+    |     -------------------------------------------------------------------------- at the end of the function body
+
+error: aborting due to 10 previous errors
+
+Verus proofs failed (exit 1).
+Binary: <repo>/.verus/0.2026.09.06.8dea4a2/verus/verus
+Proof file: <repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs
+Toolchain: 1.98.0-x86_64-unknown-linux-gnu

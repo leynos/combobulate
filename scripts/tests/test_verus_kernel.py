@@ -31,6 +31,7 @@ from verus_kernel_fixtures import (  # noqa: E402
     SUMMARY,
     load,
     load_driver,
+    load_table,
     load_verdicts,
 )
 
@@ -77,9 +78,10 @@ class MutantQualificationTests(unittest.TestCase):
     """Admit a mutant only on a postcondition failure at its own clause."""
 
     def setUp(self) -> None:
-        """Load the verdict rules once per test."""
+        """Load the verdict rules and the add kernel entry once per test."""
         self.verdicts = load_verdicts()
         self.driver = load_driver()
+        self.entry = self.driver.by_name(self.driver.ADD)
 
     def _diagnostic(self, clause: str, name: str = 'mutant_err') -> str:
         """Return a failure naming ``clause`` inside the mutant called ``name``.
@@ -88,16 +90,22 @@ class MutantQualificationTests(unittest.TestCase):
         helper cannot accidentally report another wrapper's line and let a
         region check pass for the wrong reason.
         """
-        source = self.driver.MUTANT_ROOT
-        return self._located(clause, name, source)
+        return self._diagnostics([clause], name)
 
-    def _located(self, clause: str, name: str, source: Path) -> str:
-        """Return a Verus log naming ``clause`` of ``name`` in ``source``."""
-        return (
+    def _diagnostics(self, clauses: list[str], name: str = 'mutant_err') -> str:
+        """Return one log naming every clause in ``clauses`` for ``name``.
+
+        A mutant that owes several clauses needs one located failure per
+        clause, because the verdict requires each of them to appear. The
+        summary is written once, as Verus writes it.
+        """
+        source = self.entry.mutant_root
+        blocks = ''.join(
             'error: postcondition not satisfied\n'
             f'  --> {source}:{self._clause_line(clause, name, source)}:13\n'
-            'verification results:: 0 verified, 1 errors\n'
+            for clause in clauses
         )
+        return blocks + 'verification results:: 0 verified, 1 errors\n'
 
     def _clause_line(self, clause: str, name: str, source: Path) -> int:
         """Return the line that states ``clause`` inside ``name``'s region."""
@@ -129,15 +137,17 @@ class MutantQualificationTests(unittest.TestCase):
 
     def _qualify(self, log: str, exit_code: int, name: str, clauses: list[str]) -> dict:
         """Qualify ``log`` against the mutant root the driver compiles."""
-        request = self.verdicts.MutantRequest(name, clauses, self.driver.MUTANT_ROOT)
+        request = self.verdicts.MutantRequest(
+            name, clauses, self.entry.mutant_root, self.entry.clause_pattern
+        )
         return self.verdicts._qualify_mutant(log, exit_code, request)
 
-    def test_the_intended_clause_qualifies(self) -> None:
-        """Each mutant's own clause line must produce a rejection verdict."""
-        for name, clause in self.driver.MUTANTS.items():
+    def test_the_intended_clauses_qualify(self) -> None:
+        """Each mutant's own clause lines must produce a rejection verdict."""
+        for name, owed in self.entry.mutants.items():
             with self.subTest(mutant=name):
-                clauses = [clause]
-                verdict = self._qualify(self._diagnostic(clause, name), 1, name, clauses)
+                clauses = list(owed)
+                verdict = self._qualify(self._diagnostics(clauses, name), 1, name, clauses)
                 self.assertEqual(verdict['kind'], 'mutant')
                 self.assertEqual(verdict['clauses'], clauses)
 
@@ -148,7 +158,7 @@ class MutantQualificationTests(unittest.TestCase):
         the rejection turns on the clause rather than on the region.
         """
         name = 'mutant_late'
-        intended = self.driver.MUTANTS[name]
+        intended = self.entry.mutants[name][0]
         wrong = next(clause for clause in ('k1', 'k2', 'k3', 'k5') if clause != intended)
         with self.assertRaisesRegex(RuntimeError, 'not the intended'):
             self._qualify(self._diagnostic(wrong, name), 1, name, [intended])
@@ -159,7 +169,7 @@ class MutantQualificationTests(unittest.TestCase):
             'error: postcondition not satisfied\n'
             'verification results:: 0 verified, 1 errors\n',
             'error: postcondition not satisfied\n'
-            f'  --> {self.driver.MUTANT_ROOT}.other:40:13\n'
+            f'  --> {self.entry.mutant_root}.other:40:13\n'
             'verification results:: 0 verified, 1 errors\n',
         ):
             with self.assertRaisesRegex(RuntimeError, 'own region'):
@@ -187,11 +197,11 @@ class MutantQualificationTests(unittest.TestCase):
         confounded run to this mutant.
         """
         name = 'mutant_late'
-        intended = self.driver.MUTANTS[name]
+        intended = self.entry.mutants[name][0]
         own = self._diagnostic(intended, name)
         foreign = self._diagnostic_at(
-            self.driver.MUTANT_ROOT,
-            self._clause_line('k2', 'mutant_err', self.driver.MUTANT_ROOT),
+            self.entry.mutant_root,
+            self._clause_line('k2', 'mutant_err', self.entry.mutant_root),
         )
         log = (own + foreign).replace(
             'verification results:: 0 verified, 1 errors\n',
@@ -209,7 +219,7 @@ class MutantQualificationTests(unittest.TestCase):
         the mutant whose region happens to contain the other diagnostic.
         """
         name = 'mutant_late'
-        intended = self.driver.MUTANTS[name]
+        intended = self.entry.mutants[name][0]
         log = (
             self._diagnostic(intended, name)
             + 'error: postcondition not satisfied\n'
@@ -225,7 +235,7 @@ class MutantQualificationTests(unittest.TestCase):
         root under a scratch directory would satisfy the path rule. The region
         is in that copy, not in the file the driver compiled.
         """
-        source = self.driver.MUTANT_ROOT
+        source = self.entry.mutant_root
         line = self._clause_line('k2', 'mutant_err', source)
         elsewhere = source.with_name(source.name).parent / 'target' / source.name
         log = (
@@ -311,6 +321,20 @@ class SummaryPatternTests(unittest.TestCase):
 
         self.assertIsNotNone(match)
         self.assertEqual(match['clause'], 'k4')
+
+    def test_the_cardinality_pattern_reads_its_own_clauses(self) -> None:
+        """A kernel with a different alphabet supplies the pattern.
+
+        The add pattern would not match a `c` clause at all, so the table's
+        entry has to travel with the request rather than being guessed from
+        the file name.
+        """
+        table = load_table()
+        match = table.CARDINALITY_CLAUSE.match('        c4(extents@, limit, r),')
+
+        self.assertIsNotNone(match)
+        self.assertEqual(match['clause'], 'c4')
+        self.assertIsNone(table.ADD_CLAUSE.match('        c4(extents@, limit, r),'))
 
 
 class PortablePathTests(unittest.TestCase):

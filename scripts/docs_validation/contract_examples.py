@@ -282,12 +282,21 @@ def mean_count(case: dict, mutations: Mutations) -> object:
 
 
 def batch_axis(case: dict, mutations: Mutations) -> object:
-    """Count frame elements; e.g. shape ``[2, 3]`` has cardinality ``6``."""
+    """Count frame elements; e.g. shape ``[2, 3]`` has cardinality ``6``.
+
+    The count is the frame's product and is bounded by I64, so a shape whose
+    product exceeds that bound is refused rather than returned as an
+    unbounded Python integer. A zero extent yields zero whatever the other
+    extents are, because the product is exact before the bound is applied.
+    """
     shape = case['shape']
     rank = len(shape) + (1 if 'cell-flattening' in mutations else 0)
     if not 0 <= case['axis'] < rank:
         raise SemanticFailure('AxisOutOfRange')
-    return math.prod(shape)
+    product = math.prod(shape)
+    if product > I64_MAX:
+        raise SemanticFailure('CountTooLarge')
+    return product
 
 
 def atomic_commit(case: dict, mutations: Mutations) -> object:
