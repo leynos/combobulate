@@ -109,6 +109,10 @@ jobs:
           PY
           )"
           rustup toolchain install "$rust_version" --profile minimal
+          # Initialise the freshly installed toolchain's metadata outside the
+          # timed region. This is environment provisioning, not a proof run:
+          # the measured invocation still runs the proof exactly once.
+          rustup run "$rust_version" rustc --version
           # The control's timed region is the Verus invocation, as calibrated
           # on the probe: the pinned binary directly, not a package-runner
           # helper whose own startup is not part of the proof.
