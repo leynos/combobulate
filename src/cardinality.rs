@@ -54,7 +54,6 @@ use crate::error::Failure;
 ///     _ => panic!("an unrepresentable count must be CountTooLarge"),
 /// }
 /// ```
-#[must_use]
 pub const fn cardinality(extents: &[usize]) -> Result<usize, Failure> {
     match checked_cardinality_within(extents, count_limit()) {
         Ok(count) => Ok(count),
@@ -68,7 +67,7 @@ pub const fn cardinality(extents: &[usize]) -> Result<usize, Failure> {
 ///
 /// At 64 bits, `i64::MAX` is `usize::MAX >> 1`. At a narrower width the machine
 /// count is the smaller bound, because `i64::MAX` does not fit. Verus admits
-/// only 32- and 64-bit `usize` widths (A2 of the 1.2.4 ExecPlan), so those are
+/// only 32- and 64-bit `usize` widths (A2 of the 1.2.4 `ExecPlan`), so those are
 /// the two cases; the expression is written without a truncating cast and
 /// without the `as` form the workspace denies.
 const fn count_limit() -> usize {
