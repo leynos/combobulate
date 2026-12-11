@@ -1,0 +1,94 @@
+{
+  "decisions": {
+    "verified": {
+      "outcome": "verified",
+      "witnesses": [
+        "satisfied",
+        "satisfied",
+        "satisfied"
+      ],
+      "controls": [
+        [
+          true,
+          "rejected-as-intended"
+        ]
+      ],
+      "run_mode": "full-profile"
+    },
+    "counterexample": {
+      "outcome": "counterexample",
+      "witnesses": [
+        "unsatisfied",
+        "unsatisfied",
+        "unsatisfied"
+      ],
+      "controls": [
+        [
+          true,
+          "rejected-as-intended"
+        ]
+      ],
+      "run_mode": "focused"
+    },
+    "skipped": {
+      "outcome": "skipped",
+      "witnesses": [
+        "unsatisfied",
+        "satisfied",
+        "unsatisfied"
+      ],
+      "controls": [
+        [
+          true,
+          "rejected-as-intended"
+        ]
+      ],
+      "run_mode": "focused"
+    },
+    "resource_exhausted": {
+      "outcome": "resource-exhausted",
+      "witnesses": [
+        "unsatisfied",
+        "unsatisfied",
+        "unsatisfied"
+      ],
+      "controls": [
+        [
+          true,
+          "rejected-as-intended"
+        ]
+      ],
+      "run_mode": "full-profile"
+    },
+    "tool_error": {
+      "outcome": "tool-error",
+      "witnesses": [
+        "unsatisfied",
+        "unsatisfied",
+        "unsatisfied"
+      ],
+      "controls": [
+        [
+          true,
+          "rejected-as-intended"
+        ]
+      ],
+      "run_mode": "focused"
+    },
+    "unsupported": {
+      "outcome": "unsupported",
+      "witnesses": [
+        "unsatisfied",
+        "unsatisfied",
+        "unsatisfied"
+      ],
+      "controls": [
+        [
+          true,
+          "rejected-as-intended"
+        ]
+      ],
+      "run_mode": "focused"
+    }
+  }
+}

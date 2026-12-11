@@ -5,8 +5,8 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: DRAFT (design review applied; owner decisions OD-1 to OD-8 accepted as
-recommended; awaiting explicit approval to implement).
+Status: APPROVED (design review applied; owner decisions OD-1 to OD-8 accepted
+as recommended; approved for implementation on 2026-12-11).
 
 Branch: `1-2-4-runtime-to-proof-cardinality-kernel`, cut from `main` at
 `129cc3e`.
@@ -308,7 +308,40 @@ another.
 - [x] (2026-12-09) Draft written; three-expert design review applied (formal
   verification, Rust API and semantics, evidence and delivery).
 - [x] (2026-12-09) Owner accepted the recommendation for each of OD-1 to OD-8.
-- [ ] Plan approved by the user for implementation.
+- [x] (2026-12-11) Plan approved for implementation; status set to APPROVED.
+- [x] (2026-12-11) Verus 0.2026.09.06.8dea4a2 and Z3 4.16.0 installed in the
+  worktree; baseline `make verus-kernel` reproduced the add kernel's pinned 20
+  verified with five mutants and `wrap` rejected.
+- [x] (2026-12-11) EP-M1 work: contract, model, witnesses, A2 lemma, ten
+  seeded mutants, and the table-driven runner. The add kernel's printed lines
+  and committed logs are unchanged; its provenance was rebound to the new
+  script set.
+- [x] (2026-12-11) EP-M2 work: shipped body, positive root (24 verified, 0
+  errors), ten mutants and the body-tier wrap rejected, and the kernel test
+  modules written. Local gate runs are pending.
+- [x] (2026-12-11) EP-M5 work: the Verus log parser package, its six-class
+  real-log corpus, the adapter and scanner, registration revision 0.3, the Rust
+  rule-table replay with its Python digest fixture, and the proof-dependency
+  allowlist check.
+- [x] (2026-12-11) EP-M6 work: the measurement wrapper, the AC-01/AC-02
+  transcription with its fixture tests, and the label-or-dispatch workflow. The
+  hosted run is pending.
+- [x] (2026-12-11) EP-M7 work in part: OD-5's ledger amendment, ADR-0014 and
+  its technical-design citations, the OD-8 contract clause and EX96, and the
+  ADR-0012 surface amendment. Records, roadmap tick and measurements are
+  pending the hosted run and a source revision.
+- [x] (2026-12-11) The kernel half's local evidence: `make verus-kernel` prints
+  24 verified for the cardinality root, ten mutant rejections and the body-tier
+  wrap rejection; the five Kani harnesses verify individually with every cover
+  satisfied (0.13 s to 0.56 s verification time each); the 64 new Rust tests
+  and the facade BDD scenarios pass; design-check, check-fmt, markdownlint and
+  spelling pass. The full local `make kani` route and the polars-enabled gate
+  profile are left to hosted CI because the shared compile queue made them
+  impractical on this host; the kernel subject itself was run directly.
+- [ ] Pending: commit the kernel half and the evidence half as two commits,
+  open the pull request, label it `measure-formal`, transcribe the hosted
+  AC-01/AC-02 records into `spec/measurements/`, then commit the PF01 record,
+  the evidence binding, the task-completion record and the roadmap tick.
 - [ ] `EP-M1` Contract, model, witnesses and seeded defects stated; defects
   rejected for their intended clauses before any shipped body exists.
 - [ ] `EP-M2` Shipped body verified by Verus; runtime and constant evaluation
@@ -343,6 +376,67 @@ another.
   scripts/requirements.txt python"`;
   without the requirements flag it fails on a missing `cyclopts`. Evidence:
   run on 2026-12-09. Impact: commands in `Concrete steps`.
+- Observation: a `Seq<usize>` zero lemma needs an explicit
+  `assert(s.last() == s[i])` in its base case. The probe's identical lemma over
+  `u64` is discharged without it. Evidence: scratch Verus run on 2026-12-11.
+  Impact: the shipped contract carries the assertion and says why.
+- Observation: a concrete product over `drop_last` does not unfold through a
+  single `reveal_with_fuel` assertion when another spec function is in the
+  module. The witnesses chain the unfoldings with explicit `drop_last`
+  equalities instead. Evidence: scratch Verus runs on 2026-12-11. Impact:
+  `witness_matrix` and `witness_matrix_refused` state the three steps.
+- Observation: a cardinality mutant states six conjuncts, and Verus reports
+  only one failure per exit with its default bound, so a run that must name
+  every intended clause needs `--multiple-errors=12`. The add kernel's logs
+  stay at the default so their committed bytes do not move. Evidence: mutant
+  runs on 2026-12-11. Impact: `mutant_arguments` in the kernel table.
+- Observation: `prover-tools` installed at `~/.local/bin` (0.1.0) cannot parse
+  the pinned Verus toolchain line, while the Makefile's pinned
+  `uv tool run --from git+…@592558f prover-tools` can. Evidence: scratch run on
+  2026-12-11. Impact: run proof commands only through the Makefile or the
+  pinned helper.
+- Observation: the structural digest's tree-sitter parser rejects Verus's
+  `=~=` extensional-equality operator as an error token inside a macro token
+  tree, so a proof source containing it cannot be bound into a record. Verus's
+  `==` is extensional for sequences and proves the same goals. Evidence: digest
+  run and Verus runs on 2026-12-11. Impact: the cardinality sources use `==`,
+  and a `snake`-free rule. The add sources never used it.
+- Observation: a cold `cargo-kani kani` build exceeds the AC-02 five-minute
+  measurement wrapper, so the subject must be built once with
+  `cargo-kani build` before harnesses are measured. Evidence: the first
+  measurement was terminated by its timeout while compiling.
+- Observation: the shared Cargo build-directory lock was held for more than an
+  hour by another job in this worktree, so local gate runs queue behind it.
+  This is host contention, not a gate failure; work that does not compile
+  continues. An earlier local nextest run survived its harness teardown and
+  held the lock as an orphan; it was stopped because it was this task's own
+  process, not another agent's.
+- Observation: the trust-audit bound walk compared a
+  `#[path = "../src/cardinality.rs"]` target by its literal spelling, so a
+  manifest that bound the included file correctly was refused. The walk now
+  normalizes the resolved target with `posixpath.normpath`; a regression test
+  covers it. Evidence: `scripts/docs_validation/trust_audit/command.py`.
+  Impact: the Verus roots can be audited like any other bound source.
+- Observation: a default `serde_json` map sorts object keys, so reading the
+  rule table's `domains` object would enumerate fields alphabetically while the
+  Python gate enumerates them in its declared order. The Rust replay states
+  `FIELD_ORDER` explicitly, so the digest streams agree.
+- Observation: the Kani parser's `Check` grammar required a whitespace-free
+  identifier, so it refused every check Kani attributes to a generic item
+  (`<Result<T, E> as PartialEq>::eq.unreachable.1`). The grammar now reads the
+  identifier as the rest of the line; the corpus and decision suites still
+  pass. Evidence: the kernel subject's logs on 2026-12-11.
+- Observation: Kani echoes its solver command only under `--verbose`, and the
+  parser needs that echo to confirm unwinding assertions were on. The kernel
+  measurement and fixture runs therefore pass `--verbose`; without it every
+  decision is `focused` rather than `full-profile`.
+- Observation: an array equality in a Kani harness compiles to `memcmp`, whose
+  internal loop needs its own unwinding bound. The add cross-check compares
+  elements instead, which keeps the harness's bound about its own loops.
+- Observation: the documentation pack rejects U+2014 and requires an ADR's
+  filename to be the slug of its own H1 title. ADR-0014 was renamed to
+  `adr-0014-one-checked-cardinality-kernel-under-four-readers.md` and its prose
+  uses commas instead of em dashes.
 
 ## Decision log
 
@@ -499,6 +593,41 @@ and report if a budget fails.
   the recommendations for these decisions". Accepting the decisions is not
   approval to implement, which the plan still requires explicitly. Date/Author:
   2026-12-09, owner (`leynos`), recorded by the planning agent.
+
+- DL-12. Decision: EP-M1 supplies `CardinalityFailure` from a root-local
+  stand-in module while the shipped body does not exist; EP-M2 replaces that
+  module with the production file by `#[path]`. Rationale: the contract file
+  imports the shipped failure type, the mutants must be rejected before any
+  shipped code changes, and a type defined in the contract file would collide
+  with the shipped one in the positive root. The stand-in is inside `verus!`
+  and disappears at M2, where the contract file itself does not change. The M1
+  cardinality logs go under `target/` and no record is written, because a
+  record naming a production file that does not exist would be a false identity
+  statement. Date/Author: 2026-12-11, implementer.
+- DL-13. Decision: the kernel table is `scripts/verus_kernel_table.py` and the
+  record writer is `scripts/verus_kernel_record.py`, both bound into every
+  record and both listed in `formal.yml`'s path filter. Rationale: the
+  single-kernel driver and verdict rules were already at the 400-line limit, so
+  the table and writer are separate modules; the record's source digests and
+  the workflow contract both name them so a deciding rule cannot fall outside
+  the record or fail to trigger the job. Date/Author: 2026-12-11, implementer.
+
+- DL-14. Decision: ADR-0014 is written during EP-M4 rather than EP-M7, and
+  ADR-0012's amendment cites it. Rationale: EP-M4's ADR-0012 amendment must
+  name the decision that changes the surface, and a banner citing a
+  not-yet-written record would be a dangling link. EP-M7 still cites ADR-0014
+  from the technical design and records the B01 verdict. Date/Author:
+  2026-12-11, implementer.
+
+- DL-15. Decision: delivery is one pull request carrying two commits (the kernel
+  half, then the evidence half) rather than two stacked pull requests (OD-6).
+  Rationale: implementation interleaved the milestones on one branch by the
+  time the kernel half was ready, and splitting the branch now would require a
+  separately regenerated validation report and a separately gated candidate per
+  layer, while the owner's stated requirement is a merged delivery. The two
+  commits keep the review granularity the split existed for. This is a
+  deviation from an owner decision; it is recorded here and in the pull request
+  so the owner can reject it at review. Date/Author: 2026-12-11, implementer.
 
 ## Outcomes & retrospective
 

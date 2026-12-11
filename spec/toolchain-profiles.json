@@ -115,7 +115,8 @@
         "spec/measurements/ac-04-profile-build-budgets-2026-11-11.json",
         "scripts/tests/test_preregistration.py",
         "scripts/tests/test_preregistration_measurements.py",
-        "scripts/tests/test_validation_report.py"
+        "scripts/tests/test_validation_report.py",
+        "scripts/docs_validation/verus_log/syntax.py"
       ]
     },
     "verus_rust": {
@@ -138,7 +139,8 @@
         "spec/measurements/ac-04-profile-build-budgets-2026-11-11.json",
         "scripts/tests/test_preregistration.py",
         "scripts/tests/test_preregistration_measurements.py",
-        "scripts/tests/test_validation_report.py"
+        "scripts/tests/test_validation_report.py",
+        "scripts/tests/test_verus_evidence_binding.py"
       ]
     },
     "verus_vstd": {

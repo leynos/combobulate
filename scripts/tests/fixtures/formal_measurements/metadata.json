@@ -1,0 +1,18 @@
+{
+  "image_os": "ubuntu24",
+  "image_version": "20261211.1.0",
+  "cpu_model": "AMD EPYC 7763 64-Core Processor",
+  "cores": 2,
+  "threads": 4,
+  "kernel_major": 6,
+  "expected_verified": 24,
+  "job_seconds": 30,
+  "toolchains": {
+    "repository": "channel = \"nightly-2026-11-06\"",
+    "codegen_backend": "LLVM (no Rust dev build in the timed region)",
+    "linker": "mold 2.41.0 (repository pin)",
+    "verus": "0.2026.09.06.8dea4a2 with Z3 4.16.0",
+    "kani": "0.67.0",
+    "python": "3.12.3"
+  }
+}

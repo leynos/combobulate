@@ -1,0 +1,188 @@
+"""Decide a Verus verdict from a parsed log and its manifest.
+
+The rules are pure: they read a :class:`VerusLog` and a :class:`Manifest` and
+return what the evidence gate should be told. Nothing here runs a solver,
+touches the filesystem, or reads a clock.
+
+Precedence matters. A tool refusal and an unsupported construct both abort
+before an obligation is reached, so they outrank a summary that happens to be
+present. A resource limit exhausted is a budget result, not a counterexample.
+A partial run verified what it selected and skipped the rest, which is how this
+corpus reaches the skipped class and an unsatisfied witness.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from . import syntax
+from .model import VerusLog
+from .manifest import Manifest
+
+# Outcomes, matching the evidence schema's vocabulary.
+VERIFIED = "verified"
+COUNTEREXAMPLE = "counterexample"
+RESOURCE_EXHAUSTED = "resource-exhausted"
+UNSUPPORTED = "unsupported"
+SKIPPED = "skipped"
+TOOL_ERROR = "tool-error"
+
+# Bounds and run modes the gate understands.
+NOT_APPLICABLE = "not-applicable"
+FULL_PROFILE = "full-profile"
+FOCUSED = "focused"
+
+# Witness and control observations.
+SATISFIED = "satisfied"
+UNSATISFIED = "unsatisfied"
+REJECTED_AS_INTENDED = "rejected-as-intended"
+REJECTED_OTHERWISE = "rejected-otherwise"
+ACCEPTED = "accepted"
+NOT_RUN = "not-run"
+
+
+@dataclass(frozen=True, slots=True)
+class Decision:
+    """What one log plus its manifest proves about the claim.
+
+    ``witness_statuses`` is ordered as the manifest lists the witnesses, so a
+    record's ``success_witnesses`` can be compared position by position.
+    ``negative_controls`` pairs the required flag with the observation.
+    """
+
+    outcome: str
+    bounds: str
+    witness_statuses: tuple[str, ...]
+    negative_controls: tuple[tuple[bool, str], ...]
+    run_mode: str
+    reason: str
+
+
+def decide(
+    log: VerusLog, manifest: Manifest, control_logs: dict[str, VerusLog]
+) -> Decision:
+    """Decide one Verus claim.
+
+    Parameters
+    ----------
+    log
+        The positive root's parsed log.
+    manifest
+        The result manifest naming the witnesses, controls and sources.
+    control_logs
+        Each control's parsed log, keyed by its function name. An absent entry
+        is an unrun control, never an assumed rejection.
+
+    Returns
+    -------
+    Decision
+        The outcome, the witness and control observations, and the run mode.
+
+    Examples
+    --------
+    A verified whole-crate run with every witness present is ``verified`` and
+    ``full-profile``::
+
+        >>> log = parse('verification results:: 2 verified, 0 errors\\n')
+        >>> decide(log, manifest, {}).run_mode
+        'full-profile'
+    """
+    outcome = _outcome(log)
+    witnesses = tuple(
+        _witness(log, witness.function) for witness in manifest.witnesses
+    )
+    controls = tuple(
+        _control(manifest_control.function, control_logs)
+        for manifest_control in manifest.controls
+    )
+    run_mode = _run_mode(log)
+    return Decision(
+        outcome=outcome,
+        bounds=NOT_APPLICABLE,
+        witness_statuses=witnesses,
+        negative_controls=controls,
+        run_mode=run_mode,
+        reason=_reason(log, outcome),
+    )
+
+
+def _outcome(log: VerusLog) -> str:
+    """Classify one positive log, in the precedence the module documents."""
+    if log.tool_failure is not None:
+        return TOOL_ERROR
+    if log.unsupported is not None:
+        return UNSUPPORTED
+    if log.resource_exhausted:
+        return RESOURCE_EXHAUSTED
+    if log.summary is None:
+        return TOOL_ERROR
+    if log.summary.errors > 0:
+        if any(
+            error.startswith(syntax.COUNTEREXAMPLE) for error in log.errors
+        ):
+            return COUNTEREXAMPLE
+        return TOOL_ERROR
+    if log.summary.partial:
+        return SKIPPED
+    if log.summary.verified == 0:
+        return SKIPPED
+    return VERIFIED
+
+
+def _witness(log: VerusLog, name: str) -> str:
+    """A witness is satisfied only when its own function was verified.
+
+    In a partial run the JSON lists every function of the selected module with
+    ``success`` true but a zero resource for the ones the selection skipped, so
+    success alone would claim an unverified witness. A zero-resource entry in a
+    partial run was not verified; in a whole-crate run it was, trivially.
+    """
+    result = log.function(name)
+    if result is None or not result.success:
+        return UNSATISFIED
+    if log.summary is not None and log.summary.partial and result.rlimit == 0:
+        return UNSATISFIED
+    return SATISFIED
+
+
+def _control(name: str, control_logs: dict[str, VerusLog]) -> tuple[bool, str]:
+    """A required control is rejected only by its own counterexample.
+
+    A control log that failed for a budget or tool reason is
+    ``rejected-otherwise``: the run did not establish the defect's rejection,
+    so the record cannot count it.
+    """
+    log = control_logs.get(name)
+    if log is None:
+        return (True, NOT_RUN)
+    outcome = _outcome(log)
+    if outcome == COUNTEREXAMPLE:
+        # The log was produced with `--verify-function=<name>`, and its failure
+        # is a located postcondition diagnostic. A refused run of any other
+        # kind is rejected otherwise, not counted.
+        return (True, REJECTED_AS_INTENDED)
+    if outcome == VERIFIED:
+        return (True, ACCEPTED)
+    return (True, REJECTED_OTHERWISE)
+
+
+def _run_mode(log: VerusLog) -> str:
+    """A selection run is focused; a whole-crate run is full-profile."""
+    if log.summary is not None and not log.summary.partial:
+        return FULL_PROFILE
+    return FOCUSED
+
+
+def _reason(log: VerusLog, outcome: str) -> str:
+    """Name the fact that decided the outcome, for the record's detail."""
+    if log.tool_failure is not None:
+        return log.tool_failure
+    if log.unsupported is not None:
+        return log.unsupported
+    if log.resource_exhausted:
+        return syntax.RESOURCE_EXHAUSTED
+    if log.summary is None:
+        return "no verification summary"
+    if log.summary.partial:
+        return "partial verification"
+    return f"{log.summary.verified} verified, {log.summary.errors} errors"

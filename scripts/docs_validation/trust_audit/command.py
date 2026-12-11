@@ -22,6 +22,7 @@ result with the record.
 """
 from __future__ import annotations
 
+import posixpath
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -316,8 +317,14 @@ def _module_targets(root: Path, relative: str,
                 f'{relative}:{module.line}:{module.column} declares module {module.name!r}, '
                 f'which resolves to none of {list(candidates)}'
             )
-        targets.append(found)
-    return tuple(targets)
+        # A `#[path]` target may use `..` (`verus/cardinality.rs` including
+        # `../src/cardinality.rs`), and a bound source is keyed by its
+        # repository path, so the resolved spelling is normalized rather than
+        # compared literally. The containment check above already ran on the
+        # unnormalized candidate, so an escaping path was refused for what it
+        # is before this line.
+        targets.append(posixpath.normpath(found))
+    return tuple(dict.fromkeys(targets))
 
 
 def _inside(root: Path, relative: str) -> bool:

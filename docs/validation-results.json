@@ -6,13 +6,13 @@
       "check": "markdown-structure",
       "status": "pass",
       "detail": "Markdown parses; titles, fences, code widths, whitespace, and local links pass. This is not the repository markdownlint gate.",
-      "count": 25
+      "count": 26
     },
     {
       "check": "local-links",
       "status": "pass",
       "detail": "All explicit local Markdown links resolve, including anchors where used.",
-      "count": 136
+      "count": 151
     },
     {
       "check": "catalogue",
@@ -90,13 +90,13 @@
       "check": "python-tools",
       "status": "pass",
       "detail": "All delivered Python tool and helper-script files parse; generator, exporter, and checker execution also exercised their main paths.",
-      "count": 169
+      "count": 188
     },
     {
       "check": "contract-examples",
       "status": "pass",
       "detail": "Tagged-scalar examples of the accepted numeric, validity, reduction, cell, and commit contracts evaluate as recorded in the documentation model.",
-      "count": 75
+      "count": 76
     },
     {
       "check": "semantic-contracts",
@@ -162,13 +162,19 @@
       "check": "log-parser-registration",
       "status": "pass",
       "detail": "Every registered log parser has a committed corpus whose parsed decisions cover the outcomes and the unsatisfied-witness class VO-13 requires.",
-      "count": 1
+      "count": 2
     },
     {
       "check": "polars-confinement",
       "status": "pass",
       "detail": "Polars paths appear only in src/polars_backend.rs; a seeded violation in a copy of the facade is still reported.",
-      "count": 15
+      "count": 16
+    },
+    {
+      "check": "proof-dependencies",
+      "status": "pass",
+      "detail": "The kernel's closure is dependency-free, the facade does not depend on a verifier, and each proof subject stays inside its allowlist.",
+      "count": 3
     }
   ],
   "not_run": [

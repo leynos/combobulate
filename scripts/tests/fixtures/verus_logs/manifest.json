@@ -1,0 +1,54 @@
+{
+  "revision": "0.1",
+  "description": "The cardinality proof: positive root, executed witnesses and the multiply-before-zero control.",
+  "positive": {
+    "path": "scripts/tests/fixtures/verus_logs/verified.log",
+    "sha256": "6a3166ae50e10af013db0c89d8de33c5bc051bdc65924dc6faf2841ed7fc9f32"
+  },
+  "witnesses": [
+    {
+      "function": "cardinality::cardinality::checked_cardinality_within",
+      "description": "the shipped bounded body verifies"
+    },
+    {
+      "function": "cardinality::exec_witness_scalar",
+      "description": "the executable scalar witness verifies"
+    },
+    {
+      "function": "cardinality::contract::witness_matrix",
+      "description": "the model matrix witness verifies"
+    }
+  ],
+  "controls": [
+    {
+      "function": "mutant_multiply_before_zero",
+      "log": {
+        "path": "scripts/tests/fixtures/verus_logs/counterexample.log",
+        "sha256": "ba7456228327cc357fd4e99db31a8a7293ec39614a4f2c6419926206a175f673"
+      },
+      "description": "the multiply-before-zero body is rejected at C1"
+    }
+  ],
+  "sources": [
+    {
+      "path": "crates/combobulate-kernel/src/cardinality.rs",
+      "sha256": "37d3bd901dc4a1a50d596b42ee955943fdc3defd913ada130c624923c8e4691b"
+    },
+    {
+      "path": "crates/combobulate-kernel/verus/cardinality_contract.rs",
+      "sha256": "24b12b391893d70df6d64e405431889731c95b6ee4dbf07bbe00090bbe1792ed"
+    },
+    {
+      "path": "crates/combobulate-kernel/verus/cardinality.rs",
+      "sha256": "76c8eaca15fd95e1bacaecfb1ab47201d6daf5b6a18cbbad01445712e4bae98e"
+    },
+    {
+      "path": "crates/combobulate-kernel/verus/cardinality_mutants.rs",
+      "sha256": "54f678a5003ff9495563036460d8cb0c158d57e3523aebdc4564629c31e33dbc"
+    },
+    {
+      "path": "crates/combobulate-kernel/Cargo.toml",
+      "sha256": "70e95a1ae0f6cfdb64326a152dc49c394e9a05c1042253a9311177bc16a19866"
+    }
+  ]
+}

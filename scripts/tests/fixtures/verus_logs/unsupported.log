@@ -1,0 +1,12 @@
+error: The verifier does not yet support the following Rust feature: inline-asm expressions
+ --> /tmp/verus-scratch/unsupported.rs:7:9
+  |
+7 |         core::arch::asm!("nop");
+  |         ^^^^^^^^^^^^^^^^^^^^^^^
+
+error: aborting due to 1 previous error
+
+Verus proofs failed (exit 1).
+Binary: <repo>/.verus/0.2026.09.06.8dea4a2/verus/verus
+Proof file: /tmp/verus-scratch/unsupported.rs
+Toolchain: 1.98.0-x86_64-unknown-linux-gnu

@@ -1,0 +1,908 @@
+error: function body check: Resource limit (rlimit) exceeded; consider rerunning with --profile for more details
+  --> crates/combobulate-kernel/verus/cardinality_contract.rs:35:1
+   |
+35 | pub open spec fn product(s: Seq<usize>) -> int
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: function body check: Resource limit (rlimit) exceeded; consider rerunning with --profile for more details
+   --> crates/combobulate-kernel/verus/cardinality_contract.rs:145:1
+    |
+145 | pub proof fn lemma_zero_extent(s: Seq<usize>, i: int)
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: function body check: Resource limit (rlimit) exceeded; consider rerunning with --profile for more details
+   --> crates/combobulate-kernel/verus/cardinality_contract.rs:167:1
+    |
+167 | pub proof fn lemma_product_positive(s: Seq<usize>)
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: function body check: Resource limit (rlimit) exceeded; consider rerunning with --profile for more details
+   --> crates/combobulate-kernel/verus/cardinality_contract.rs:191:1
+    |
+191 | pub proof fn lemma_product_step(s: Seq<usize>, i: int)
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: function body check: Resource limit (rlimit) exceeded; consider rerunning with --profile for more details
+   --> crates/combobulate-kernel/verus/cardinality_contract.rs:211:1
+    |
+211 | pub proof fn lemma_product_monotone(s: Seq<usize>, i: int)
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: function body check: Resource limit (rlimit) exceeded; consider rerunning with --profile for more details
+   --> crates/combobulate-kernel/verus/cardinality_contract.rs:259:1
+    |
+259 | pub proof fn witness_empty_frame()
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: function body check: Resource limit (rlimit) exceeded; consider rerunning with --profile for more details
+   --> crates/combobulate-kernel/verus/cardinality_contract.rs:267:1
+    |
+267 | pub proof fn witness_matrix()
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: function body check: Resource limit (rlimit) exceeded; consider rerunning with --profile for more details
+   --> crates/combobulate-kernel/verus/cardinality_contract.rs:279:1
+    |
+279 | pub proof fn witness_matrix_refused()
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: function body check: Resource limit (rlimit) exceeded; consider rerunning with --profile for more details
+  --> crates/combobulate-kernel/verus/cardinality.rs:73:1
+   |
+73 | pub fn exec_witness_scalar() -> (r: Result<usize, CardinalityFailure>)
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: function body check: Resource limit (rlimit) exceeded; consider rerunning with --profile for more details
+  --> crates/combobulate-kernel/verus/cardinality.rs:83:1
+   |
+83 | pub fn exec_witness_empty_frame() -> (r: Result<usize, CardinalityFailure>)
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: function body check: Resource limit (rlimit) exceeded; consider rerunning with --profile for more details
+  --> crates/combobulate-kernel/verus/cardinality.rs:97:1
+   |
+97 | pub fn exec_witness_matrix() -> (r: Result<usize, CardinalityFailure>)
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: function body check: Resource limit (rlimit) exceeded; consider rerunning with --profile for more details
+   --> crates/combobulate-kernel/verus/cardinality.rs:112:1
+    |
+112 | pub fn exec_witness_max_one() -> (r: Result<usize, CardinalityFailure>)
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: function body check: Resource limit (rlimit) exceeded; consider rerunning with --profile for more details
+   --> crates/combobulate-kernel/verus/cardinality.rs:129:1
+    |
+129 | pub fn exec_witness_refusal() -> (r: Result<usize, CardinalityFailure>)
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: while loop: Resource limit (rlimit) exceeded; consider rerunning with --profile for more details
+   --> crates/combobulate-kernel/verus/../src/cardinality.rs:118:5
+    |
+118 |     while scan < extents.len() {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: while loop: Resource limit (rlimit) exceeded; consider rerunning with --profile for more details
+   --> crates/combobulate-kernel/verus/../src/cardinality.rs:143:5
+    |
+143 |     while index < extents.len() {
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: function body check: Resource limit (rlimit) exceeded; consider rerunning with --profile for more details
+   --> crates/combobulate-kernel/verus/../src/cardinality.rs:103:1
+    |
+103 | / pub const fn checked_cardinality_within(
+104 | |     extents: &[usize],
+105 | |     limit: usize,
+106 | | ) -> Result<usize, CardinalityFailure> {
+    | |______________________________________^
+
+error: aborting due to 16 previous errors
+
+{
+  "func-details": {
+    "core::clone::impls::impl&%42::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::axiom_slice_ext_equal": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_two_subranges_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::View::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::raw_ptr::ptrs_mut_eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%18::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::len%returns_clause_autospec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_empty": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::raw_ptr::impl&%2::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::impl&%2::spec_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::contract::lemma_usize_width": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::contract::witness_matrix": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::spec_slice_update": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::option::spec_unwrap": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::option::is_some": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::raw_ptr::view_reverse_for_eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::contract::c5": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::exec_witness_matrix": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::witness_width": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::contract::witness_matrix_refused": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::contract::witness_empty_frame": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_subrange_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_push_len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::result::impl&%0::arrow_Ok_0": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::contract::c1": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::axiom_slice_decreases_to_seq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%0::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%24::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::contract::product": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::lemma_array_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::exec_witness_scalar": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::slice::impl&%0::len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_push_index_same": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::contract::lemma_zero_extent": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::spec_slice_len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::contract::c2": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "alloc::boxed::impl&%15::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%4::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::clone::impls::impl&%10::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::impl&%2::take": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::impl&%0::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::contract::lemma_product_positive": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::array_as_slice": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::exec_witness_empty_frame": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::array_len_matches_n": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%14::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_subrange_decreases": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::contract::witness_scalar": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::checked_cardinality_within_contract": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::last": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%46::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::option::OptionAdditionalFns::arrow_0": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::num::impl&%11::checked_mul": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::lemma_slice_index_decreases": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_push_index_different": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%30::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::raw_ptr::view_reverse_for_eq_sized": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::impl&%0::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::array_view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_update_different": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_index_decreases": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::option::is_none": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::cardinality::CardinalityFailure::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::axiom_spec_slice_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::axiom_array_has_resolved": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::cardinality::checked_cardinality": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::exec_witness_max_one": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::pervasive::strictly_cloned": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::clone::impls::impl&%6::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::new": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::result::ResultAdditionalSpecFns::arrow_Ok_0": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%26::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::push": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::contract::c4": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::axiom_array_decreases_to_seq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::axiom_spec_array_as_slice": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_update_len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::contract::c6": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::checked_cardinality_contract": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::clone::Clone::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::function::axiom_fn_mut_call_requires": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::update": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::axiom_slice_has_resolved": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::lemma_array_index_decreases": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::spec_array_as_slice": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::raw_ptr::ptrs_mut_eq_sized": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::ArrayAdditionalSpecFns::spec_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::axiom_spec_len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::arithmetic::mul::lemma_mul_is_commutative": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::contract::c3": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::cardinality::checked_cardinality_within": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::SliceAdditionalSpecFns::spec_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_new_len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%6::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq_lib::impl&%0::drop_last": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_new_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%2::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::impl&%2::spec_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::arithmetic::mul::lemma_mul_increases": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%16::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::pervasive::cloned": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::contract::lemma_product_monotone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_update_same": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::contract::outcome": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::contract::witness_scalar_zero_limit": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::impl&%2::spec_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::spec_slice_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_ext_equal_deep": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::empty": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::function::axiom_fn_mut_call_ensures": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::option::impl&%0::arrow_0": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::raw_ptr::impl&%3::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "verus_builtin::impl&%7::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::axiom_spec_slice_update": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_ext_equal": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::exec_witness_refusal": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality::contract::lemma_product_step": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::axiom_array_ext_equal": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::option::impl&%6::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::subrange": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "verus_builtin::impl&%9::clone": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_subrange_len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    }
+  },
+  "verification-results": {
+    "encountered-error": true,
+    "encountered-vir-error": false,
+    "success": false,
+    "verified": 8,
+    "errors": 16,
+    "is-verifying-entire-crate": true
+  },
+  "times-ms": {
+    "verus-build": {
+      "profile": "release",
+      "version": "0.2026.09.06.8dea4a2"
+    },
+    "num-threads": 3,
+    "total": 1077,
+    "estimated-cpu-time": 1366,
+    "rust": {
+      "total": 298,
+      "init-and-types": 210,
+      "trait-conflicts": 87,
+      "compile": 0
+    },
+    "verification": {
+      "total": 714,
+      "vir": {
+        "total": 534,
+        "hir": 101,
+        "import": 283,
+        "rust-to-vir": 82
+      }
+    },
+    "total-verify": 454,
+    "total-verify-module-times": [
+      {
+        "module": "contract",
+        "time": 159
+      },
+      {
+        "module": "",
+        "time": 148
+      },
+      {
+        "module": "cardinality",
+        "time": 147
+      }
+    ],
+    "air": {
+      "total": 313,
+      "module-times": [
+        {
+          "module": "contract",
+          "time": 108
+        },
+        {
+          "module": "cardinality",
+          "time": 104
+        },
+        {
+          "module": "",
+          "time": 100
+        }
+      ]
+    },
+    "smt": {
+      "total": 39,
+      "smt-init": 1,
+      "rlimit-init": 2725,
+      "smt-init-module-times": [
+        {
+          "module": "",
+          "time": 0,
+          "time-micros": 514,
+          "rlimit": 826
+        },
+        {
+          "module": "contract",
+          "time": 0,
+          "time-micros": 495,
+          "rlimit": 913
+        },
+        {
+          "module": "cardinality",
+          "time": 0,
+          "time-micros": 288,
+          "rlimit": 986
+        }
+      ],
+      "smt-run": 38,
+      "rlimit-run": 55616,
+      "smt-run-module-times": [
+        {
+          "module": "contract",
+          "time": 18,
+          "time-micros": 18613,
+          "rlimit": 28944,
+          "function-breakdown": [
+            {
+              "function": "cardinality::contract::witness_scalar",
+              "mode:": "proof",
+              "time": 0,
+              "time-micros": 969,
+              "rlimit": 2546,
+              "success": true
+            },
+            {
+              "function": "cardinality::contract::witness_matrix",
+              "mode:": "proof",
+              "time": 1,
+              "time-micros": 1319,
+              "rlimit": 3000,
+              "success": false
+            },
+            {
+              "function": "cardinality::contract::product",
+              "mode:": "spec",
+              "time": 2,
+              "time-micros": 2820,
+              "rlimit": 3000,
+              "success": false
+            },
+            {
+              "function": "cardinality::contract::lemma_product_positive",
+              "mode:": "proof",
+              "time": 1,
+              "time-micros": 1140,
+              "rlimit": 3000,
+              "success": false
+            },
+            {
+              "function": "cardinality::contract::witness_matrix_refused",
+              "mode:": "proof",
+              "time": 1,
+              "time-micros": 1009,
+              "rlimit": 3000,
+              "success": false
+            },
+            {
+              "function": "cardinality::contract::witness_empty_frame",
+              "mode:": "proof",
+              "time": 1,
+              "time-micros": 1064,
+              "rlimit": 3000,
+              "success": false
+            },
+            {
+              "function": "cardinality::contract::lemma_zero_extent",
+              "mode:": "proof",
+              "time": 6,
+              "time-micros": 6911,
+              "rlimit": 3000,
+              "success": false
+            },
+            {
+              "function": "cardinality::contract::lemma_product_monotone",
+              "mode:": "proof",
+              "time": 0,
+              "time-micros": 988,
+              "rlimit": 3000,
+              "success": false
+            },
+            {
+              "function": "cardinality::contract::witness_scalar_zero_limit",
+              "mode:": "proof",
+              "time": 1,
+              "time-micros": 1017,
+              "rlimit": 2237,
+              "success": true
+            },
+            {
+              "function": "cardinality::contract::lemma_usize_width",
+              "mode:": "proof",
+              "time": 0,
+              "time-micros": 145,
+              "rlimit": 161,
+              "success": true
+            },
+            {
+              "function": "cardinality::contract::lemma_product_step",
+              "mode:": "proof",
+              "time": 1,
+              "time-micros": 1227,
+              "rlimit": 3000,
+              "success": false
+            }
+          ]
+        },
+        {
+          "module": "",
+          "time": 13,
+          "time-micros": 13887,
+          "rlimit": 16815,
+          "function-breakdown": [
+            {
+              "function": "cardinality::witness_width",
+              "mode:": "proof",
+              "time": 0,
+              "time-micros": 215,
+              "rlimit": 221,
+              "success": true
+            },
+            {
+              "function": "cardinality::checked_cardinality_within_contract",
+              "mode:": "exec",
+              "time": 1,
+              "time-micros": 1402,
+              "rlimit": 841,
+              "success": true
+            },
+            {
+              "function": "cardinality::checked_cardinality_contract",
+              "mode:": "exec",
+              "time": 0,
+              "time-micros": 538,
+              "rlimit": 753,
+              "success": true
+            },
+            {
+              "function": "cardinality::exec_witness_scalar",
+              "mode:": "exec",
+              "time": 1,
+              "time-micros": 1503,
+              "rlimit": 3000,
+              "success": false
+            },
+            {
+              "function": "cardinality::exec_witness_matrix",
+              "mode:": "exec",
+              "time": 1,
+              "time-micros": 1158,
+              "rlimit": 3000,
+              "success": false
+            },
+            {
+              "function": "cardinality::exec_witness_refusal",
+              "mode:": "exec",
+              "time": 1,
+              "time-micros": 1038,
+              "rlimit": 3000,
+              "success": false
+            },
+            {
+              "function": "cardinality::exec_witness_empty_frame",
+              "mode:": "exec",
+              "time": 6,
+              "time-micros": 6971,
+              "rlimit": 3000,
+              "success": false
+            },
+            {
+              "function": "cardinality::exec_witness_max_one",
+              "mode:": "exec",
+              "time": 1,
+              "time-micros": 1059,
+              "rlimit": 3000,
+              "success": false
+            }
+          ]
+        },
+        {
+          "module": "cardinality",
+          "time": 6,
+          "time-micros": 6104,
+          "rlimit": 9857,
+          "function-breakdown": [
+            {
+              "function": "cardinality::cardinality::CardinalityFailure::clone",
+              "mode:": "exec",
+              "time": 0,
+              "time-micros": 590,
+              "rlimit": 2,
+              "success": true
+            },
+            {
+              "function": "cardinality::cardinality::checked_cardinality_within",
+              "mode:": "exec",
+              "time": 5,
+              "time-micros": 5198,
+              "rlimit": 9000,
+              "success": false
+            },
+            {
+              "function": "cardinality::cardinality::checked_cardinality",
+              "mode:": "exec",
+              "time": 0,
+              "time-micros": 315,
+              "rlimit": 855,
+              "success": true
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "verus": {
+    "profile": "release",
+    "version": "0.2026.09.06.8dea4a2",
+    "platform": {
+      "os": "linux",
+      "arch": "x86_64"
+    },
+    "toolchain": "1.98.0-x86_64-unknown-linux-gnu (overridden by environment variable RUSTUP_TOOLCHAIN)",
+    "commit": "8dea4a2196ebf99449fe2f141a2fb30acae3f17c"
+  }
+}
+Verus proofs failed (exit 1).
+Binary: <repo>/.verus/0.2026.09.06.8dea4a2/verus/verus
+Proof file: crates/combobulate-kernel/verus/cardinality.rs
+Toolchain: 1.98.0-x86_64-unknown-linux-gnu

@@ -1,0 +1,160 @@
+"""Require the acceptance transcription to decide the frozen budgets honestly.
+
+The fixtures are raw shapes the hosted jobs produce: one wrapper record per
+run, the verifier log beside it, and one metadata document. The positive cases
+reach ``pass`` and satisfy the measurement schema. Each negative case changes
+one fact, whether a wall time, a timeout, a cover or a missing harness, and
+requires the outcome to move rather than be rounded up to a pass.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from jsonschema import validate
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+
+FIXTURES = SCRIPTS / "tests/fixtures/formal_measurements"
+SCHEMA = SCRIPTS.parent / "spec/measurement-record.schema.json"
+DATE = "2026-12-11"
+PASS_HARNESS = ("ac02-zero_extent_wins.json", "ac02-zero_extent_wins.log")
+COVER_HARNESS = ("ac02-unsatisfied_cover.json", "ac02-unsatisfied_cover.log")
+
+
+def measurement():
+    """Load the transcription script by path, as the uv script it is."""
+    spec = importlib.util.spec_from_file_location(
+        "formal_measurement", SCRIPTS / "formal_measurement.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["formal_measurement"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def metadata() -> dict:
+    """Return the fixture metadata."""
+    return json.loads((FIXTURES / "metadata.json").read_text(encoding="utf-8"))
+
+
+class RawDirectory:
+    """A temporary raw directory holding selected fixture files."""
+
+    def __init__(self, *names: str) -> None:
+        self._directory = tempfile.TemporaryDirectory()
+        self.path = Path(self._directory.name)
+        for name in ("metadata.json", *names):
+            shutil.copy(FIXTURES / name, self.path / name)
+
+    def replace(self, name: str, **changes: object) -> "RawDirectory":
+        """Change fields of one copied wrapper record, returning self."""
+        document = json.loads((self.path / name).read_text(encoding="utf-8"))
+        document.update(changes)
+        (self.path / name).write_text(json.dumps(document, indent=2), encoding="utf-8")
+        return self
+
+    def __enter__(self) -> "RawDirectory":
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self._directory.cleanup()
+
+
+class Ac01Tests(unittest.TestCase):
+    """AC-01's outcome follows the wall, rlimit and memory budgets."""
+
+    def test_a_within_budget_run_passes_and_validates(self) -> None:
+        """The fixture's 2.5 s, 201,029 rlimit and 150 MiB are within budget."""
+        with RawDirectory("ac01.json", "ac01.log") as raw:
+            record = measurement().ac01_record(raw.path, metadata(), DATE)
+        validate(record, json.loads(SCHEMA.read_text(encoding="utf-8")))
+        self.assertEqual(record["outcome"], "pass")
+        self.assertEqual(record["control_ids"], ["AC-01"])
+        self.assertEqual(
+            {workload["id"] for workload in record["workloads"]},
+            {
+                "verus-wall",
+                "verus-rlimit-max-function",
+                "verus-rlimit-total",
+                "verus-memory-peak",
+            },
+        )
+
+    def test_a_wall_overrun_is_a_budget_failure(self) -> None:
+        """11 s exceeds AC-01's 10 s wall threshold."""
+        with RawDirectory("ac01.json", "ac01.log") as raw:
+            raw.replace("ac01.json", wall_seconds=11.0)
+            record = measurement().ac01_record(raw.path, metadata(), DATE)
+        self.assertEqual(record["outcome"], "budget-exceeded")
+
+    def test_a_killed_run_is_resource_exhausted(self) -> None:
+        """A hard timeout is not a pass and not a missing record."""
+        with RawDirectory("ac01.json", "ac01.log") as raw:
+            raw.replace("ac01.json", timed_out=True, exit_code=-9)
+            record = measurement().ac01_record(raw.path, metadata(), DATE)
+        self.assertEqual(record["outcome"], "resource-exhausted")
+
+
+class Ac02Tests(unittest.TestCase):
+    """AC-02's outcome follows the harness and job budgets and the covers."""
+
+    def test_a_verified_harness_passes(self) -> None:
+        """A successful harness with its cover satisfied is a pass."""
+        with RawDirectory(*PASS_HARNESS) as raw:
+            record = measurement().ac02_record(raw.path, metadata(), DATE)
+        validate(record, json.loads(SCHEMA.read_text(encoding="utf-8")))
+        self.assertEqual(record["outcome"], "pass")
+        self.assertIn(
+            "kani-zero_extent_wins",
+            {workload["id"] for workload in record["workloads"]},
+        )
+
+    def test_an_unsatisfied_cover_fails(self) -> None:
+        """A harness that passes while a cover is unsatisfied does not pass."""
+        with RawDirectory(*PASS_HARNESS, *COVER_HARNESS) as raw:
+            record = measurement().ac02_record(raw.path, metadata(), DATE)
+        self.assertEqual(record["outcome"], "fail")
+
+    def test_a_harness_overrun_is_a_budget_failure(self) -> None:
+        """A harness above 10 s fails the budget even when it verified."""
+        import re
+
+        with RawDirectory(*PASS_HARNESS) as raw:
+            log = raw.path / PASS_HARNESS[1]
+            log.write_text(
+                re.sub(
+                    r"Verification Time: [0-9.]+s",
+                    "Verification Time: 30s",
+                    log.read_text(encoding="utf-8"),
+                ),
+                encoding="utf-8",
+            )
+            record = measurement().ac02_record(raw.path, metadata(), DATE)
+        self.assertEqual(record["outcome"], "budget-exceeded")
+
+    def test_a_missing_harness_record_is_missing(self) -> None:
+        """No harness record is ``missing``, which is distinct from a failure."""
+        with RawDirectory() as raw:
+            record = measurement().ac02_record(raw.path, metadata(), DATE)
+        self.assertEqual(record["outcome"], "missing")
+
+    def test_a_job_overrun_is_a_budget_failure(self) -> None:
+        """A job above 100 s fails even when every harness passed."""
+        with RawDirectory(*PASS_HARNESS) as raw:
+            over = metadata()
+            over["job_seconds"] = 101
+            record = measurement().ac02_record(raw.path, over, DATE)
+        self.assertEqual(record["outcome"], "budget-exceeded")
+
+
+if __name__ == "__main__":
+    unittest.main()
