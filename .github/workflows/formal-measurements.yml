@@ -94,6 +94,12 @@ jobs:
         run: |
           set -euo pipefail
           version="$(cat tools/verus/VERSION)"
+          # The direct binary needs the Rust toolchain that Verus pins; the
+          # package-runner helper installs it, and this step does so explicitly
+          # outside the measured region.
+          toolchain="$("$PWD/.verus/${version}/verus/verus" --version |
+            sed -n 's/^  Toolchain: \([^ ]*\).*/\1/p')"
+          rustup toolchain install "$toolchain" --profile minimal
           # The control's timed region is the Verus invocation, as calibrated
           # on the probe: the pinned binary directly, not a package-runner
           # helper whose own startup is not part of the proof.
@@ -194,7 +200,7 @@ jobs:
           start="$(date +%s)"
           for harness in zero_extent_wins scalar_is_one single_extent_is_identity \
             overflow_witnesses add_i64_into_cross_check; do
-            cargo-kani kani --only-codegen --harness "verification::${harness}" --exact \
+            cargo-kani kani --only-codegen --harness "verification::${harness}" --exact --verbose \
               > /dev/null 2>&1
             uv run --script ../../../scripts/measure_command.py \
               --record "../../../formal-raw/ac02-${harness}.json" \
