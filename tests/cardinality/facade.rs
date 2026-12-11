@@ -47,12 +47,10 @@ fn the_public_count_is_bounded_by_i64(#[case] shape: &[usize], #[case] expected:
             );
             // The variant is `#[non_exhaustive]`, so an external consumer
             // destructures it with `..` and reads the rank it published.
-            match failure {
-                Failure::CountTooLarge { rank, .. } => {
-                    assert_eq!(rank, shape.len(), "the refusal must name the shape's rank")
-                }
-                _ => panic!("an unrepresentable count must be CountTooLarge"),
-            }
+            let Failure::CountTooLarge { rank, .. } = failure else {
+                panic!("an unrepresentable count must be CountTooLarge");
+            };
+            assert_eq!(rank, shape.len(), "the refusal must name the shape's rank");
         }
     }
 }

@@ -94,19 +94,19 @@ jobs:
         run: |
           set -euo pipefail
           version="$(cat tools/verus/VERSION)"
-          ref="$(awk '/^ref:/ { print $2 }' tools/rust-prover-tools/REF)"
+          # The control's timed region is the Verus invocation, as calibrated
+          # on the probe: the pinned binary directly, not a package-runner
+          # helper whose own startup is not part of the proof.
           uv run --script scripts/measure_command.py \
             --record formal-raw/ac01.json \
             --log formal-raw/ac01.log \
             --timeout 30 \
-            -- uv tool run --from "git+https://github.com/leynos/rust-prover-tools@${ref}" prover-tools \
-              verus run --repo-root . \
-              --proof-file crates/combobulate-kernel/verus/cardinality.rs \
-              --verus-bin "$PWD/.verus/${version}/verus" \
-              --extra-arg=--crate-type=lib \
-              --extra-arg=--edition=2024 \
-              --extra-arg=--output-json \
-              --extra-arg=--time-expanded
+            -- "$PWD/.verus/${version}/verus/verus" \
+              --crate-type=lib \
+              --edition=2024 \
+              --output-json \
+              --time-expanded \
+              crates/combobulate-kernel/verus/cardinality.rs
       - name: Transcribe the AC-01 record
         run: |
           set -euo pipefail
@@ -184,22 +184,21 @@ jobs:
               json.dumps(metadata, indent=2) + '\n', encoding='utf-8'
           )
           PY
-      - name: Warm the Kani subject once, outside the measured region
-        # `cargo-kani` has no `build` subcommand. A cheap harness run compiles
-        # the subject and its dependencies so the measured loop pays only for
-        # each selection's reachability rebuild. Its output is discarded: the
-        # measured record comes from the per-harness runs below.
-        working-directory: tools/verifier-fixtures/kani-kernel
-        run: cargo-kani kani --harness verification::scalar_is_one --exact > /dev/null 2>&1
       - name: Measure each harness alone
+        # AC-02 measures the verification, not the reachability rebuild: codegen
+        # each selection first, outside the measured region, so the recorded
+        # process-tree peak is CBMC and the driver rather than rustc.
+        working-directory: tools/verifier-fixtures/kani-kernel
         run: |
           set -euo pipefail
           start="$(date +%s)"
           for harness in zero_extent_wins scalar_is_one single_extent_is_identity \
             overflow_witnesses add_i64_into_cross_check; do
-            uv run --script scripts/measure_command.py \
-              --record "formal-raw/ac02-${harness}.json" \
-              --log "formal-raw/ac02-${harness}.log" \
+            cargo-kani kani --only-codegen --harness "verification::${harness}" --exact \
+              > /dev/null 2>&1
+            uv run --script ../../../scripts/measure_command.py \
+              --record "../../../formal-raw/ac02-${harness}.json" \
+              --log "../../../formal-raw/ac02-${harness}.log" \
               --timeout 30 \
               -- cargo-kani kani --harness "verification::${harness}" --exact --verbose || true
           done
@@ -207,7 +206,7 @@ jobs:
           python3 - "$((end - start))" <<'PY'
           import json, sys
           from pathlib import Path
-          path = Path('formal-raw/metadata.json')
+          path = Path('../../../formal-raw/metadata.json')
           metadata = json.loads(path.read_text())
           metadata['job_seconds'] = int(sys.argv[1])
           path.write_text(json.dumps(metadata, indent=2) + '\n')
