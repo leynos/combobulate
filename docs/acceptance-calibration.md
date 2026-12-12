@@ -100,11 +100,6 @@ than tightening them.
 | Control | Measurement (median)                                                                                                        | Threshold                                                                                        |
 | ------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `AC-01` | Verus: 1.64 s wall; max per-function rlimit 146,824; peak 201.8 MiB                                                         | rlimit 300,000 per function; 10 s wall (30 s hard timeout); 320 MiB                              |
-The `AC-02` probe used `systemd-run --user`, which reports the process tree's
-aggregate peak. The hosted acceptance job substitutes GNU time's maximum
-resident set; ADR-0008's 2026-12-12 amendment records the difference and the
-plan records the owner gate OD-9.
-
 | `AC-02` | Kani structural harnesses: 0.28 s and 1.01 s; peak 54.0 MiB                                                                 | 10 s per harness; 100 s per job; 128 MiB                                                         |
 | `AC-08` | Verus direct invocation on the hosted runner: median 13.174 s wall; max per-function rlimit 201,029; median peak 592.76 MiB | rlimit 300,000 per function; 27 s wall (30 s hard timeout); 896 MiB                              |
 | `AC-03` | Not calibrated: static admission does not exist yet                                                                         | One-sided 95% upper bound of the rebuild ratio at most 1.25 (design target)                      |
@@ -114,6 +109,11 @@ plan records the owner gate OD-9.
 | `AC-07` | Pre-DL-03 `build-test` p90 over 20 attempts: 220 s (workload `ci-build-test`)                                               | Every required job succeeds; longest required-job p90 within 20 minutes; timeout is 20 minutes   |
 
 _Table 2: Calibrated measurements and registered thresholds._
+
+The `AC-02` probe used `systemd-run --user`, which reports the process tree's
+aggregate peak. The hosted acceptance job substitutes GNU time's maximum
+resident set; ADR-0008's 2026-12-12 amendment records the difference and the
+plan records the owner gate OD-9.
 
 ## Findings
 
