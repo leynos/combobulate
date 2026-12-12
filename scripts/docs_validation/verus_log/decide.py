@@ -200,14 +200,20 @@ def _control_failed(log: VerusLog, name: str) -> bool:
 
 
 def _control_diagnostic(log: VerusLog, control: Control) -> bool:
-    """Return whether a diagnostic names the obligation the control declares.
+    """Return whether a postcondition diagnostic names the declared obligation.
 
     The declared text is the clause source line, so a control that fails a
     different obligation of the same function is not the rejection the
-    manifest describes. The diagnostic's source excerpt is part of each error
-    block precisely so this binding has something to read.
+    manifest describes. The block's first line must also be the postcondition
+    diagnostic the plan admits: an assertion, precondition or invariant that
+    happens to mention the clause is a different failure kind and must not
+    count.
     """
-    return any(control.expected_failure in error for error in log.errors)
+    return any(
+        error.startswith(syntax.POSTCONDITION)
+        and control.expected_failure in error
+        for error in log.errors
+    )
 
 
 def _named_result(log: VerusLog, name: str) -> FunctionResult | None:

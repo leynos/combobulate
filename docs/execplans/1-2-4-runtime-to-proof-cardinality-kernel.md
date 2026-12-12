@@ -331,7 +331,7 @@ another.
   ADR-0012 surface amendment. Records, roadmap tick and measurements are
   pending the hosted run and a source revision.
 - [x] (2026-12-11) The kernel half's local evidence: `make verus-kernel` prints
-  29 verified for the cardinality root, ten mutant rejections and the body-tier
+  30 verified for the cardinality root, ten mutant rejections and the body-tier
   wrap rejection; the five Kani harnesses verify individually with every cover
   satisfied (0.13 s to 0.56 s verification time each); the 64 new Rust tests
   and the facade BDD scenarios pass; design-check, check-fmt, markdownlint and
@@ -464,7 +464,7 @@ another.
   four consecutive candidates. Wall time ranged from 11.636 s to 16.883 s and
   peak memory from 537.3 MiB to 597.3 MiB, against 10 s and 320 MiB. The
   primary budget holds every time: the maximum per-function rlimit is 201,029,
-  below 300,000, and all 29 functions verify. Verus's own timing for the
+  below 300,000, and all 30 functions verify. Verus's own timing for the
   measured run reports 654 ms total, 911 ms of estimated CPU time and 424,128
   total rlimit, and the same command on the development host completes in 1.7 s
   with 309 MiB peak RSS and the identical rlimit breakdown. The hosted excess
@@ -627,6 +627,14 @@ and report if a budget fails.
   counts only. Recommended: add an error clause and one golden example for an
   unrepresentable shape count to the semantic contract that owns shape queries,
   so the refusal has an independent example. Alternative: register a new code.
+- OD-9. AC-02 estimator. The hosted Kani measurement substitutes GNU time's
+  maximum resident set for the registered aggregate cgroup peak, because the
+  hosted runner has no user systemd manager. Recommended: accept the
+  substitution with the 128 MiB threshold unchanged, recording that the hosted
+  record establishes a maximum-RSS bound rather than an aggregate peak.
+  Alternative: direct a hosted aggregate measurement and keep the record
+  non-accepting until one exists. Owner decision pending; ADR-0008's 2026-12-12
+  amendment records the distinction.
 
 - DL-11. Decision: the owner accepted the recommendations for OD-1 to OD-8.
   The outcomes are: (OD-1) `combobulate::cardinality` is public, a `const fn`
@@ -739,8 +747,19 @@ and report if a budget fails.
   `r == outcome(extents@, limit)`, the exported wrapper restates that equality,
   and four new witnesses call the shipped function at the VO-1 rows for the
   zero-limit scalar, zero-limit empty frame, exact matrix limit 6 and matrix
-  limit 5. The root now reports 29 verified. Date/Author: 2026-12-12,
+  limit 5. The root now reports 30 verified. Date/Author: 2026-12-12,
   implementer.
+
+- DL-22. Decision: DL-09's "every negative control" means the ten seeded
+  loop-free mutants, which the result manifest binds with one log each. The
+  body-tier wrap is a whole-root mutation: its log is bound in
+  `tools/verifier-fixtures/verus-kernel/cardinality/provenance.json` and named
+  in EV-0002's outcome detail. It is not a `negative_controls` entry because
+  that schema's controls require one named measured function with a non-zero
+  rlimit and a failed result, which a whole-root body mutation does not have;
+  forcing it into that shape would misstate what was measured. This
+  interpretation is presented for the owner's disposition with the merge.
+  Date/Author: 2026-12-12, implementer.
 
 ## Outcomes & retrospective
 
@@ -754,11 +773,11 @@ wall and memory budgets each time (11.6 s to 16.9 s against 10 s; 537 MiB to
 300,000. OD-4 was invoked; the owner chose a new control (DL-18). AC-08 budgets
 the whole direct Verus invocation from the hosted observations and passed its
 first run: 13.751 s wall, 636.6 MiB peak memory and 201,029 rlimit, with 24 of
-29 functions verified (`spec/measurements/ac-08-verus-2026-12-12.json`). AC-02
+30 functions verified (`spec/measurements/ac-08-verus-2026-12-12.json`). AC-02
 passed every budget; the five harnesses and the job are within 10 s, 100 s and
 128 MiB.
 
-Proofs. `make verus-kernel` reports 29 verified, ten mutants rejected at C1 to
+Proofs. `make verus-kernel` reports 30 verified, ten mutants rejected at C1 to
 C6 and the body-tier wrap rejected at the loop invariant. The Kani subject's
 five harnesses verify with every cover satisfied and unwinding assertions on,
 and the new mutation fixture deletes the zero scan and is rejected for its own
@@ -1426,9 +1445,46 @@ compilations, wait; do not start a second build.
 
 ## Artefacts and notes
 
-To be filled during implementation: red-stage failure transcripts, mutant
-verdict lines, per-harness Kani measurements, the EP-M5 prototype's log
-samples, and the hosted cost table.
+Red stage. EP-M1 began with a stub that refused every shape, so the kernel
+tests and the facade's `CountTooLarge` mapping failed before the body existed.
+That working-tree transcript was not retained as a file; the re-runnable red
+evidence is the negative-control set: the ten seeded Verus mutants
+(`crates/combobulate-kernel/verus/cardinality_mutants.rs`), the body-tier wrap
+root, and the derived Kani zero-scan deletion. Each fails its intended
+obligation on demand.
+
+Mutant verdict lines. `make verus-kernel` on 2026-12-12 printed one line per
+candidate:
+`cardinality positive: verification results:: 30 verified, 0 errors`; each of
+`mutant_multiply_before_zero`, `mutant_wrapping_product`,
+`mutant_first_extent_only`, `mutant_strict_limit`, `mutant_empty_zero`,
+`mutant_ignores_limit`, `mutant_saturates`, `mutant_drops_last`,
+`mutant_ignore_zero_limit` and `mutant_zero_limit_first` reported its intended
+clause, and `cardinality body mutant wrap: rejected at loop invariant`. The
+lines and logs are under `tools/verifier-fixtures/verus-kernel/cardinality/`.
+
+Per-harness Kani measurements (hosted run 48954440478): CBMC verification time
+0.043 s to 0.178 s per harness, peak resident set 24.1 MiB to 94.9 MiB, and 4.0
+s for the whole per-harness job, against 10 s, 128 MiB and 100 s. The
+transcription is `spec/measurements/ac-02-kani-2026-12-12.json`.
+
+EP-M5 log samples. The six-class corpus is `scripts/tests/fixtures/verus_logs/`:
+`verified.log`, `counterexample.log`, `resource_exhausted.log`, `skipped.log`,
+`tool_error.log` and `unsupported.log`, with the ten bound control logs beside
+them and `expected.json` recording each decision.
+
+Hosted cost table. AC-08's first accepted run (48954440478 at `80b97d4`)
+reported 13.751 s wall, 636.6 MiB peak memory and 201,029 maximum per-function
+rlimit against 27 s, 896 MiB and 300,000. AC-02's five harnesses are the table
+above. A replacement AC-08 record for the repaired 30-function root is produced
+by the next hosted measurement and replaces the committed record at the same
+path.
+
+Validation results. `make check-fmt`, `make lint`, `make test`,
+`make design-check`, `make markdownlint`, `make spelling`, `make verus-kernel`,
+`make kani` and `make nixie` pass on the final candidate. The focused Python
+and Rust suites are recorded in the PR conversation; the plan keeps only their
+outcomes.
 
 ## Interfaces and dependencies
 

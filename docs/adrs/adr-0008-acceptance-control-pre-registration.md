@@ -176,18 +176,28 @@ thresholds, and the calibration record that supports them. A change to
 rule stated above.
 
 2026-12-12: `AC-02`'s measurement tool is amended to the hosted job's
-instrumentation, and its threshold, metric, estimand and decision rule are
-unchanged.
+instrumentation. The threshold is unchanged; the estimator is not.
 
-Reason: the registered tool named `systemd-run`, which reports the process
-tree's peak from cgroup v2, but the hosted runner has no user systemd manager
-and the job could not invoke it. The job measures each harness under
-`/usr/bin/time -v`. Its `Maximum resident set size` is the `ru_maxrss` of the
-waited child, which includes the resident set of every descendant the child
-waits for, and the wrapper records the cgroup's `memory.peak` beside it as a
-secondary observation. The observed per-harness peaks of 24.1 MiB to 95.0 MiB
-are below the unchanged 128 MiB ceiling, and the control's calibration remains
-the development-host probe recorded in `spec/calibration/verifier-probe.json`.
+Reason: the registered tool named `systemd-run`, whose cgroup v2 `memory.peak`
+is the aggregate peak of the whole process tree, but the hosted runner has no
+user systemd manager and the job could not invoke it. The job measures each
+harness under `/usr/bin/time -v`, whose `Maximum resident set size` is the
+`ru_maxrss` of the waited child: the largest resident set reached by any
+process the child waits for, not the sum of concurrent processes. Those are
+different quantities. The wrapper also records the job cgroup's `memory.peak`
+beside it, but that cgroup is shared with the runner and is not the per-harness
+aggregate.
+
+The replacement estimator's observed per-harness values are 24.2 MiB to 94.9
+MiB against the unchanged 128 MiB ceiling. The control's calibration remains
+the development-host probe in `spec/calibration/verifier-probe.json`, which
+used the aggregate cgroup quantity.
+
+Owner disposition: this amendment is presented for the owner's decision. It
+changes what the hosted AC-02 record establishes, so the record is not a
+substitute for the registered aggregate metric until the owner accepts the
+estimator substitution or directs a hosted aggregate measurement. The plan
+records this as decision OD-9.
 
 What this amendment does not change: `AC-02`'s thresholds, its calibration, its
 environment, its requirement that every harness runs alone with unwinding

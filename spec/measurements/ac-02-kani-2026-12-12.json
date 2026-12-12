@@ -13,7 +13,7 @@
   },
   "hardware": {
     "class": "github-hosted-runner",
-    "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+    "cpu_model": "AMD EPYC 9V45 96-Core Processor",
     "cores": 2,
     "threads": 4,
     "vcpus": 4,
@@ -39,9 +39,9 @@
       "metric": "harness time",
       "unit": "s",
       "samples": [
-        0.30018303
+        0.17824002
       ],
-      "median": 0.30018303
+      "median": 0.17824002
     },
     {
       "id": "kani-add_i64_into_cross_check-memory",
@@ -50,9 +50,9 @@
       "metric": "peak memory",
       "unit": "MiB",
       "samples": [
-        24.438
+        24.082
       ],
-      "median": 24.438
+      "median": 24.082
     },
     {
       "id": "kani-overflow_witnesses",
@@ -61,9 +61,9 @@
       "metric": "harness time",
       "unit": "s",
       "samples": [
-        0.122626185
+        0.06774422
       ],
-      "median": 0.122626185
+      "median": 0.06774422
     },
     {
       "id": "kani-overflow_witnesses-memory",
@@ -72,9 +72,9 @@
       "metric": "peak memory",
       "unit": "MiB",
       "samples": [
-        24.191
+        24.227
       ],
-      "median": 24.191
+      "median": 24.227
     },
     {
       "id": "kani-scalar_is_one",
@@ -83,9 +83,9 @@
       "metric": "harness time",
       "unit": "s",
       "samples": [
-        0.07221691
+        0.042634334
       ],
-      "median": 0.07221691
+      "median": 0.042634334
     },
     {
       "id": "kani-scalar_is_one-memory",
@@ -94,9 +94,9 @@
       "metric": "peak memory",
       "unit": "MiB",
       "samples": [
-        24.266
+        24.512
       ],
-      "median": 24.266
+      "median": 24.512
     },
     {
       "id": "kani-single_extent_is_identity",
@@ -105,9 +105,9 @@
       "metric": "harness time",
       "unit": "s",
       "samples": [
-        0.12646745
+        0.08175969
       ],
-      "median": 0.12646745
+      "median": 0.08175969
     },
     {
       "id": "kani-single_extent_is_identity-memory",
@@ -116,9 +116,9 @@
       "metric": "peak memory",
       "unit": "MiB",
       "samples": [
-        24.223
+        24.41
       ],
-      "median": 24.223
+      "median": 24.41
     },
     {
       "id": "kani-zero_extent_wins",
@@ -127,9 +127,9 @@
       "metric": "harness time",
       "unit": "s",
       "samples": [
-        0.20571497
+        0.11041434
       ],
-      "median": 0.20571497
+      "median": 0.11041434
     },
     {
       "id": "kani-zero_extent_wins-memory",
@@ -138,9 +138,9 @@
       "metric": "peak memory",
       "unit": "MiB",
       "samples": [
-        94.891
+        94.934
       ],
-      "median": 94.891
+      "median": 94.934
     },
     {
       "id": "kani-job",
@@ -149,9 +149,9 @@
       "metric": "wall time",
       "unit": "s",
       "samples": [
-        4.0
+        3.0
       ],
-      "median": 4.0
+      "median": 3.0
     }
   ]
 }

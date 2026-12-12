@@ -3,7 +3,7 @@
   "description": "The cardinality proof: positive root, executed witnesses and ten seeded mutant controls.",
   "positive": {
     "path": "scripts/tests/fixtures/verus_logs/verified.log",
-    "sha256": "0ab855c218c9f0f8c289f62916f4dfbf678f2919b30ce05d75a78477bd8a5202"
+    "sha256": "a80e1e754cf8a174b883597c2caac14fba652505a6ee941abee869d01e3c6dc6"
   },
   "witnesses": [
     {
@@ -122,7 +122,7 @@
     },
     {
       "path": "crates/combobulate-kernel/verus/cardinality.rs",
-      "sha256": "af7523ba7c901581125f69d117968c67a53e1a7c81e81f57473e4b4ecaee07c3"
+      "sha256": "7c0ded2b61be9ef5b7773b34ae75716adaa9c3ddea7b3344a5c6517f78eb3b7a"
     },
     {
       "path": "crates/combobulate-kernel/verus/cardinality_mutants.rs",

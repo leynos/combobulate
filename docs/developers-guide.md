@@ -1556,7 +1556,7 @@ where:
 | `tools/calibration/cardinality-probe/verus/cardinality.rs`     | `make verus`        | 8 functions verified, 0 errors                                      |
 | `tools/verifier-fixtures/verus-wiring-probe` (4 Verus wirings) | `make verus`        | Macro, attributes and single-root qualify; companion is refused     |
 | `crates/combobulate-kernel/verus/elementwise_add.rs`           | `make verus-kernel` | 20 verified, 0 errors; five mutants and `wrap` rejected             |
-| `crates/combobulate-kernel/verus/cardinality.rs`               | `make verus-kernel` | 29 verified, 0 errors; ten mutants and `wrap` rejected              |
+| `crates/combobulate-kernel/verus/cardinality.rs`               | `make verus-kernel` | 30 verified, 0 errors; ten mutants and `wrap` rejected              |
 
 `.github/workflows/formal.yml` runs all of them on a pull request that touches
 them and weekly. The ordinary commit gates do not install or execute a
@@ -1724,7 +1724,7 @@ wrapper's postcondition.
 
 The cardinality entry in `scripts/verus_kernel_table.py` runs the same three
 tiers. `verus/cardinality.rs` includes `src/cardinality.rs` by `#[path]` and
-must report exactly its pinned `29 verified, 0 errors`;
+must report exactly its pinned `30 verified, 0 errors`;
 `verus/cardinality_mutants.rs` states C1 to C6 for ten loop-free wrong bodies,
 each run alone with `--verify-root --verify-function=<name>`; and a body-tier
 `wrap` mutant replaces the checked product with a wrapping one and must fail

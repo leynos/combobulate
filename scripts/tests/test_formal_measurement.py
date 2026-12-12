@@ -30,14 +30,16 @@ PASS_HARNESS = ("ac02-zero_extent_wins.json", "ac02-zero_extent_wins.log")
 COVER_HARNESS = ("ac02-unsatisfied_cover.json", "ac02-unsatisfied_cover.log")
 
 
-def measurement():
-    """Load the transcription script by path, as the uv script it is."""
+def measurement(manifest: str = "harness-manifest.json"):
+    """Load the transcription script with a fixture harness manifest."""
     spec = importlib.util.spec_from_file_location(
         "formal_measurement", SCRIPTS / "formal_measurement.py"
     )
     module = importlib.util.module_from_spec(spec)
     sys.modules["formal_measurement"] = module
     spec.loader.exec_module(module)
+    import measurement_model
+    measurement_model.HARNESS_MANIFEST = FIXTURES / manifest
     return module
 
 
@@ -187,17 +189,23 @@ class Ac02Tests(unittest.TestCase):
             record = measurement().ac02_record(raw.path, metadata(), DATE)
         self.assertEqual(record["outcome"], "fail")
 
-    def test_a_missing_cover_declaration_falls_back_to_the_manifest(self) -> None:
-        """A metadata document without covers cannot skip the manifest's set."""
+    def test_a_metadata_subset_of_the_inventory_is_refused(self) -> None:
+        """A metadata list that drops a required harness is not an inventory."""
         data = metadata()
-        data.pop("expected_covers", None)
+        data["expected_harnesses"] = ["zero_extent_wins"]
         with RawDirectory(*PASS_HARNESS) as raw:
-            record = measurement().ac02_record(raw.path, data, DATE)
-        self.assertEqual(
-            record["outcome"],
-            "fail",
-            "the manifest's declared covers are not the fixture's cover",
-        )
+            with self.assertRaises(SystemExit):
+                measurement("harness-manifest-cover.json").ac02_record(
+                    raw.path, data, DATE
+                )
+
+    def test_a_metadata_cover_subset_is_refused(self) -> None:
+        """A metadata cover set that drops a manifest cover is refused."""
+        data = metadata()
+        data["expected_covers"] = {"zero_extent_wins": []}
+        with RawDirectory(*PASS_HARNESS) as raw:
+            with self.assertRaises(SystemExit):
+                measurement().ac02_record(raw.path, data, DATE)
 
     def test_a_missing_job_time_is_refused(self) -> None:
         """A per-job budget without a measured job time cannot pass."""
@@ -207,31 +215,32 @@ class Ac02Tests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 measurement().ac02_record(raw.path, data, DATE)
 
-    def test_a_declared_cover_must_be_satisfied(self) -> None:
-        """A declared cover absent from the log fails the harness."""
+    def test_a_manifest_cover_absent_from_the_log_fails(self) -> None:
+        """The manifest's declared cover, not the log's own, is enforced."""
         data = metadata()
-        data["expected_covers"] = {
-            "zero_extent_wins": ["a cover no run reached"]
-        }
+        data.pop("expected_covers", None)
         with RawDirectory(*PASS_HARNESS) as raw:
-            record = measurement().ac02_record(raw.path, data, DATE)
+            record = measurement("harness-manifest-unmet.json").ac02_record(
+                raw.path, data, DATE
+            )
         self.assertEqual(record["outcome"], "fail")
 
     def test_a_missing_harness_record_fails(self) -> None:
         """A raw directory with a subset is missing, not a pass over the subset."""
         with RawDirectory(*PASS_HARNESS) as raw:
-            record = measurement().ac02_record(
-                raw.path,
-                metadata(),
-                DATE,
-                expected_harnesses=["zero_extent_wins", "scalar_is_one"],
+            record = measurement("harness-manifest-cover.json").ac02_record(
+                raw.path, metadata(), DATE
             )
         self.assertEqual(record["outcome"], "missing")
 
     def test_an_unsatisfied_cover_fails(self) -> None:
         """A harness that passes while a cover is unsatisfied does not pass."""
+        data = metadata()
+        data.pop("expected_covers", None)
         with RawDirectory(*PASS_HARNESS, *COVER_HARNESS) as raw:
-            record = measurement().ac02_record(raw.path, metadata(), DATE)
+            record = measurement("harness-manifest-cover.json").ac02_record(
+                raw.path, data, DATE
+            )
         self.assertEqual(record["outcome"], "fail")
 
     def test_a_harness_overrun_is_a_budget_failure(self) -> None:
@@ -287,8 +296,10 @@ class Ac02Tests(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            record = measurement().ac02_record(
-                raw.path, metadata(), DATE, expected_harnesses=["scalar_is_one"]
+            (raw.path / "ac02-zero_extent_wins.json").unlink()
+            (raw.path / "ac02-zero_extent_wins.log").unlink()
+            record = measurement("harness-manifest-scalar.json").ac02_record(
+                raw.path, metadata(), DATE
             )
         self.assertEqual(record["outcome"], "fail")
 
@@ -296,11 +307,8 @@ class Ac02Tests(unittest.TestCase):
         """A missing record must not erase another harness's exhaustion."""
         with RawDirectory(*PASS_HARNESS) as raw:
             raw.replace("ac02-zero_extent_wins.json", timed_out=True)
-            record = measurement().ac02_record(
-                raw.path,
-                metadata(),
-                DATE,
-                expected_harnesses=["zero_extent_wins", "scalar_is_one"],
+            record = measurement("harness-manifest-cover.json").ac02_record(
+                raw.path, metadata(), DATE
             )
         self.assertEqual(record["outcome"], "resource-exhausted")
         self.assertIn(
@@ -314,11 +322,10 @@ class Ac02Tests(unittest.TestCase):
         data = metadata()
         data.pop("expected_harnesses", None)
         names = measurement()._inventory(data)
-        self.assertGreaterEqual(
-            len(names), 5, "the authoritative manifest must supply the inventory"
-        )
-        self.assertIn(
-            "zero_extent_wins", names, "a required kernel harness must be listed"
+        self.assertEqual(
+            names,
+            ["zero_extent_wins"],
+            "the authoritative manifest must supply the inventory",
         )
 
     def test_an_empty_inventory_falls_back_to_the_manifest(self) -> None:
@@ -326,8 +333,10 @@ class Ac02Tests(unittest.TestCase):
         data = metadata()
         data["expected_harnesses"] = []
         names = measurement()._inventory(data)
-        self.assertIn(
-            "scalar_is_one", names, "the manifest must replace an empty list"
+        self.assertEqual(
+            names,
+            ["zero_extent_wins"],
+            "the manifest must replace an empty list",
         )
 
     def test_each_harness_records_its_peak_memory(self) -> None:

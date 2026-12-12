@@ -38,6 +38,9 @@ COUNTEREXAMPLE = (
     "error: invariant not satisfied",
     "error: assertion failed at",
 )
+# The control tier admits only this kind: the plan's seeded mutants must fail
+# a stated postcondition, not an assertion, precondition or invariant.
+POSTCONDITION = "error: postcondition not satisfied"
 
 # A solver budget exhausted, which is not a counterexample. The pinned release
 # prints this per obligation and then aborts.

@@ -64,7 +64,8 @@ kani: ## Run the cardinality probe's, native-workspace, kernel and mutation-cont
 	cd $(KANI_PROBE_DIR) && $(KANI) kani $(KANI_FLAGS)
 	cd $(KANI_WORKSPACE_DIR)/facade && $(KANI) kani $(KANI_FLAGS)
 	cd $(KANI_KERNEL_DIR) && $(KANI) kani $(KANI_FLAGS)
-	@$(PYTHON) scripts/kani_mutation.py --output $(KANI_MUTATION_DIR)/src/cardinality_mutated.rs
+	@$(UV) run --script scripts/kani_mutation.py --output $(KANI_MUTATION_DIR)/src/cardinality_mutated.rs \
+		--harness-output $(KANI_MUTATION_DIR)/src/overflow_witnesses.rs
 	@cd $(KANI_MUTATION_DIR) && \
 		out=$$(mktemp) && \
 		status=0; \

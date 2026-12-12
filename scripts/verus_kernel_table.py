@@ -104,7 +104,7 @@ KERNELS: tuple[KernelProof, ...] = (
         contract=KERNEL / "verus/cardinality_contract.rs",
         production=KERNEL / "src/cardinality.rs",
         observations=OBSERVATIONS / CARDINALITY,
-        positive_verified=29,
+        positive_verified=30,
         mutants={
             "mutant_multiply_before_zero": ("c1", "c3", "c4"),
             "mutant_wrapping_product": ("c2",),

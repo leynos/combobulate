@@ -4,7 +4,7 @@
 
 use combobulate_kernel::cardinality::CardinalityFailure;
 
-pub const fn mutated_cardinality(
+pub const fn mutated_cardinality_within(
     extents: &[usize],
     limit: usize,
 ) -> Result<usize, CardinalityFailure> {
@@ -51,4 +51,11 @@ pub const fn mutated_cardinality(
     } else {
         Ok(acc)
     }
+}
+
+/// The whole-`usize` convenience call over the mutated body.
+pub const fn mutated_cardinality(
+    extents: &[usize],
+) -> Result<usize, CardinalityFailure> {
+    mutated_cardinality_within(extents, usize::MAX)
 }

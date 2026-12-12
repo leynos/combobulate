@@ -216,6 +216,18 @@ class RuleTests(unittest.TestCase):
         )
         self.assertIn((True, REJECTED_OTHERWISE), decision.negative_controls)
 
+    def test_a_control_failing_an_assertion_is_not_rejected(self) -> None:
+        """An assertion that quotes the clause is not a postcondition failure."""
+        text = (CORPUS / "control-multiply_before_zero.log").read_text(
+            encoding="utf-8"
+        ).replace("error: postcondition not satisfied", "error: assertion failed")
+        decision = decide(
+            parse((CORPUS / "verified.log").read_text(encoding="utf-8")),
+            manifest(),
+            {"mutant_multiply_before_zero": parse(text)},
+        )
+        self.assertIn((True, REJECTED_OTHERWISE), decision.negative_controls)
+
     def test_a_control_naming_a_successful_mutant_is_not_rejected(self) -> None:
         """A named mutant that did not fail is not counted as rejected."""
         name = "mutant_ignores_limit"

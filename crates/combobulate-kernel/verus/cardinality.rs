@@ -130,6 +130,16 @@ pub fn exec_witness_scalar() -> (r: Result<usize, CardinalityFailure>)
     r
 }
 
+/// The scalar at its exact limit is one cell.
+pub fn exec_witness_scalar_limit_one() -> (r: Result<usize, CardinalityFailure>)
+    ensures
+        r == Ok(1),
+{
+    let r = checked_cardinality_within(&[], 1);
+    assert(r == Ok(1));
+    r
+}
+
 /// The empty frame is zero cells through the shipped call.
 pub fn exec_witness_empty_frame() -> (r: Result<usize, CardinalityFailure>)
     ensures

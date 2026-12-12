@@ -20,22 +20,5 @@
 mod mutated;
 
 #[cfg(kani)]
-mod verification {
-    //! The control harness over the derived body.
-
-    use super::mutated::mutated_cardinality;
-
-    /// The zero-wins triple from `overflow_witnesses` must fail here.
-    ///
-    /// The message is the contract with `make kani`: the mutation must be
-    /// rejected for this reason, not for an unrelated harness error.
-    #[kani::proof]
-    #[kani::unwind(4)]
-    fn overflow_witnesses() {
-        assert_eq!(
-            mutated_cardinality(&[usize::MAX, usize::MAX, 0], usize::MAX),
-            Ok(0),
-            "the zero extent wins over an overflowing prefix"
-        );
-    }
-}
+#[path = "overflow_witnesses.rs"]
+mod shipped;

@@ -55,8 +55,13 @@ class DerivationTests(unittest.TestCase):
         source = SOURCE.read_text(encoding="utf-8")
         derived = mutation().mutated_body(source)
         self.assertTrue(
-            derived.startswith("pub const fn mutated_cardinality("),
+            derived.startswith("pub const fn mutated_cardinality_within("),
             "the derived body must be renamed rather than shadow the shipped one",
+        )
+        self.assertIn(
+            "pub const fn mutated_cardinality(\n    extents: &[usize],",
+            derived,
+            "the derived body must expose the one-argument convenience call",
         )
         self.assertNotIn(
             "let mut scan", derived, "the zero scan must be the deleted pass"
@@ -95,6 +100,36 @@ class DerivationTests(unittest.TestCase):
             expected,
             "the committed mutation must equal a fresh derivation; run "
             "scripts/kani_mutation.py to regenerate it",
+        )
+
+    def test_the_derived_harness_is_the_shipped_one(self) -> None:
+        """The fixture must run the shipped harness, not a handwritten one."""
+        subject = (
+            SCRIPTS.parent / "tools/verifier-fixtures/kani-kernel/src/lib.rs"
+        ).read_text(encoding="utf-8")
+        derived = mutation().mutated_harness(subject)
+        self.assertIn(
+            "#[kani::proof]", derived, "the derived harness must remain a proof"
+        )
+        self.assertIn(
+            "#[kani::unwind(4)]", derived, "the shipped unwinding bound must survive"
+        )
+        self.assertNotIn(
+            "checked_cardinality(", derived, "the harness must call the mutation"
+        )
+        self.assertEqual(
+            derived.count("mutated_cardinality("),
+            4,
+            "all four shipped witness calls must be rewritten",
+        )
+        committed = (
+            SCRIPTS.parent
+            / "tools/verifier-fixtures/kani-mutation/src/overflow_witnesses.rs"
+        ).read_text(encoding="utf-8")
+        self.assertEqual(
+            committed,
+            mutation().HARNESS_HEADER + derived + "\n",
+            "the committed harness must equal a fresh derivation",
         )
 
     def test_a_source_without_a_closing_brace_is_refused(self) -> None:
