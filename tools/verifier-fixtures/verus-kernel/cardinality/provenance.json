@@ -13,7 +13,7 @@
     "symbol": "combobulate_kernel::cardinality::checked_cardinality",
     "executable": {
       "path": "crates/combobulate-kernel/src/cardinality.rs",
-      "digest": "ast-sha256:e0e1b245f10103e7876313f983e08665cdce9a1c6af9ae5648b89f8e001e7513"
+      "digest": "ast-sha256:c5f0473bf2ab48feb814a3f315f6c11c9f60c167453969331419aee26a8d022c"
     },
     "specification": {
       "path": "crates/combobulate-kernel/verus/cardinality_contract.rs",
@@ -23,7 +23,7 @@
   },
   "source_digests": {
     "crates/combobulate-kernel/verus/cardinality_contract.rs": "ast-sha256:55e446d34a169cc99deb16c428060c082b3228f363cd126977fec28b036245a4",
-    "crates/combobulate-kernel/src/cardinality.rs": "ast-sha256:e0e1b245f10103e7876313f983e08665cdce9a1c6af9ae5648b89f8e001e7513",
+    "crates/combobulate-kernel/src/cardinality.rs": "ast-sha256:c5f0473bf2ab48feb814a3f315f6c11c9f60c167453969331419aee26a8d022c",
     "crates/combobulate-kernel/verus/cardinality.rs": "ast-sha256:43b35472ab7d7d117ffe54ccfc3a12bd1f3292d21c426a8148a30c27cbe7b2c9",
     "crates/combobulate-kernel/verus/cardinality_mutants.rs": "ast-sha256:ac8d445a6adf1e6d56b62a15b0c93597f9ec551854e88205ad12ca8af05901f0",
     "scripts/verus_kernel.py": "ast-sha256:e8c0a12865874f3da7a2688e732e85c66240fe0dc08a7cdf3f6f63929fbcfa06",

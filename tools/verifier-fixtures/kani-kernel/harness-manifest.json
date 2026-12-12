@@ -13,7 +13,7 @@
     },
     {
       "path": "crates/combobulate-kernel/src/cardinality.rs",
-      "sha256": "360f619a6a094349712a4df4a14c1a357b4d1afa5d45f14409525b37c39b42f3"
+      "sha256": "2481945a3909fca85a723a166508239651771bfa61d7363ec85a4211aaba3268"
     },
     {
       "path": "crates/combobulate-kernel/src/elementwise_add.rs",
