@@ -353,10 +353,13 @@ another.
 - [x] (2026-12-12) The owner chose OD-4's new-control route. `AC-08` is
   registered with the hosted direct-invocation calibration, ADR-0008 records
   the amendment, and the measurement workflow transcribes the new control.
-- [ ] Pending: run the hosted `AC-08` measurement, transcribe its record into
-  `spec/measurements/`, then commit the PF01 record, the evidence binding, the
-  task-completion record and the roadmap tick. Delivery itself is already one
-  pull request carrying the kernel commit and the evidence commit (DL-15).
+- [x] (2026-12-12) The hosted `AC-08` measurement passed (13.751 s, 636.6 MiB,
+  201,029 rlimit) and its record is
+  `spec/measurements/ac-08-verus-2026-12-12.json`.
+- [ ] Pending: commit the PF01 record, the evidence binding, the task-completion
+  record and the roadmap tick after that record's commit. Delivery itself is
+  already one pull request carrying the kernel commit and the evidence commit
+  (DL-15).
 - [ ] `EP-M1` Contract, model, witnesses and seeded defects stated; defects
   rejected for their intended clauses before any shipped body exists.
 - [ ] `EP-M2` Shipped body verified by Verus; runtime and constant evaluation
@@ -475,7 +478,9 @@ another.
   48721233438, 48909460426 and 48910982171, artefacts
   `formal-measurements-ac-01` and `formal-measurements-ac-02`. The owner's
   response is the new control `AC-08`, which budgets the same invocation from
-  the hosted observations (DL-18); AC-01 keeps its failed records.
+  the hosted observations (DL-18); AC-01 keeps its failed records. AC-08's
+  first hosted run, 48954440478 at head `80b97d4`, measured 13.751 s wall,
+  636.6 MiB peak memory and 201,029 per-function rlimit, and passed.
 - Observation: the hosted coverage ratchet measured 98.57% on the native-only
   profile against a 100% baseline with a one-point tolerance. The missed
   library lines were the 32-bit `count_limit` arm (unreachable on x86_64), the

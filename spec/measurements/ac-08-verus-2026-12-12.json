@@ -1,0 +1,80 @@
+{
+  "id": "ac-08-verus-2026-12-12",
+  "purpose": "acceptance",
+  "control_ids": [
+    "AC-08"
+  ],
+  "recorded_on": "2026-12-12",
+  "outcome": "pass",
+  "runner_image": "ubuntu-24.04",
+  "runner_metadata": {
+    "image_os": "ubuntu24",
+    "image_version": "20261129.29.1"
+  },
+  "hardware": {
+    "class": "github-hosted-runner",
+    "cpu_model": "AMD EPYC 7763 64-Core Processor",
+    "cores": 2,
+    "threads": 4,
+    "vcpus": 4,
+    "memory_gib": 16,
+    "architecture": "x64",
+    "os_family": "Ubuntu 24.04",
+    "kernel_major": 7
+  },
+  "toolchains": {
+    "rust": "nightly-2026-11-06",
+    "codegen_backend": "LLVM (no Rust dev build in the timed region)",
+    "linker": "mold 2.41.0 (repository pin)",
+    "verus": "0.2026.09.06.8dea4a2 with Z3 4.16.0",
+    "kani": "0.67.0",
+    "python": "3.12.3"
+  },
+  "conditions": "GitHub-hosted runner; one run per candidate; the timed region is the whole Verus invocation; no verification cache.",
+  "workloads": [
+    {
+      "id": "verus-wall",
+      "description": "Wall time of the whole pinned Verus invocation on the cardinality root",
+      "command": "./.verus/0.2026.09.06.8dea4a2/verus/verus --crate-type=lib --edition=2024 --output-json --time-expanded crates/combobulate-kernel/verus/cardinality.rs",
+      "metric": "wall time",
+      "unit": "s",
+      "samples": [
+        13.751
+      ],
+      "median": 13.751
+    },
+    {
+      "id": "verus-rlimit-max-function",
+      "description": "Largest per-function SMT rlimit reported by Verus",
+      "command": "verus --output-json --time-expanded, function-breakdown",
+      "metric": "rlimit",
+      "unit": "rlimit units",
+      "samples": [
+        201029.0
+      ],
+      "median": 201029.0
+    },
+    {
+      "id": "verus-rlimit-total",
+      "description": "Total SMT rlimit reported by Verus",
+      "command": "verus --output-json --time-expanded, smt.rlimit-run",
+      "metric": "rlimit",
+      "unit": "rlimit units",
+      "samples": [
+        424128.0
+      ],
+      "median": 424128.0
+    },
+    {
+      "id": "verus-memory-peak",
+      "description": "Peak resident memory of the Verus process tree",
+      "command": "GNU time -v, Maximum resident set size",
+      "metric": "peak memory",
+      "unit": "MiB",
+      "samples": [
+        636.625
+      ],
+      "median": 636.625
+    }
+  ]
+}
