@@ -114,7 +114,7 @@
       "check": "acceptance-controls",
       "status": "pass",
       "detail": "Typed protocols are complete; measurement records bind known controls, registered dates and the hosted image; calibration evidence is excluded from acceptance verdicts.",
-      "count": 7
+      "count": 8
     },
     {
       "check": "exceptions",

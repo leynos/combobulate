@@ -1,6 +1,6 @@
 name: Formal measurements
 
-# AC-01 and AC-02 are measured on the GitHub-hosted runner named in their
+# AC-08 and AC-02 are measured on the GitHub-hosted runner named in their
 # frozen environment, at a named commit. Dispatch the workflow or add the
 # `measure-formal` label to a pull request; the records are uploaded as
 # artefacts and committed after review.
@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   measure-verus:
-    name: Measure AC-01
+    name: Measure AC-08
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'measure-formal'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -117,12 +117,12 @@ jobs:
           # timed region. This is environment provisioning, not a proof run:
           # the measured invocation still runs the proof exactly once.
           rustup run "$rust_version" rustc --version
-          # The control's timed region is the Verus invocation, as calibrated
-          # on the probe: the pinned binary directly, not a package-runner
-          # helper whose own startup is not part of the proof.
+          # AC-08's timed region is the whole direct Verus invocation,
+          # including process startup. A package-runner helper would measure a
+          # different population and cannot stand in for the pinned binary.
           uv run --script scripts/measure_command.py \
-            --record formal-raw/ac01.json \
-            --log formal-raw/ac01.log \
+            --record formal-raw/ac08.json \
+            --log formal-raw/ac08.log \
             --timeout 30 \
             -- "./.verus/${version}/verus/verus" \
               --crate-type=lib \
@@ -130,7 +130,7 @@ jobs:
               --output-json \
               --time-expanded \
               crates/combobulate-kernel/verus/cardinality.rs
-      - name: Transcribe the AC-01 record
+      - name: Transcribe the AC-08 record
         run: |
           set -euo pipefail
           uv run --script scripts/formal_measurement.py \
@@ -138,7 +138,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: formal-measurements-ac-01
+          name: formal-measurements-ac-08
           path: |
             formal-raw
             formal-records

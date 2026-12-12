@@ -350,11 +350,13 @@ another.
   s) and memory (593.3 MiB) failure. A fourth, 48910982171 at head `d2219c5`,
   measured 11.636 s and 537.3 MiB and produced the committed records under
   `spec/measurements/`.
-- [ ] Pending: the owner's OD-4 choice. After it, transcribe the hosted
-  AC-01/AC-02 records into `spec/measurements/`, then commit the PF01 record,
-  the evidence binding, the task-completion record and the roadmap tick.
-  Delivery itself is already one pull request carrying the kernel commit and
-  the evidence commit (DL-15).
+- [x] (2026-12-12) The owner chose OD-4's new-control route. `AC-08` is
+  registered with the hosted direct-invocation calibration, ADR-0008 records
+  the amendment, and the measurement workflow transcribes the new control.
+- [ ] Pending: run the hosted `AC-08` measurement, transcribe its record into
+  `spec/measurements/`, then commit the PF01 record, the evidence binding, the
+  task-completion record and the roadmap tick. Delivery itself is already one
+  pull request carrying the kernel commit and the evidence commit (DL-15).
 - [ ] `EP-M1` Contract, model, witnesses and seeded defects stated; defects
   rejected for their intended clauses before any shipped body exists.
 - [ ] `EP-M2` Shipped body verified by Verus; runtime and constant evaluation
@@ -471,7 +473,9 @@ another.
   `spec/measurements/ac-02-kani-2026-12-12.json` (same run: pass, 0.049 s to
   0.234 s per harness, 4.0 s for the job). Evidence: runs 48720688851,
   48721233438, 48909460426 and 48910982171, artefacts
-  `formal-measurements-ac-01` and `formal-measurements-ac-02`.
+  `formal-measurements-ac-01` and `formal-measurements-ac-02`. The owner's
+  response is the new control `AC-08`, which budgets the same invocation from
+  the hosted observations (DL-18); AC-01 keeps its failed records.
 - Observation: the hosted coverage ratchet measured 98.57% on the native-only
   profile against a 100% baseline with a one-point tolerance. The missed
   library lines were the 32-bit `count_limit` arm (unreachable on x86_64), the
@@ -693,6 +697,19 @@ and report if a budget fails.
   recorded in `Surprises & discoveries`. No retry was attempted, because the
   control registers one run per candidate and counts every rerun. Date/Author:
   2026-12-11, implementer.
+
+- DL-18. Decision: the owner chose to register a new control, `AC-08`, and to
+  keep AC-01's failed records. AC-08 budgets the whole direct Verus invocation
+  on the hosted runner with wall 27 s, peak memory 896 MiB, per-function rlimit
+  300,000 and the 30 s hard timeout. Its calibration is
+  `spec/calibration/verus-hosted-direct.json`, built from the four hosted AC-01
+  observations; the derivation is the hosted median wall time 13.174 s x 2 and
+  the hosted median peak memory 592.76 MiB x 1.5, rounded per the registered
+  granularity. This departs from the development-host calibration method
+  because the excess is fixed hosted process startup, which the development
+  host does not exhibit; ADR-0008's 2026-12-12 amendment records the rationale.
+  AC-08 supersedes AC-01 for task 1.2.4; AC-01 and its records are retained.
+  Date/Author: 2026-12-12, implementer acting on the owner's choice.
 
 ## Outcomes & retrospective
 

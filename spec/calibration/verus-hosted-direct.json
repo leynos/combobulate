@@ -1,0 +1,91 @@
+{
+  "id": "verus-hosted-direct",
+  "purpose": "calibration",
+  "control_ids": [
+    "AC-08"
+  ],
+  "recorded_on": "2026-12-12",
+  "runner_image": "ubuntu-24.04",
+  "runner_metadata": {
+    "image_os": "ubuntu24",
+    "image_version": "20261129.29.1"
+  },
+  "hardware": {
+    "class": "github-hosted-runner",
+    "cpu_model": "GitHub-hosted standard Linux runner (x64)",
+    "cores": 2,
+    "threads": 4,
+    "vcpus": 4,
+    "memory_gib": 16,
+    "architecture": "x64",
+    "os_family": "Ubuntu 24.04",
+    "kernel_major": 7
+  },
+  "toolchains": {
+    "rust": "nightly-2026-11-06",
+    "codegen_backend": "LLVM (no Rust dev build in the timed region)",
+    "linker": "mold 2.41.0 (repository pin)",
+    "verus": "0.2026.09.06.8dea4a2 with Z3 4.16.0",
+    "kani": "0.67.0",
+    "python": "3.12.3"
+  },
+  "conditions": "Hosted GitHub Actions ubuntu-24.04 runner. Four AC-01 acceptance invocations of the pinned Verus binary, run directly on the checked-cardinality root on 2026-12-11 and 2026-12-12, with no warmup. Each sample is one whole invocation, including fixed process startup. This record calibrates AC-08 from those observations because the overhead being budgeted is a property of the hosted runner, not of the development host.",
+  "workloads": [
+    {
+      "id": "verus-hosted-wall",
+      "description": "Wall time of the whole direct Verus invocation on the cardinality root",
+      "command": "./.verus/0.2026.09.06.8dea4a2/verus/verus --crate-type=lib --edition=2024 --output-json --time-expanded crates/combobulate-kernel/verus/cardinality.rs",
+      "metric": "wall time",
+      "unit": "s",
+      "samples": [
+        11.636,
+        12.248,
+        14.1,
+        16.883
+      ],
+      "median": 13.174
+    },
+    {
+      "id": "verus-hosted-memory-peak",
+      "description": "Peak resident memory of the Verus process tree",
+      "command": "GNU time -v, Maximum resident set size",
+      "metric": "peak memory",
+      "unit": "MiB",
+      "samples": [
+        537.316,
+        592.266,
+        593.254,
+        597.328
+      ],
+      "median": 592.76
+    },
+    {
+      "id": "verus-hosted-rlimit-max-function",
+      "description": "Largest per-function SMT rlimit reported by Verus",
+      "command": "verus --output-json --time-expanded, function-breakdown",
+      "metric": "rlimit",
+      "unit": "rlimit units",
+      "samples": [
+        201029.0,
+        201029.0,
+        201029.0,
+        201029.0
+      ],
+      "median": 201029.0
+    },
+    {
+      "id": "verus-hosted-rlimit-total",
+      "description": "Total SMT rlimit reported by Verus",
+      "command": "verus --output-json --time-expanded, smt.rlimit-run",
+      "metric": "rlimit",
+      "unit": "rlimit units",
+      "samples": [
+        424128.0,
+        424128.0,
+        424128.0,
+        424128.0
+      ],
+      "median": 424128.0
+    }
+  ]
+}

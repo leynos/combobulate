@@ -8,7 +8,7 @@
 # ///
 """Transcribe hosted formal-verification measurements into acceptance records.
 
-AC-01 and AC-02 are measured on the GitHub-hosted runner named in the controls,
+AC-08 and AC-02 are measured on the GitHub-hosted runner named in the controls,
 never on the shared development host (decision D11). The measurement jobs write
 raw wrapper records and verifier logs; this script turns them into a
 ``spec/measurement-record.schema.json`` record and decides the outcome against
@@ -50,11 +50,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = ROOT / "spec/measurement-record.schema.json"
 MEASUREMENTS = ROOT / "spec/measurements"
 
-# The frozen thresholds of AC-01 and AC-02 (acceptance-controls revision 0.2).
-AC01 = {
+# The frozen thresholds of AC-08 and AC-02 (acceptance-controls revision 0.2).
+AC08 = {
     "rlimit_per_function": 300_000,
-    "wall_seconds": 10,
-    "memory_mib": 320,
+    "wall_seconds": 27,
+    "memory_mib": 896,
     "hard_timeout_seconds": 30,
 }
 AC02 = {"harness_seconds": 10, "job_seconds": 100, "memory_mib": 128}
@@ -64,7 +64,7 @@ AC02 = {"harness_seconds": 10, "job_seconds": 100, "memory_mib": 128}
 KANI_TIME = re.compile(r"(?m)^Verification Time: (?P<seconds>\d+(?:\.\d+)?)s$")
 MIB = 1024 * 1024
 
-app = App(help="Transcribe AC-01 and AC-02 raw measurements into records.")
+app = App(help="Transcribe AC-08 and AC-02 raw measurements into records.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,18 +101,18 @@ class Workload:
         }
 
 
-def ac01_record(raw: Path, metadata: dict, recorded_on: str) -> dict:
-    """Build the AC-01 record and outcome from one raw run directory."""
-    wrapper = json.loads((raw / "ac01.json").read_text(encoding="utf-8"))
-    parsed = parse_verus(_log(raw / "ac01.log"))
+def ac08_record(raw: Path, metadata: dict, recorded_on: str) -> dict:
+    """Build the AC-08 record and outcome from one raw run directory."""
+    wrapper = json.loads((raw / "ac08.json").read_text(encoding="utf-8"))
+    parsed = parse_verus(_log(raw / "ac08.log"))
     rlimits = [result.rlimit for result in parsed.functions] or [0]
     peak = _mib(wrapper.get("peak_rss_bytes"))
     wall = float(wrapper["wall_seconds"])
-    outcome = _ac01_outcome(wrapper, parsed, metadata)
+    outcome = _ac08_outcome(wrapper, parsed, metadata)
     return _record(
         RecordContext(
-            identifier=f"ac-01-verus-{recorded_on}",
-            control="AC-01",
+            identifier=f"ac-08-verus-{recorded_on}",
+            control="AC-08",
             recorded_on=recorded_on,
             metadata=metadata,
         ),
@@ -204,26 +204,26 @@ def ac02_record(raw: Path, metadata: dict, recorded_on: str) -> dict:
     )
 
 
-def _ac01_outcome(wrapper: dict, log: VerusLog, metadata: dict) -> str:
-    """Decide AC-01's outcome; a budget overrun is not a pass."""
-    if _ac01_resource_exhausted(wrapper):
+def _ac08_outcome(wrapper: dict, log: VerusLog, metadata: dict) -> str:
+    """Decide AC-08's outcome; a budget overrun is not a pass."""
+    if _ac08_resource_exhausted(wrapper):
         return "resource-exhausted"
     expected = int(metadata.get("expected_verified", 0))
-    if _ac01_summary_failed(log, expected):
+    if _ac08_summary_failed(log, expected):
         return "fail"
-    if _ac01_over_budget(wrapper, log):
+    if _ac08_over_budget(wrapper, log):
         return "budget-exceeded"
     return "pass"
 
 
-def _ac01_resource_exhausted(wrapper: dict) -> bool:
+def _ac08_resource_exhausted(wrapper: dict) -> bool:
     """Return whether the wrapper reports a kill or an unexpected exit."""
     if wrapper.get("timed_out"):
         return True
     return wrapper.get("exit_code", 0) not in (0, 1)
 
 
-def _ac01_summary_failed(log: VerusLog, expected: int) -> bool:
+def _ac08_summary_failed(log: VerusLog, expected: int) -> bool:
     """Return whether the summary is missing, failed, partial or short."""
     summary = log.summary
     if summary is None:
@@ -237,14 +237,14 @@ def _ac01_summary_failed(log: VerusLog, expected: int) -> bool:
     return False
 
 
-def _ac01_over_budget(wrapper: dict, log: VerusLog) -> bool:
-    """Return whether any measured budget exceeds its AC-01 threshold."""
-    if float(wrapper["wall_seconds"]) > AC01["wall_seconds"]:
+def _ac08_over_budget(wrapper: dict, log: VerusLog) -> bool:
+    """Return whether any measured budget exceeds its AC-08 threshold."""
+    if float(wrapper["wall_seconds"]) > AC08["wall_seconds"]:
         return True
     rlimits = [result.rlimit for result in log.functions] or [0]
-    if max(rlimits) > AC01["rlimit_per_function"]:
+    if max(rlimits) > AC08["rlimit_per_function"]:
         return True
-    return _mib(wrapper.get("peak_rss_bytes")) > AC01["memory_mib"]
+    return _mib(wrapper.get("peak_rss_bytes")) > AC08["memory_mib"]
 
 
 def _ac02_outcome(metadata: dict, failures: list[str]) -> str:
@@ -376,12 +376,12 @@ def main(
     """
     metadata = json.loads((raw / "metadata.json").read_text(encoding="utf-8"))
     records = []
-    if (raw / "ac01.json").is_file():
-        records.append(ac01_record(raw, metadata, date))
+    if (raw / "ac08.json").is_file():
+        records.append(ac08_record(raw, metadata, date))
     if list(raw.glob("ac02-*.json")):
         records.append(ac02_record(raw, metadata, date))
     if not records:
-        raise SystemExit(f"{raw} holds neither an AC-01 nor an AC-02 measurement")
+        raise SystemExit(f"{raw} holds neither an AC-08 nor an AC-02 measurement")
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     for record in records:
         validate(record, schema)

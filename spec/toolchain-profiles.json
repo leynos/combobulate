@@ -55,7 +55,8 @@
         "scripts/tests/test_preregistration.py",
         "scripts/tests/test_toolchain_profiles.py",
         "scripts/tests/test_validation_report.py",
-        "spec/measurements/ac-04-profile-build-budgets-2026-11-11.json"
+        "spec/measurements/ac-04-profile-build-budgets-2026-11-11.json",
+        "spec/calibration/verus-hosted-direct.json"
       ]
     },
     "repository_rustc_commit": {
@@ -83,7 +84,8 @@
         "tools/kani/VERSION",
         "tools/verifier-fixtures/kani-corpus/kani-list.json",
         "spec/measurements/ac-01-verus-2026-12-12.json",
-        "spec/measurements/ac-02-kani-2026-12-12.json"
+        "spec/measurements/ac-02-kani-2026-12-12.json",
+        "spec/calibration/verus-hosted-direct.json"
       ]
     },
     "kani_cbmc": {
@@ -120,7 +122,8 @@
         "scripts/tests/test_validation_report.py",
         "scripts/docs_validation/verus_log/syntax.py",
         "spec/measurements/ac-01-verus-2026-12-12.json",
-        "spec/measurements/ac-02-kani-2026-12-12.json"
+        "spec/measurements/ac-02-kani-2026-12-12.json",
+        "spec/calibration/verus-hosted-direct.json"
       ]
     },
     "verus_rust": {
@@ -146,7 +149,8 @@
         "scripts/tests/test_validation_report.py",
         "scripts/tests/test_verus_evidence_binding.py",
         "spec/measurements/ac-01-verus-2026-12-12.json",
-        "spec/measurements/ac-02-kani-2026-12-12.json"
+        "spec/measurements/ac-02-kani-2026-12-12.json",
+        "spec/calibration/verus-hosted-direct.json"
       ]
     },
     "verus_vstd": {

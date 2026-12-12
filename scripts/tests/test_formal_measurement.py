@@ -72,16 +72,16 @@ class RawDirectory:
         self._directory.cleanup()
 
 
-class Ac01Tests(unittest.TestCase):
-    """AC-01's outcome follows the wall, rlimit and memory budgets."""
+class Ac08Tests(unittest.TestCase):
+    """AC-08's outcome follows the wall, rlimit and memory budgets."""
 
     def test_a_within_budget_run_passes_and_validates(self) -> None:
         """The fixture's 2.5 s, 201,029 rlimit and 150 MiB are within budget."""
-        with RawDirectory("ac01.json", "ac01.log") as raw:
-            record = measurement().ac01_record(raw.path, metadata(), DATE)
+        with RawDirectory("ac08.json", "ac08.log") as raw:
+            record = measurement().ac08_record(raw.path, metadata(), DATE)
         validate(record, json.loads(SCHEMA.read_text(encoding="utf-8")))
         self.assertEqual(record["outcome"], "pass")
-        self.assertEqual(record["control_ids"], ["AC-01"])
+        self.assertEqual(record["control_ids"], ["AC-08"])
         self.assertEqual(
             {workload["id"] for workload in record["workloads"]},
             {
@@ -93,17 +93,24 @@ class Ac01Tests(unittest.TestCase):
         )
 
     def test_a_wall_overrun_is_a_budget_failure(self) -> None:
-        """11 s exceeds AC-01's 10 s wall threshold."""
-        with RawDirectory("ac01.json", "ac01.log") as raw:
-            raw.replace("ac01.json", wall_seconds=11.0)
-            record = measurement().ac01_record(raw.path, metadata(), DATE)
+        """28 s exceeds AC-08's 27 s wall threshold."""
+        with RawDirectory("ac08.json", "ac08.log") as raw:
+            raw.replace("ac08.json", wall_seconds=28.0)
+            record = measurement().ac08_record(raw.path, metadata(), DATE)
+        self.assertEqual(record["outcome"], "budget-exceeded")
+
+    def test_a_memory_overrun_is_a_budget_failure(self) -> None:
+        """900 MiB exceeds AC-08's 896 MiB memory threshold."""
+        with RawDirectory("ac08.json", "ac08.log") as raw:
+            raw.replace("ac08.json", peak_rss_bytes=900 * 1024 * 1024)
+            record = measurement().ac08_record(raw.path, metadata(), DATE)
         self.assertEqual(record["outcome"], "budget-exceeded")
 
     def test_a_killed_run_is_resource_exhausted(self) -> None:
         """A hard timeout is not a pass and not a missing record."""
-        with RawDirectory("ac01.json", "ac01.log") as raw:
-            raw.replace("ac01.json", timed_out=True, exit_code=-9)
-            record = measurement().ac01_record(raw.path, metadata(), DATE)
+        with RawDirectory("ac08.json", "ac08.log") as raw:
+            raw.replace("ac08.json", timed_out=True, exit_code=-9)
+            record = measurement().ac08_record(raw.path, metadata(), DATE)
         self.assertEqual(record["outcome"], "resource-exhausted")
 
 
