@@ -194,18 +194,6 @@ jobs:
           # advances.
           with-default-features: 'false'
           features: ''
-      - name: Report uncovered source lines
-        # The ratchet reports only a percentage. Printing the zero-hit
-        # library lines makes a regression diagnosable from the job log
-        # without publishing the report from this lane.
-        if: always() && env.ACT != 'true'
-        run: |
-          if [ -f lcov.info ]; then
-            awk -F'[:,]' '
-              /^SF:/ { file = substr($0, 4) }
-              /^DA:/ && $3 == 0 { print file ":" $2 }
-            ' lcov.info | grep -E '(^|/)(src|crates)/' | sort -u | head -200
-          fi
       - name: Test under Act
         # Hosted coverage is skipped under Act, so execute the ordinary suite.
         if: env.ACT == 'true'
