@@ -1546,17 +1546,17 @@ the kernel's own proofs are `make verus-kernel` and the proof subject in
 `tools/verifier-fixtures/kani-kernel`, which `make kani` runs. What runs, and
 where:
 
-| Proof                                                          | Target              | What it must show                                               |
-| -------------------------------------------------------------- | ------------------- | --------------------------------------------------------------- |
-| `tools/calibration/cardinality-probe` (2 Kani harnesses)       | `make kani`         | Both verify                                                     |
-| `tools/verifier-fixtures/kani-native-workspace` (1 harness)    | `make kani`         | The facade's target-facts harness verifies, cover satisfied     |
-| `tools/verifier-fixtures/kani-corpus` (9 mixed Kani harnesses) | `make kani-corpus`  | Each run decides as `kani_logs/expected.json` records           |
-| `tools/verifier-fixtures/kani-kernel` (5 harnesses)            | `make kani`         | Structural, boundary and add cross-check harnesses verify       |
-| `tools/verifier-fixtures/kani-mutation` (1 control harness)    | `make kani`         | The zero-scan deletion is rejected with its own message         |
-| `tools/calibration/cardinality-probe/verus/cardinality.rs`     | `make verus`        | 8 functions verified, 0 errors                                  |
-| `tools/verifier-fixtures/verus-wiring-probe` (4 Verus wirings) | `make verus`        | Macro, attributes and single-root qualify; companion is refused |
-| `crates/combobulate-kernel/verus/elementwise_add.rs`           | `make verus-kernel` | 20 verified, 0 errors; five mutants and `wrap` rejected         |
-| `crates/combobulate-kernel/verus/cardinality.rs`               | `make verus-kernel` | 24 verified, 0 errors; ten mutants and `wrap` rejected          |
+| Proof                                                          | Target              | What it must show                                                   |
+| -------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------- |
+| `tools/calibration/cardinality-probe` (2 Kani harnesses)       | `make kani`         | Both verify                                                         |
+| `tools/verifier-fixtures/kani-native-workspace` (1 harness)    | `make kani`         | The facade's target-facts harness verifies, cover satisfied         |
+| `tools/verifier-fixtures/kani-corpus` (9 mixed Kani harnesses) | `make kani-corpus`  | Each run decides as `kani_logs/expected.json` records               |
+| `tools/verifier-fixtures/kani-kernel` (5 harnesses)            | `make kani`         | Structural, boundary and add cross-check harnesses verify           |
+| `tools/verifier-fixtures/kani-mutation` (1 control harness)    | `make kani`         | The derived zero-scan deletion fails the shipped triple within 60 s |
+| `tools/calibration/cardinality-probe/verus/cardinality.rs`     | `make verus`        | 8 functions verified, 0 errors                                      |
+| `tools/verifier-fixtures/verus-wiring-probe` (4 Verus wirings) | `make verus`        | Macro, attributes and single-root qualify; companion is refused     |
+| `crates/combobulate-kernel/verus/elementwise_add.rs`           | `make verus-kernel` | 20 verified, 0 errors; five mutants and `wrap` rejected             |
+| `crates/combobulate-kernel/verus/cardinality.rs`               | `make verus-kernel` | 29 verified, 0 errors; ten mutants and `wrap` rejected              |
 
 `.github/workflows/formal.yml` runs all of them on a pull request that touches
 them and weekly. The ordinary commit gates do not install or execute a
@@ -1590,11 +1590,14 @@ label. Its two jobs are independent:
   writes `formal-raw/ac08.json` and `ac08.log`; the transcription writes
   `formal-records/ac-08-verus-<date>.json`; the artefact is
   `formal-measurements-ac-08`.
-- **Measure AC-02** runs each harness alone with
-  `cargo-kani kani --harness verification::<name> --exact --verbose`, writes one
-  `ac02-<name>.json` and log per harness, and records the subject's harness
+- **Measure AC-02** runs each harness alone with `cargo-kani kani`, selecting
+  it with `--harness verification::<name> --exact --verbose`; it writes one
+  `ac02-<name>.json` and log per harness and records the subject's harness
   inventory, declared covers and unwinding requirement in `metadata.json`; the
-  artefact is `formal-measurements-ac-02`.
+  artefact is `formal-measurements-ac-02`. Per-harness peak memory is GNU time's
+  `Maximum resident set size` for the waited process tree, with the cgroup
+  `memory.peak` beside it; ADR-0008's 2026-12-12 amendment records why the
+  hosted job uses that tool.
 
 `scripts/formal_measurement.py` validates each record against
 `spec/measurement-record.schema.json` and decides the outcome against the
@@ -1721,7 +1724,7 @@ wrapper's postcondition.
 
 The cardinality entry in `scripts/verus_kernel_table.py` runs the same three
 tiers. `verus/cardinality.rs` includes `src/cardinality.rs` by `#[path]` and
-must report exactly its pinned `24 verified, 0 errors`;
+must report exactly its pinned `29 verified, 0 errors`;
 `verus/cardinality_mutants.rs` states C1 to C6 for ten loop-free wrong bodies,
 each run alone with `--verify-root --verify-function=<name>`; and a body-tier
 `wrap` mutant replaces the checked product with a wrapping one and must fail

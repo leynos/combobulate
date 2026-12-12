@@ -50,11 +50,12 @@ def manifest() -> Manifest:
 
 
 def control_logs() -> dict:
-    """Return each control's parsed log."""
+    """Return each manifest control's parsed log, keyed by its function."""
     return {
-        "mutant_multiply_before_zero": parse(
-            (CORPUS / "counterexample.log").read_text(encoding="utf-8")
+        control.function: parse(
+            (SCRIPTS.parent / control.log.path).read_text(encoding="utf-8")
         )
+        for control in manifest().controls
     }
 
 
@@ -183,9 +184,9 @@ class RuleTests(unittest.TestCase):
         self.assertIn((True, REJECTED_AS_INTENDED), decision.negative_controls)
 
     def renamed_manifest(self, name: str) -> Manifest:
-        """Return the committed manifest with its control renamed to ``name``."""
+        """Return the committed manifest with one control renamed to ``name``."""
         document = json.loads((CORPUS / "manifest.json").read_text())
-        document["controls"][0]["function"] = name
+        document["controls"] = [dict(document["controls"][0], function=name)]
         return manifest_from_document(document)
 
     def test_a_control_naming_a_missing_function_is_not_rejected(self) -> None:
@@ -198,6 +199,23 @@ class RuleTests(unittest.TestCase):
         )
         self.assertIn((True, REJECTED_OTHERWISE), decision.negative_controls)
 
+    def test_a_control_with_an_unexpected_diagnostic_is_not_rejected(self) -> None:
+        """The declared obligation, not just any counterexample, must appear."""
+        document = json.loads((CORPUS / "manifest.json").read_text())
+        document["controls"][0]["expected_failure"] = "c5(seq![a, b, c], limit, r)"
+        decision = decide(
+            parse((CORPUS / "verified.log").read_text(encoding="utf-8")),
+            manifest_from_document(document),
+            {
+                "mutant_multiply_before_zero": parse(
+                    (CORPUS / "control-multiply_before_zero.log").read_text(
+                        encoding="utf-8"
+                    )
+                )
+            },
+        )
+        self.assertIn((True, REJECTED_OTHERWISE), decision.negative_controls)
+
     def test_a_control_naming_a_successful_mutant_is_not_rejected(self) -> None:
         """A named mutant that did not fail is not counted as rejected."""
         name = "mutant_ignores_limit"
@@ -207,6 +225,84 @@ class RuleTests(unittest.TestCase):
             {name: parse((CORPUS / "counterexample.log").read_text(encoding="utf-8"))},
         )
         self.assertIn((True, REJECTED_OTHERWISE), decision.negative_controls)
+
+
+class FieldTypeTests(unittest.TestCase):
+    """Refuse JSON fields whose types would be silently coerced."""
+
+    def test_a_string_summary_boolean_is_rejected(self) -> None:
+        """A string 'false' must not become a whole-crate run."""
+        text = json.dumps(
+            {
+                "verification-results": {
+                    "verified": 1,
+                    "errors": 0,
+                    "is-verifying-entire-crate": "false",
+                }
+            }
+        )
+        with self.assertRaises(VerusLogError):
+            parse(text)
+
+    def test_a_string_function_boolean_is_rejected(self) -> None:
+        """A string 'false' must not become a successful witness."""
+        text = json.dumps(
+            {
+                "verification-results": {
+                    "verified": 1,
+                    "errors": 0,
+                    "is-verifying-entire-crate": True,
+                },
+                "times-ms": {
+                    "smt": {
+                        "smt-run-module-times": [
+                            {
+                                "function-breakdown": [
+                                    {
+                                        "function": "f",
+                                        "success": "false",
+                                        "rlimit": 1,
+                                        "time-micros": 1,
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+            }
+        )
+        with self.assertRaises(VerusLogError):
+            parse(text)
+
+
+    def test_a_function_without_its_rlimit_is_rejected(self) -> None:
+        """A missing rlimit must not be read as a measured zero."""
+        text = json.dumps(
+            {
+                "verification-results": {
+                    "verified": 0,
+                    "errors": 1,
+                    "is-verifying-entire-crate": True,
+                },
+                "times-ms": {
+                    "smt": {
+                        "smt-run-module-times": [
+                            {
+                                "function-breakdown": [
+                                    {
+                                        "function": "f",
+                                        "success": False,
+                                        "time-micros": 1,
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+            }
+        )
+        with self.assertRaises(VerusLogError):
+            parse(text)
 
 
 class ManifestTests(unittest.TestCase):
@@ -231,6 +327,20 @@ class ManifestTests(unittest.TestCase):
         document = json.loads((CORPUS / "manifest.json").read_text())
         document["sources"] = []
         with self.assertRaisesRegex(ValueError, "at least one source"):
+            manifest_from_document(document)
+
+    def test_a_manifest_without_controls_is_refused(self) -> None:
+        """A claim with no negative control fails closed."""
+        document = json.loads((CORPUS / "manifest.json").read_text())
+        document["controls"] = []
+        with self.assertRaisesRegex(ValueError, "at least one negative control"):
+            manifest_from_document(document)
+
+    def test_a_control_without_its_failure_is_refused(self) -> None:
+        """A control must name the diagnostic it demonstrates."""
+        document = json.loads((CORPUS / "manifest.json").read_text())
+        del document["controls"][0]["expected_failure"]
+        with self.assertRaisesRegex(ValueError, "failure it must demonstrate"):
             manifest_from_document(document)
 
 

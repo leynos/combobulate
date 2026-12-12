@@ -118,15 +118,15 @@ pub fn mutant_first_extent_only(
         return Ok(0);
     }
     let mut acc: usize = 1;
+    match acc.checked_mul(a) {
+        Some(next) => acc = next,
+        None => return Err(CardinalityFailure::ExceedsLimit),
+    }
     match acc.checked_mul(b) {
         Some(next) => acc = next,
         None => return Err(CardinalityFailure::ExceedsLimit),
     }
     match acc.checked_mul(c) {
-        Some(next) => acc = next,
-        None => return Err(CardinalityFailure::ExceedsLimit),
-    }
-    match acc.checked_mul(a) {
         Some(next) => acc = next,
         None => return Err(CardinalityFailure::ExceedsLimit),
     }

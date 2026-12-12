@@ -1,38 +1,29 @@
 //! The Kani mutation control for the cardinality kernel.
 //!
-//! This fixture copies the shipped three-step body with the zero scan deleted.
-//! Its harness is the shipped `overflow_witnesses` concrete triple, so a Kani
-//! run over this crate must reject the mutation with the harness's own
-//! message. `make kani` treats that rejection as the expected outcome.
+//! This fixture is a copy of the kernel subject with one deliberate defect: its
+//! body is generated from `crates/combobulate-kernel/src/cardinality.rs` by
+//! `scripts/kani_mutation.py`, which deletes only the zero scan. The harness is
+//! the shipped `overflow_witnesses` concrete triple, so a Kani run over this
+//! crate must reject the mutation with the shipped harness's own message.
+//! `make kani` derives the body, runs the fixture under a 60-second timeout and
+//! treats that rejection as the expected outcome.
 //!
-//! The fixture is deliberately separate from `kani-kernel`: it must fail, and
-//! a failing harness cannot live in the manifest of claims that must pass.
+//! The committed `zero_scan_deletion.log` is one labelled observation of that
+//! rejection. It is not replayed by a gate; the re-runnable derivation and run
+//! are the control.
+//!
+//! The fixture is deliberately separate from `kani-kernel`: it must fail, and a
+//! failing harness cannot live in the manifest of claims that must pass.
+
+#[cfg(kani)]
+#[path = "cardinality_mutated.rs"]
+mod mutated;
 
 #[cfg(kani)]
 mod verification {
-    //! The copied body and the control harness.
+    //! The control harness over the derived body.
 
-    /// Why the copied cardinality was refused.
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub enum Failure {
-        /// The product exceeds the limit or does not fit `usize`.
-        ExceedsLimit,
-    }
-
-    /// The shipped body with the zero scan deleted.
-    ///
-    /// This is the deliberate defect the control checks: an overflowing
-    /// prefix is refused even when a later extent is zero.
-    fn mutated_cardinality(extents: &[usize], limit: usize) -> Result<usize, Failure> {
-        let mut product = 1_usize;
-        for &extent in extents {
-            product = product.checked_mul(extent).ok_or(Failure::ExceedsLimit)?;
-        }
-        if product > limit {
-            return Err(Failure::ExceedsLimit);
-        }
-        Ok(product)
-    }
+    use super::mutated::mutated_cardinality;
 
     /// The zero-wins triple from `overflow_witnesses` must fail here.
     ///
@@ -40,11 +31,11 @@ mod verification {
     /// rejected for this reason, not for an unrelated harness error.
     #[kani::proof]
     #[kani::unwind(4)]
-    fn zero_scan_deletion_is_rejected() {
+    fn overflow_witnesses() {
         assert_eq!(
             mutated_cardinality(&[usize::MAX, usize::MAX, 0], usize::MAX),
             Ok(0),
-            "a zero extent must win over an overflowing prefix"
+            "the zero extent wins over an overflowing prefix"
         );
     }
 }

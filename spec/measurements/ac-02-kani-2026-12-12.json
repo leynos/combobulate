@@ -13,7 +13,7 @@
   },
   "hardware": {
     "class": "github-hosted-runner",
-    "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+    "cpu_model": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
     "cores": 2,
     "threads": 4,
     "vcpus": 4,
@@ -39,9 +39,20 @@
       "metric": "harness time",
       "unit": "s",
       "samples": [
-        0.23422429
+        0.30018303
       ],
-      "median": 0.23422429
+      "median": 0.30018303
+    },
+    {
+      "id": "kani-add_i64_into_cross_check-memory",
+      "description": "Peak resident memory of harness add_i64_into_cross_check",
+      "command": "GNU time -v, Maximum resident set size",
+      "metric": "peak memory",
+      "unit": "MiB",
+      "samples": [
+        24.438
+      ],
+      "median": 24.438
     },
     {
       "id": "kani-overflow_witnesses",
@@ -50,9 +61,20 @@
       "metric": "harness time",
       "unit": "s",
       "samples": [
-        0.091517024
+        0.122626185
       ],
-      "median": 0.091517024
+      "median": 0.122626185
+    },
+    {
+      "id": "kani-overflow_witnesses-memory",
+      "description": "Peak resident memory of harness overflow_witnesses",
+      "command": "GNU time -v, Maximum resident set size",
+      "metric": "peak memory",
+      "unit": "MiB",
+      "samples": [
+        24.191
+      ],
+      "median": 24.191
     },
     {
       "id": "kani-scalar_is_one",
@@ -61,9 +83,20 @@
       "metric": "harness time",
       "unit": "s",
       "samples": [
-        0.04937459
+        0.07221691
       ],
-      "median": 0.04937459
+      "median": 0.07221691
+    },
+    {
+      "id": "kani-scalar_is_one-memory",
+      "description": "Peak resident memory of harness scalar_is_one",
+      "command": "GNU time -v, Maximum resident set size",
+      "metric": "peak memory",
+      "unit": "MiB",
+      "samples": [
+        24.266
+      ],
+      "median": 24.266
     },
     {
       "id": "kani-single_extent_is_identity",
@@ -72,9 +105,20 @@
       "metric": "harness time",
       "unit": "s",
       "samples": [
-        0.09564695
+        0.12646745
       ],
-      "median": 0.09564695
+      "median": 0.12646745
+    },
+    {
+      "id": "kani-single_extent_is_identity-memory",
+      "description": "Peak resident memory of harness single_extent_is_identity",
+      "command": "GNU time -v, Maximum resident set size",
+      "metric": "peak memory",
+      "unit": "MiB",
+      "samples": [
+        24.223
+      ],
+      "median": 24.223
     },
     {
       "id": "kani-zero_extent_wins",
@@ -83,9 +127,20 @@
       "metric": "harness time",
       "unit": "s",
       "samples": [
-        0.14410031
+        0.20571497
       ],
-      "median": 0.14410031
+      "median": 0.20571497
+    },
+    {
+      "id": "kani-zero_extent_wins-memory",
+      "description": "Peak resident memory of harness zero_extent_wins",
+      "command": "GNU time -v, Maximum resident set size",
+      "metric": "peak memory",
+      "unit": "MiB",
+      "samples": [
+        94.891
+      ],
+      "median": 94.891
     },
     {
       "id": "kani-job",

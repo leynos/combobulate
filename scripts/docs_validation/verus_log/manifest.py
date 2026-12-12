@@ -44,11 +44,16 @@ class Witness:
 
 @dataclass(frozen=True, slots=True)
 class Control:
-    """A wrong body one control log must reject, and the log that shows it."""
+    """A wrong body one control log must reject, and the log that shows it.
+
+    ``expected_failure`` is the diagnostic text the control's own log must
+    contain for the named function; the description alone is not evidence.
+    """
 
     function: str
     log: Artefact
     description: str
+    expected_failure: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,6 +80,8 @@ def manifest_from_document(document: Mapping[str, Any]) -> Manifest:
     """
     witnesses = tuple(_witness(entry) for entry in _list(document, "witnesses"))
     controls = tuple(_control(entry) for entry in _list(document, "controls"))
+    if not controls:
+        raise ValueError("the manifest must name at least one negative control")
     _unique("witness", [witness.function for witness in witnesses])
     _unique("control", [control.function for control in controls])
     sources = tuple(_artefact(entry) for entry in _list(document, "sources"))
@@ -107,12 +114,16 @@ def _witness(entry: Any) -> Witness:
 
 
 def _control(entry: Any) -> Control:
-    """Read one control entry."""
+    """Read one control entry, including the failure it must demonstrate."""
     function, description = _entry(entry, "control")
+    expected_failure = entry.get("expected_failure")
+    if not isinstance(expected_failure, str) or not expected_failure:
+        raise ValueError("a control must name the failure it must demonstrate")
     return Control(
         function=function,
         log=_artefact(_mapping(entry, "log")),
         description=description,
+        expected_failure=expected_failure,
     )
 
 

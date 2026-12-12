@@ -50,6 +50,11 @@ class DigestFixtureTests(unittest.TestCase):
         self.assertEqual(sum(1 for _ in all_states()), 345_600)
         self.assertEqual(sum(1 for state in all_states() if is_valid(state)), 86_400)
 
+    def test_write_and_check_are_mutually_exclusive(self) -> None:
+        """A combined run must refuse before replacing the fixture."""
+        with self.assertRaises(SystemExit):
+            emitter().main(check=True, write=True)
+
     def test_the_fixture_binds_the_rule_table(self) -> None:
         """The fixture records the digest of the table it was derived from."""
         import hashlib

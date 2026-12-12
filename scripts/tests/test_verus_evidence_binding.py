@@ -43,6 +43,14 @@ def digest(relative: str) -> str:
     return hashlib.sha256((ROOT / relative).read_bytes()).hexdigest()
 
 
+def source_digest(path: str) -> str:
+    """Return the manifest's recorded digest for one audited source."""
+    manifest = json.loads((ROOT / CORPUS / "manifest.json").read_text())
+    return next(
+        source["sha256"] for source in manifest["sources"] if source["path"] == path
+    )
+
+
 def record() -> dict:
     """Return a schema-shaped record naming the verified corpus."""
     return {
@@ -57,6 +65,14 @@ def record() -> dict:
             "run_mode": "full-profile",
         },
         "bounds": {"kind": "not-applicable", "statement": "deductive"},
+        "binding": {
+            "executable_digest": source_digest(
+                "crates/combobulate-kernel/src/cardinality.rs"
+            ),
+            "specification_digest": source_digest(
+                "crates/combobulate-kernel/verus/cardinality_contract.rs"
+            ),
+        },
         "outcome": "verified",
         "verdict_source": {
             "kind": "log-parser",
@@ -72,11 +88,12 @@ def record() -> dict:
         ],
         "negative_controls": [
             {
-                "id": "M1",
+                "id": f"M{index}",
                 "required": True,
                 "expected_failure": "postcondition not satisfied",
                 "observed": "rejected-as-intended",
             }
+            for index in range(1, 11)
         ],
         "trust_audit": {"status": "audited", "items": []},
     }
@@ -94,7 +111,9 @@ class AdapterTests(unittest.TestCase):
             result.witness_statuses, ("satisfied", "satisfied", "satisfied")
         )
         self.assertEqual(
-            result.negative_controls, ((True, "rejected-as-intended"),)
+            result.negative_controls,
+            ((True, "rejected-as-intended"),) * 10,
+            "every seeded control must be rejected as intended",
         )
         self.assertEqual(result.run_mode, "full-profile")
         self.assertEqual(result.tool, "verus")
@@ -135,6 +154,24 @@ class AdapterTests(unittest.TestCase):
         self.assertNotIsInstance(audit, Refusal)
         self.assertEqual(audit.manifest_path, f"{CORPUS}/manifest.json")
         self.assertEqual(audit.items, ())
+
+    def test_a_binding_digest_outside_the_manifest_is_refused(self) -> None:
+        """A claimed kernel body the audit never read cannot be bound."""
+        changed = record()
+        changed["binding"]["executable_digest"] = "0" * 64
+        self.assertIsInstance(log_result(ROOT, changed, VERUS), Refusal)
+
+    def test_a_record_without_a_binding_is_refused(self) -> None:
+        """A proof claim without its kernel identity is not a bound claim."""
+        changed = record()
+        del changed["binding"]
+        self.assertIsInstance(log_result(ROOT, changed, VERUS), Refusal)
+
+    def test_the_scanner_refuses_a_binding_outside_the_manifest(self) -> None:
+        """The audit must not scan sources for a claim it cannot bind."""
+        changed = record()
+        changed["binding"]["specification_digest"] = "0" * 64
+        self.assertIsInstance(trust_audit(ROOT, changed, VERUS), Refusal)
 
     def test_an_untracked_log_is_refused(self) -> None:
         """A log outside Git cannot be evidence for a committed record."""

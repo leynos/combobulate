@@ -20,6 +20,11 @@ import unittest
 from pathlib import Path
 
 from verus_kernel_fixtures import ROOT, SUMMARY, load_driver
+from verus_kernel_body import (
+    CARDINALITY_WRAP_ROOT,
+    MUTATIONS,
+    wrapping_cardinality,
+)
 
 
 class BodyMutantTests(unittest.TestCase):
@@ -166,6 +171,58 @@ class BodyMutantTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(RuntimeError, 'disqualifying error'):
             self.driver._qualify_body(log, 1, self.driver.wrap_body(self.entry))
+
+
+class CardinalityMutationTests(unittest.TestCase):
+    """The cardinality body mutation is derived and refuses a changed source."""
+
+    def shipped(self) -> str:
+        """Return the shipped cardinality source."""
+        return (
+            ROOT / 'crates/combobulate-kernel/src/cardinality.rs'
+        ).read_text(encoding='utf-8')
+
+    def test_the_checked_product_is_replaced(self) -> None:
+        """The mutation must reach the multiplication the proof is about."""
+        mutated = wrapping_cardinality(self.shipped())
+        self.assertNotIn(
+            'checked_mul', mutated, 'the checked product must be replaced'
+        )
+        self.assertIn(
+            'wrapping_mul', mutated, 'the mutation must be a wrapping product'
+        )
+        self.assertNotIn(
+            'lemma_product_monotone(extents@',
+            mutated,
+            'the refusal lemma must be removed with its unreachable arm',
+        )
+        self.assertIn(
+            'pub const fn checked_cardinality_within',
+            mutated,
+            'the mutation must keep the shipped signature',
+        )
+
+    def test_a_source_without_the_product_statement_is_refused(self) -> None:
+        """A source edit must fail the mutation rather than leave it unmutated."""
+        with self.assertRaisesRegex(RuntimeError, 'no longer matches'):
+            wrapping_cardinality('pub const fn checked_cardinality_within() {}')
+
+    def test_the_cardinality_root_compiles_the_mutated_copy(self) -> None:
+        """The generated root must include the mutated file, not the shipped one."""
+        root = CARDINALITY_WRAP_ROOT
+        self.assertIn(
+            '#[path = "cardinality.rs"]',
+            root,
+            'the wrap root must compile the scratch copy',
+        )
+        self.assertIn(
+            'verus! {', root, 'the wrap root must be a Verus root'
+        )
+        self.assertEqual(
+            MUTATIONS['cardinality'].root,
+            root,
+            'the registered cardinality mutation must use this root',
+        )
 
 
 if __name__ == '__main__':

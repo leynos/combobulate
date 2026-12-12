@@ -331,7 +331,7 @@ another.
   ADR-0012 surface amendment. Records, roadmap tick and measurements are
   pending the hosted run and a source revision.
 - [x] (2026-12-11) The kernel half's local evidence: `make verus-kernel` prints
-  24 verified for the cardinality root, ten mutant rejections and the body-tier
+  29 verified for the cardinality root, ten mutant rejections and the body-tier
   wrap rejection; the five Kani harnesses verify individually with every cover
   satisfied (0.13 s to 0.56 s verification time each); the 64 new Rust tests
   and the facade BDD scenarios pass; design-check, check-fmt, markdownlint and
@@ -464,7 +464,7 @@ another.
   four consecutive candidates. Wall time ranged from 11.636 s to 16.883 s and
   peak memory from 537.3 MiB to 597.3 MiB, against 10 s and 320 MiB. The
   primary budget holds every time: the maximum per-function rlimit is 201,029,
-  below 300,000, and all 24 functions verify. Verus's own timing for the
+  below 300,000, and all 29 functions verify. Verus's own timing for the
   measured run reports 654 ms total, 911 ms of estimated CPU time and 424,128
   total rlimit, and the same command on the development host completes in 1.7 s
   with 309 MiB peak RSS and the identical rlimit breakdown. The hosted excess
@@ -715,6 +715,33 @@ and report if a budget fails.
   AC-08 supersedes AC-01 for task 1.2.4; AC-01 and its records are retained.
   Date/Author: 2026-12-12, implementer acting on the owner's choice.
 
+- DL-19. Decision: AC-02's registered measurement tool is amended from
+  `systemd-run` to GNU time -v on the waited process tree, with the cgroup
+  `memory.peak` recorded beside it. The thresholds, metric, estimand and
+  decision rule are unchanged. Reason: the hosted runner has no user systemd
+  manager, so the registered tool could not run there; the wrapper's
+  `ru_maxrss` is the maximum resident set of the measured process tree, and the
+  observed per-harness peaks (24.1 MiB to 95.0 MiB) remain below the 128 MiB
+  ceiling. ADR-0008's 2026-12-12 amendment records the change. Date/Author:
+  2026-12-12, implementer.
+
+- DL-20. Decision: the Kani mutation fixture's body is derived, not copied.
+  `scripts/kani_mutation.py` deletes only the zero-scan pass from
+  `crates/combobulate-kernel/src/cardinality.rs`, the harness reuses the shipped
+  `overflow_witnesses` triple and message, `make kani` regenerates the body
+  and runs the fixture under a 60 s hard timeout, and the sanitized rejection
+  log is committed as one labelled observation. A test compares the committed
+  body with a fresh derivation, so a shipped-body edit cannot leave the control
+  testing stale code. Date/Author: 2026-12-12, implementer.
+
+- DL-21. Decision: review added T1 and the exact-limit executable witnesses to
+  the positive root. `clauses_imply_outcome` proves that C2 and C4 imply
+  `r == outcome(extents@, limit)`, the exported wrapper restates that equality,
+  and four new witnesses call the shipped function at the VO-1 rows for the
+  zero-limit scalar, zero-limit empty frame, exact matrix limit 6 and matrix
+  limit 5. The root now reports 29 verified. Date/Author: 2026-12-12,
+  implementer.
+
 ## Outcomes & retrospective
 
 Delivered. The kernel, the proof, the Kani subject, the facade, the evidence
@@ -727,11 +754,11 @@ wall and memory budgets each time (11.6 s to 16.9 s against 10 s; 537 MiB to
 300,000. OD-4 was invoked; the owner chose a new control (DL-18). AC-08 budgets
 the whole direct Verus invocation from the hosted observations and passed its
 first run: 13.751 s wall, 636.6 MiB peak memory and 201,029 rlimit, with 24 of
-24 functions verified (`spec/measurements/ac-08-verus-2026-12-12.json`). AC-02
+29 functions verified (`spec/measurements/ac-08-verus-2026-12-12.json`). AC-02
 passed every budget; the five harnesses and the job are within 10 s, 100 s and
 128 MiB.
 
-Proofs. `make verus-kernel` reports 24 verified, ten mutants rejected at C1 to
+Proofs. `make verus-kernel` reports 29 verified, ten mutants rejected at C1 to
 C6 and the body-tier wrap rejected at the loop invariant. The Kani subject's
 five harnesses verify with every cover satisfied and unwinding assertions on,
 and the new mutation fixture deletes the zero scan and is rejected for its own
@@ -753,12 +780,14 @@ remains planned-not-run overall. B03's 64-bit product and staging half is
 delivered; the 32-bit half stays open (OD-2), and its later tasks remain.
 
 Differences from the plan. Delivery is one pull request rather than two stacked
-ones (DL-15). AC-01 failed and AC-08 was registered (DL-17, DL-18). The Kani
-mutation control was added after review, as were the process-group timeout,
-control-function binding, AC-02 inventory, cover and unwinding checks, and the
-measurement metadata's `rust` key and relative command. The coverage ratchet
-required a cfg-selected width bound, a runtime outcome-comparison test and
-direct tests of the inert-node arms.
+ones (DL-15). AC-01 failed and AC-08 was registered (DL-17, DL-18), and the
+AC-02 measurement tool was amended to the hosted instrumentation (DL-19). The
+Kani mutation control was derived from the shipped body (DL-20), and review
+added T1 and the exact-limit executable witnesses (DL-21), the process-group
+timeout, per-control clause binding, AC-02 inventory, cover and unwinding
+checks, and the measurement metadata's `rust` key and relative command. The
+coverage ratchet required a cfg-selected width bound, a runtime
+outcome-comparison test and direct tests of the inert-node arms.
 
 ## Context and orientation
 

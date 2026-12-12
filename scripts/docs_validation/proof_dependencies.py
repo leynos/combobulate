@@ -21,10 +21,11 @@ True
 from __future__ import annotations
 
 import json
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
+
+from captured_command import run_captured
 
 from .context import ValidationContext, require
 
@@ -153,7 +154,7 @@ def _metadata(root: Path, manifest: str) -> dict:
     AssertionError
         When Cargo cannot report the manifest.
     """
-    completed = subprocess.run(
+    completed = run_captured(
         [
             "cargo",
             "metadata",
@@ -162,13 +163,10 @@ def _metadata(root: Path, manifest: str) -> dict:
             "1",
             "--manifest-path",
             str(root / manifest),
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
+        ]
     )
-    if completed.returncode != 0:
+    if completed.exit_code != 0:
         raise AssertionError(
-            f"cargo metadata failed for {manifest}: {completed.stderr.strip()}"
+            f"cargo metadata failed for {manifest}: {completed.output.strip()}"
         )
-    return json.loads(completed.stdout)
+    return json.loads(completed.output)

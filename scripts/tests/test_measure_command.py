@@ -11,9 +11,9 @@ without depending on GNU time being installed.
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 
@@ -74,12 +74,9 @@ class TimeoutTests(unittest.TestCase):
             result = module.run(request)
             self.assertTrue(result["timed_out"], "the run must be a timeout")
             child = int(pidfile.read_text(encoding="utf-8").strip())
-            deadline = time.monotonic() + 5
-            while time.monotonic() < deadline and is_running(child):
-                time.sleep(0.05)
             self.assertFalse(
                 is_running(child),
-                "the measured child must not survive the timeout",
+                "the measured child must already be stopped when run() returns",
             )
 
     def test_a_fast_command_keeps_its_exit_status(self) -> None:
@@ -98,6 +95,35 @@ class TimeoutTests(unittest.TestCase):
             result = module.run(request)
             self.assertFalse(result["timed_out"], "a fast command is not a timeout")
             self.assertEqual(result["exit_code"], 0, "the exit status must survive")
+
+
+class StartupTests(unittest.TestCase):
+    """A command that cannot start leaves a record the transcription can read."""
+
+    def test_a_start_failure_records_the_shape_ac02_reads(self) -> None:
+        """The failure record must carry the wall and exit facts, not only an error."""
+        module = measurement()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            module.TIME = str(root / "missing-time")
+            record_path = root / "record.json"
+            with self.assertRaises(SystemExit) as raised:
+                module.app(
+                    [
+                        "--record",
+                        str(record_path),
+                        "--timeout",
+                        "5",
+                        "--",
+                        "/bin/true",
+                    ]
+                )
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+        self.assertEqual(raised.exception.code, 127, "a start failure must exit 127")
+        self.assertEqual(record["exit_code"], 127, "the record must carry the status")
+        self.assertEqual(record["wall_seconds"], 0.0, "no time was observed")
+        self.assertIsNone(record["peak_rss_bytes"], "no memory was observed")
+        self.assertFalse(record["timed_out"], "a start failure is not a timeout")
 
 
 if __name__ == "__main__":

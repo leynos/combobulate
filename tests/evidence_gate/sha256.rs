@@ -257,7 +257,9 @@ pub fn hash(message: &[u8]) -> String {
 mod tests {
     //! The standard vectors a fresh implementation is checked against.
 
-    use super::{hash, hex};
+    use rstest::rstest;
+
+    use super::{Sha256, hash, hex};
 
     /// The implementation matches the published SHA-256 vectors.
     #[test]
@@ -276,6 +278,32 @@ mod tests {
             hex(&[0x00, 0x0f, 0xff]),
             "000fff",
             "hexadecimal rendering must be lowercase and fixed width"
+        );
+    }
+
+    /// Messages straddling the padding and block boundaries hash as published.
+    #[rstest]
+    #[case(55, "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318")]
+    #[case(56, "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a")]
+    #[case(63, "7d3e74a05d7db15bce4ad9ec0658ea98e3f06eeecf16b4c6fff2da457ddc2f34")]
+    #[case(64, "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb")]
+    #[case(65, "635361c48bb9eab14198e76ea8ab7f1a41685d6ad62aa9146d301d4f17eb0ae0")]
+    fn sha256_handles_padding_boundaries(#[case] length: usize, #[case] expected: &str) {
+        let message = vec![b'a'; length];
+        assert_eq!(
+            hash(&message),
+            expected,
+            "the {length}-byte message must hash to its published digest"
+        );
+        let mut hasher = Sha256::new();
+        let (head, tail) = message.split_at(32.min(length));
+        hasher.update(head);
+        hasher.update(&[]);
+        hasher.update(tail);
+        assert_eq!(
+            hex(&hasher.finish()),
+            expected,
+            "streamed {length}-byte input must hash to the same digest"
         );
     }
 }

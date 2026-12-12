@@ -92,6 +92,8 @@ def main(
     SystemExit
         When ``--check`` finds the committed fixture stale.
     """
+    if write and check:
+        raise SystemExit("--write and --check are mutually exclusive")
     derived = fixture()
     if write:
         FIXTURE.write_text(json.dumps(derived, indent=2) + "\n", encoding="utf-8")

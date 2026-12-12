@@ -11,15 +11,6 @@ error: postcondition not satisfied
     |                 -------------------------------------------- at this exit
 
 error: postcondition not satisfied
-   --> <repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs:110:9
-    |
-110 |         c1(seq![a, b, c], limit, r),
-    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
-...
-131 |         None => return Err(CardinalityFailure::ExceedsLimit),
-    |                 -------------------------------------------- at this exit
-
-error: postcondition not satisfied
    --> <repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs:111:9
     |
 111 |         c2(seq![a, b, c], limit, r),
@@ -100,7 +91,7 @@ error: postcondition not satisfied
 118 |         return Ok(0);
     |         ------------ at this exit
 
-error: aborting due to 11 previous errors
+error: aborting due to 10 previous errors
 
 Verus proofs failed (exit 1).
 Binary: <repo>/.verus/0.2026.09.06.8dea4a2/verus/verus

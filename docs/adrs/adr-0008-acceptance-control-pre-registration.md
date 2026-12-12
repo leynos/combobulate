@@ -174,3 +174,27 @@ What this amendment does not change: `AC-01`'s registration, its records, its
 thresholds, and the calibration record that supports them. A change to
 `AC-08`'s thresholds after an acceptance measurement follows the new-control
 rule stated above.
+
+2026-12-12: `AC-02`'s measurement tool is amended to the hosted job's
+instrumentation, and its threshold, metric, estimand and decision rule are
+unchanged.
+
+Reason: the registered tool named `systemd-run`, which reports the process
+tree's peak from cgroup v2, but the hosted runner has no user systemd manager
+and the job could not invoke it. The job measures each harness under
+`/usr/bin/time -v`. Its `Maximum resident set size` is the `ru_maxrss` of the
+waited child, which includes the resident set of every descendant the child
+waits for, and the wrapper records the cgroup's `memory.peak` beside it as a
+secondary observation. The observed per-harness peaks of 24.1 MiB to 95.0 MiB
+are below the unchanged 128 MiB ceiling, and the control's calibration remains
+the development-host probe recorded in `spec/calibration/verifier-probe.json`.
+
+What this amendment does not change: `AC-02`'s thresholds, its calibration, its
+environment, its requirement that every harness runs alone with unwinding
+assertions on, or the rule that a threshold change after an acceptance
+measurement is registered as a new control identifier.
+
+`AC-08`'s secondary metric is clarified in the same way: "process-tree peak
+memory" means the maximum resident set of the measured process tree, as GNU
+time -v reports it and as the four hosted AC-01 calibration runs measured. No
+threshold changes.

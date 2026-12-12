@@ -361,6 +361,29 @@ class CommandRefusals(unittest.TestCase):
             self.assertIn('../../x.rs', str(raised.exception),
                           'an escaping path refusal must name the path')
 
+    def test_a_symlinked_source_is_refused_by_name(self):
+        """One file reached under two names would be scanned under both."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'real.rs').write_text('fn real() {}\n')
+            (root / 'linked.rs').symlink_to(root / 'real.rs')
+            with self.assertRaises(TrustAuditError) as raised:
+                resolve_repository_path(root, 'linked.rs')
+            self.assertIn('linked.rs', str(raised.exception),
+                          'a symlink refusal must name the path')
+
+    def test_a_dot_segment_inside_the_root_is_accepted(self):
+        """Lexical normalisation must not turn a harmless path into a refusal."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'src').mkdir()
+            (root / 'src' / 'lib.rs').write_text('fn lib_fn() {}\n')
+            self.assertEqual(
+                resolve_repository_path(root, 'src/../src/lib.rs'),
+                (root / 'src' / 'lib.rs').resolve(),
+                'a path that stays inside the root must resolve normally',
+            )
+
     def test_an_unreadable_file_is_refused_by_name(self):
         """Require the read failure to name the file, since that is what to check."""
         with tempfile.TemporaryDirectory() as directory:

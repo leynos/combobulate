@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 from . import syntax
 from .model import FunctionResult, Summary, VerusLog
-from .manifest import Manifest
+from .manifest import Control, Manifest
 
 # Outcomes, matching the evidence schema's vocabulary.
 VERIFIED = "verified"
@@ -92,7 +92,7 @@ def decide(
         _witness(log, witness.function) for witness in manifest.witnesses
     )
     controls = tuple(
-        _control(manifest_control.function, control_logs)
+        _control(manifest_control, control_logs)
         for manifest_control in manifest.controls
     )
     run_mode = _run_mode(log)
@@ -157,23 +157,26 @@ def _partial_witness(log: VerusLog, result: FunctionResult) -> bool:
     return result.rlimit == 0
 
 
-def _control(name: str, control_logs: dict[str, VerusLog]) -> tuple[bool, str]:
-    """A required control is rejected only by its own counterexample.
+def _control(control: Control, control_logs: dict[str, VerusLog]) -> tuple[bool, str]:
+    """A required control is rejected only by its own diagnostic.
 
     A control log that failed for a budget or tool reason is
     ``rejected-otherwise``: the run did not establish the defect's rejection,
-    so the record cannot count it. A counterexample log must also name this
-    control's function as failed; otherwise a manifest that associates one
-    mutant with another mutant's log would count the wrong rejection.
+    so the record cannot count it. A counterexample log must name this
+    control's function as failed and carry the control's declared diagnostic
+    for it; a counterexample from another function, or a different failure of
+    this one, is not the rejection the manifest describes.
     """
+    name = control.function
     log = control_logs.get(name)
     if log is None:
         return (True, NOT_RUN)
     outcome = _outcome(log)
-    if outcome == COUNTEREXAMPLE and _control_failed(log, name):
-        # The log was produced with `--verify-function=<name>`, and its failure
-        # is a located postcondition diagnostic. A refused run of any other
-        # kind is rejected otherwise, not counted.
+    if (
+        outcome == COUNTEREXAMPLE
+        and _control_failed(log, name)
+        and _control_diagnostic(log, control)
+    ):
         return (True, REJECTED_AS_INTENDED)
     if outcome == VERIFIED:
         return (True, ACCEPTED)
@@ -181,20 +184,48 @@ def _control(name: str, control_logs: dict[str, VerusLog]) -> tuple[bool, str]:
 
 
 def _control_failed(log: VerusLog, name: str) -> bool:
-    """Return whether the named control function itself failed.
+    """Return whether the named control was the one function measured, failed.
 
-    The manifest names a control by its function, which may omit the module
-    prefix the verifier prints. Only an entry whose name is exactly the
-    manifest's name, or ends with ``::name``, can answer for that control.
+    A control log is produced with ``--verify-function=<name>``: the selected
+    function carries a non-zero rlimit and every other function in the module
+    is skipped at zero. Requiring exactly one measured function, matching the
+    control and failed, binds the counterexample to this control.
     """
+    measured = [result for result in log.functions if result.rlimit > 0]
+    return (
+        len(measured) == 1
+        and _name_matches(measured[0].name, name)
+        and not measured[0].success
+    )
+
+
+def _control_diagnostic(log: VerusLog, control: Control) -> bool:
+    """Return whether a diagnostic names the obligation the control declares.
+
+    The declared text is the clause source line, so a control that fails a
+    different obligation of the same function is not the rejection the
+    manifest describes. The diagnostic's source excerpt is part of each error
+    block precisely so this binding has something to read.
+    """
+    return any(control.expected_failure in error for error in log.errors)
+
+
+def _named_result(log: VerusLog, name: str) -> FunctionResult | None:
+    """Return the named function's result, allowing a module prefix."""
     exact = log.function(name)
     if exact is not None:
-        return not exact.success
-    qualified = next(
-        (result for result in log.functions if result.name.endswith(f"::{name}")),
+        return exact
+    return next(
+        (result for result in log.functions if _name_matches(result.name, name)),
         None,
     )
-    return qualified is not None and not qualified.success
+
+
+def _name_matches(candidate: str | None, name: str) -> bool:
+    """Match an exact function name or one with a ``::`` module prefix."""
+    return candidate is not None and (
+        candidate == name or candidate.endswith(f"::{name}")
+    )
 
 
 def _run_mode(log: VerusLog) -> str:

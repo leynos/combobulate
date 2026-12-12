@@ -97,6 +97,9 @@ def bind_verdict(
     manifest = _manifest(manifest_data, manifest_path)
     if isinstance(manifest, MissingEvidence):
         return manifest
+    problem = _binding_problem(record.get("binding"), manifest)
+    if problem is not None:
+        return MissingEvidence("binding", manifest_path, problem)
     if (manifest.positive.path, manifest.positive.sha256) != (log_path, log_sha256):
         return MissingEvidence(
             "manifest",
@@ -139,6 +142,9 @@ def bound_sources(
     manifest = _manifest(manifest_data, manifest_path)
     if isinstance(manifest, MissingEvidence):
         return manifest
+    problem = _binding_problem(record.get("binding"), manifest)
+    if problem is not None:
+        return MissingEvidence("binding", manifest_path, problem)
     verified: dict[str, bytes] = {}
     for source in manifest.sources:
         data = read_artefact(root, source.path, source.sha256, "source")
@@ -160,6 +166,26 @@ def _manifest(data: bytes, path: str) -> Manifest | MissingEvidence:
         return parse_manifest(document)
     except ValueError as error:
         return MissingEvidence("manifest", path, str(error))
+
+
+def _binding_problem(binding: object, manifest: Manifest) -> str | None:
+    """Return why the manifest sources do not include the record's kernel digests.
+
+    The binding names the executable and specification bytes the claim is
+    about; the manifest names the bytes the scanner audits. Requiring both
+    bound digests among the manifest's source digests joins the two, so a
+    record cannot claim a kernel body the audit never read.
+    """
+    if not isinstance(binding, Mapping):
+        return "the record states no kernel binding"
+    digests = {source.sha256 for source in manifest.sources}
+    for field in ("executable_digest", "specification_digest"):
+        digest = binding.get(field)
+        if not isinstance(digest, str):
+            return f"the record states no {field}"
+        if digest not in digests:
+            return f"the manifest sources do not include the record's {field}"
+    return None
 
 
 def _control_logs(

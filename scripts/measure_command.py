@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.14,<3.15"
-# dependencies = []
+# dependencies = ["cyclopts==5.2.0"]
 # ///
 """Run one command under a wall, memory and timeout wrapper.
 
@@ -22,7 +22,6 @@ For example, the hosted measurement jobs run one Verus root as::
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import resource
@@ -32,6 +31,9 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Annotated
+
+from cyclopts import App, Parameter
 
 TIME = "/usr/bin/time"
 
@@ -92,19 +94,28 @@ def limit_memory(limit_bytes: int | None):
     return apply
 
 
-def terminate(process: subprocess.Popen) -> None:
-    """Kill the measured process group, not only the timing wrapper.
+def terminate(process: subprocess.Popen, grace_seconds: float = 5.0) -> bool:
+    """Kill the measured process group and confirm that it has stopped.
 
     ``/usr/bin/time`` forks the measured command, so killing the wrapper alone
     leaves the verifier and its solver children running and writing the log.
-    The child is started as a session leader, which makes its process group the
-    unit that bounds the measurement.
+    The child is a session leader, which makes its process group the unit that
+    bounds the measurement. Returns whether the group is gone before the grace
+    period expires.
     """
     try:
         os.killpg(process.pid, signal.SIGKILL)
     except ProcessLookupError:
         pass
-    process.kill()
+    process.wait()
+    deadline = time.monotonic() + grace_seconds
+    while time.monotonic() < deadline:
+        try:
+            os.killpg(process.pid, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.05)
+    return False
 
 
 def run(request: RunRequest) -> dict:
@@ -133,7 +144,10 @@ def run(request: RunRequest) -> dict:
         try:
             exit_code = process.wait(timeout=request.timeout_seconds)
         except subprocess.TimeoutExpired:
-            terminate(process)
+            if not terminate(process):
+                raise RuntimeError(
+                    f"the measured process group {process.pid} did not stop"
+                )
             exit_code = process.wait()
             timed_out = True
     wall_seconds = round(time.monotonic() - started, 3)
@@ -154,43 +168,84 @@ def run(request: RunRequest) -> dict:
     return record
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Run one measured command; the child's exit status is returned."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--record", required=True, type=Path)
-    parser.add_argument("--log", type=Path)
-    parser.add_argument("--timeout", required=True, type=float)
-    parser.add_argument("--memory-limit", type=int)
-    parser.add_argument("command", nargs=argparse.REMAINDER)
-    arguments = parser.parse_args(argv)
-    command = arguments.command[1:] if arguments.command[:1] == ["--"] else arguments.command
-    if not command:
-        parser.error("a command is required after --")
-    log = arguments.log or arguments.record.with_suffix(".log")
+def startup_failure(
+    command: list[str], log_path: Path, memory_limit: int | None, error: OSError
+) -> dict:
+    """Render the record a command that could not start leaves behind.
+
+    The transcription reads ``wall_seconds`` and ``exit_code`` from every
+    wrapper record, so the failure record carries the same shape with the
+    facts it has: no observation was made, and the exit status is 127.
+    """
+    return {
+        "command": command,
+        "error": str(error),
+        "exit_code": 127,
+        "timed_out": False,
+        "wall_seconds": 0.0,
+        "memory_limit_bytes": memory_limit,
+        "peak_rss_bytes": None,
+        "cgroup_peak_bytes": None,
+        "log": str(log_path),
+    }
+
+
+def measure(
+    command: list[str],
+    *,
+    record: Path,
+    timeout: float,
+    log: Path | None = None,
+    memory_limit: int | None = None,
+) -> int:
+    """Run one measured command and return its exit status.
+
+    A command that cannot start still leaves a record, so the transcription
+    reports a launch failure instead of losing the run.
+    """
+    log_path = log or record.with_suffix(".log")
     try:
-        record = run(
+        result = run(
             RunRequest(
                 command=command,
-                record_path=arguments.record,
-                log_path=log,
-                timeout_seconds=arguments.timeout,
-                memory_limit_bytes=arguments.memory_limit,
+                record_path=record,
+                log_path=log_path,
+                timeout_seconds=timeout,
+                memory_limit_bytes=memory_limit,
             )
         )
     except OSError as error:
-        arguments.record.write_text(
-            json.dumps(
-                {"command": command, "error": str(error), "timed_out": False},
-                indent=2,
-            )
-            + "\n",
-            encoding="utf-8",
-        )
+        failure = startup_failure(command, log_path, memory_limit, error)
+        record.write_text(json.dumps(failure, indent=2) + "\n", encoding="utf-8")
         print(f"could not start {command[0]!r}: {error}", file=sys.stderr)
         return 127
-    print(json.dumps(record, indent=2))
-    return record["exit_code"]
+    print(json.dumps(result, indent=2))
+    return int(result["exit_code"])
+
+
+app = App(help=__doc__)
+
+
+@app.default
+def main(
+    command: Annotated[list[str], Parameter(allow_leading_hyphen=True)],
+    *,
+    record: Annotated[Path, Parameter(name="--record")],
+    timeout: Annotated[float, Parameter(name="--timeout")],
+    log: Annotated[Path | None, Parameter(name="--log")] = None,
+    memory_limit: Annotated[int | None, Parameter(name="--memory-limit")] = None,
+) -> None:
+    """Run one measured command; its exit status becomes this process's status."""
+    sys.exit(
+        measure(
+            command,
+            record=record,
+            timeout=timeout,
+            log=log,
+            memory_limit=memory_limit,
+        )
+    )
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    app()

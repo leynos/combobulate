@@ -120,6 +120,40 @@ class Ac08Tests(unittest.TestCase):
             record = measurement().ac08_record(raw.path, metadata(), DATE)
         self.assertEqual(record["outcome"], "resource-exhausted")
 
+    def test_an_empty_timed_out_log_keeps_its_record(self) -> None:
+        """A kill before any output is still a measured exhaustion."""
+        with RawDirectory("ac08.json", "ac08.log") as raw:
+            (raw.path / "ac08.log").write_text("", encoding="utf-8")
+            raw.replace("ac08.json", timed_out=True, exit_code=-9)
+            record = measurement().ac08_record(raw.path, metadata(), DATE)
+        validate(record, json.loads(SCHEMA.read_text(encoding="utf-8")))
+        self.assertEqual(record["outcome"], "resource-exhausted")
+        self.assertNotIn(
+            "verus-rlimit-max-function",
+            {workload["id"] for workload in record["workloads"]},
+            "a killed run must not record an invented rlimit",
+        )
+
+    def test_a_truncated_timed_out_log_keeps_its_record(self) -> None:
+        """A kill in the middle of the JSON is still a measured exhaustion."""
+        with RawDirectory("ac08.json", "ac08.log") as raw:
+            text = (raw.path / "ac08.log").read_text(encoding="utf-8")
+            (raw.path / "ac08.log").write_text(
+                text[: len(text) // 3], encoding="utf-8"
+            )
+            raw.replace("ac08.json", timed_out=True, exit_code=-9)
+            record = measurement().ac08_record(raw.path, metadata(), DATE)
+        self.assertEqual(record["outcome"], "resource-exhausted")
+
+    def test_a_completed_run_without_per_function_rlimits_fails(self) -> None:
+        """A summary without the per-function JSON cannot support AC-08."""
+        with RawDirectory("ac08.json", "ac08.log") as raw:
+            (raw.path / "ac08.log").write_text(
+                "verification results:: 24 verified, 0 errors\n", encoding="utf-8"
+            )
+            record = measurement().ac08_record(raw.path, metadata(), DATE)
+        self.assertEqual(record["outcome"], "fail")
+
 
 class Ac02Tests(unittest.TestCase):
     """AC-02's outcome follows the harness and job budgets and the covers."""
@@ -144,11 +178,34 @@ class Ac02Tests(unittest.TestCase):
 
     def test_required_unwinding_assertions_must_be_echoed(self) -> None:
         """A run that cannot show its unwinding bound cannot pass."""
+        with RawDirectory(*PASS_HARNESS) as raw:
+            log = raw.path / PASS_HARNESS[1]
+            log.write_text(
+                log.read_text(encoding="utf-8").replace("--unwind 4", ""),
+                encoding="utf-8",
+            )
+            record = measurement().ac02_record(raw.path, metadata(), DATE)
+        self.assertEqual(record["outcome"], "fail")
+
+    def test_a_missing_cover_declaration_falls_back_to_the_manifest(self) -> None:
+        """A metadata document without covers cannot skip the manifest's set."""
         data = metadata()
-        data["unwinding_assertions"] = True
+        data.pop("expected_covers", None)
         with RawDirectory(*PASS_HARNESS) as raw:
             record = measurement().ac02_record(raw.path, data, DATE)
-        self.assertEqual(record["outcome"], "fail")
+        self.assertEqual(
+            record["outcome"],
+            "fail",
+            "the manifest's declared covers are not the fixture's cover",
+        )
+
+    def test_a_missing_job_time_is_refused(self) -> None:
+        """A per-job budget without a measured job time cannot pass."""
+        data = metadata()
+        data.pop("job_seconds", None)
+        with RawDirectory(*PASS_HARNESS) as raw:
+            with self.assertRaises(SystemExit):
+                measurement().ac02_record(raw.path, data, DATE)
 
     def test_a_declared_cover_must_be_satisfied(self) -> None:
         """A declared cover absent from the log fails the harness."""
@@ -207,6 +264,81 @@ class Ac02Tests(unittest.TestCase):
             over["job_seconds"] = 101
             record = measurement().ac02_record(raw.path, over, DATE)
         self.assertEqual(record["outcome"], "budget-exceeded")
+
+    def test_an_unsuccessful_exit_status_fails(self) -> None:
+        """A wrapper that exited non-zero cannot pass on its parsed blocks."""
+        with RawDirectory(*PASS_HARNESS) as raw:
+            raw.replace("ac02-zero_extent_wins.json", exit_code=2)
+            record = measurement().ac02_record(raw.path, metadata(), DATE)
+        self.assertEqual(record["outcome"], "fail")
+
+    def test_the_block_must_name_the_required_harness(self) -> None:
+        """A log copied under another harness's name is not that harness's run."""
+        with RawDirectory(*PASS_HARNESS) as raw:
+            (raw.path / "ac02-scalar_is_one.json").write_text(
+                (raw.path / "ac02-zero_extent_wins.json").read_text(
+                    encoding="utf-8"
+                ),
+                encoding="utf-8",
+            )
+            (raw.path / "ac02-scalar_is_one.log").write_text(
+                (raw.path / "ac02-zero_extent_wins.log").read_text(
+                    encoding="utf-8"
+                ),
+                encoding="utf-8",
+            )
+            record = measurement().ac02_record(
+                raw.path, metadata(), DATE, expected_harnesses=["scalar_is_one"]
+            )
+        self.assertEqual(record["outcome"], "fail")
+
+    def test_a_missing_harness_keeps_an_observed_timeout(self) -> None:
+        """A missing record must not erase another harness's exhaustion."""
+        with RawDirectory(*PASS_HARNESS) as raw:
+            raw.replace("ac02-zero_extent_wins.json", timed_out=True)
+            record = measurement().ac02_record(
+                raw.path,
+                metadata(),
+                DATE,
+                expected_harnesses=["zero_extent_wins", "scalar_is_one"],
+            )
+        self.assertEqual(record["outcome"], "resource-exhausted")
+        self.assertIn(
+            "kani-missing",
+            {workload["id"] for workload in record["workloads"]},
+            "the record must still name the harness it never ran",
+        )
+
+    def test_an_absent_inventory_falls_back_to_the_manifest(self) -> None:
+        """A metadata document without a list must not mean "no harnesses"."""
+        data = metadata()
+        data.pop("expected_harnesses", None)
+        names = measurement()._inventory(data)
+        self.assertGreaterEqual(
+            len(names), 5, "the authoritative manifest must supply the inventory"
+        )
+        self.assertIn(
+            "zero_extent_wins", names, "a required kernel harness must be listed"
+        )
+
+    def test_an_empty_inventory_falls_back_to_the_manifest(self) -> None:
+        """An empty list is absent evidence, not evidence of an empty set."""
+        data = metadata()
+        data["expected_harnesses"] = []
+        names = measurement()._inventory(data)
+        self.assertIn(
+            "scalar_is_one", names, "the manifest must replace an empty list"
+        )
+
+    def test_each_harness_records_its_peak_memory(self) -> None:
+        """The memory budget the record checks must be visible in the record."""
+        with RawDirectory(*PASS_HARNESS) as raw:
+            record = measurement().ac02_record(raw.path, metadata(), DATE)
+        self.assertIn(
+            "kani-zero_extent_wins-memory",
+            {workload["id"] for workload in record["workloads"]},
+            "a harness with a memory observation must record it",
+        )
 
 
 if __name__ == "__main__":

@@ -3,5 +3,12 @@
 version = 4
 
 [[package]]
+name = "combobulate-kernel"
+version = "0.1.0"
+
+[[package]]
 name = "kani-mutation"
 version = "0.1.0"
+dependencies = [
+ "combobulate-kernel",
+]

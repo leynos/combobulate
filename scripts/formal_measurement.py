@@ -103,12 +103,16 @@ class Workload:
 
 
 def ac08_record(raw: Path, metadata: dict, recorded_on: str) -> dict:
-    """Build the AC-08 record and outcome from one raw run directory."""
+    """Build the AC-08 record and outcome from one raw run directory.
+
+    A hard timeout leaves an empty or truncated log. That run is still a
+    measured outcome, ``resource-exhausted``, so its wrapper facts are recorded
+    without requiring the verifier to have printed a summary. A run that
+    completed must report per-function rlimits; without them the rlimit claim
+    has no measurement and the run is a failure rather than a zero.
+    """
     wrapper = json.loads((raw / "ac08.json").read_text(encoding="utf-8"))
-    parsed = parse_verus(_log(raw / "ac08.log"))
-    rlimits = [result.rlimit for result in parsed.functions] or [0]
-    peak = _mib(wrapper.get("peak_rss_bytes"))
-    wall = float(wrapper["wall_seconds"])
+    parsed = _ac08_log(raw / "ac08.log", bool(wrapper.get("timed_out")))
     outcome = _ac08_outcome(wrapper, parsed, metadata)
     return _record(
         RecordContext(
@@ -118,36 +122,68 @@ def ac08_record(raw: Path, metadata: dict, recorded_on: str) -> dict:
             metadata=metadata,
         ),
         outcome,
-        [
-            Workload(
-                "verus-wall",
-                "Wall time of the whole pinned Verus invocation on the cardinality root",
-                " ".join(wrapper["command"]), "wall time", "s", [wall],
-            ).record(),
-            Workload(
-                "verus-rlimit-max-function",
-                "Largest per-function SMT rlimit reported by Verus",
-                "verus --output-json --time-expanded, function-breakdown",
-                "rlimit", "rlimit units", [float(max(rlimits))],
-            ).record(),
-            Workload(
-                "verus-rlimit-total",
-                "Total SMT rlimit reported by Verus",
-                "verus --output-json --time-expanded, smt.rlimit-run",
-                "rlimit", "rlimit units", [float(sum(rlimits))],
-            ).record(),
-            Workload(
-                "verus-memory-peak",
-                "Peak resident memory of the Verus process tree",
-                "GNU time -v, Maximum resident set size",
-                "peak memory", "MiB", [peak],
-            ).record(),
-        ],
+        _ac08_workloads(wrapper, parsed),
         conditions=(
             "GitHub-hosted runner; one run per candidate; the timed region is "
             "the whole Verus invocation; no verification cache."
         ),
     )
+
+
+def _ac08_workloads(wrapper: dict, parsed: VerusLog) -> list[dict]:
+    """Render the wall, rlimit and memory observations one run produced.
+
+    An observation that was not made is omitted rather than recorded as zero:
+    a killed run reports no per-function rlimits, and no peak memory is
+    indistinguishable from a measured zero once written into a sample.
+    """
+    workloads = [
+        Workload(
+            "verus-wall",
+            "Wall time of the whole pinned Verus invocation on the cardinality root",
+            " ".join(wrapper["command"]), "wall time", "s",
+            [float(wrapper["wall_seconds"])],
+        ).record()
+    ]
+    if parsed.functions:
+        rlimits = [result.rlimit for result in parsed.functions]
+        workloads.append(
+            Workload(
+                "verus-rlimit-max-function",
+                "Largest per-function SMT rlimit reported by Verus",
+                "verus --output-json --time-expanded, function-breakdown",
+                "rlimit", "rlimit units", [float(max(rlimits))],
+            ).record()
+        )
+        workloads.append(
+            Workload(
+                "verus-rlimit-total",
+                "Total SMT rlimit reported by Verus",
+                "verus --output-json --time-expanded, smt.rlimit-run",
+                "rlimit", "rlimit units", [float(sum(rlimits))],
+            ).record()
+        )
+    if wrapper.get("peak_rss_bytes") is not None:
+        workloads.append(
+            Workload(
+                "verus-memory-peak",
+                "Peak resident memory of the Verus process tree",
+                "GNU time -v, Maximum resident set size",
+                "peak memory", "MiB", [_mib(wrapper["peak_rss_bytes"])],
+            ).record()
+        )
+    return workloads
+
+
+def _ac08_log(path: Path, timed_out: bool) -> VerusLog:
+    """Parse AC-08's log, tolerating an empty one only for a killed run."""
+    text = _log(path)
+    try:
+        return parse_verus(text)
+    except ValueError:
+        if timed_out:
+            return VerusLog(None, (), (), None, None, False)
+        raise
 
 
 def ac02_record(
@@ -177,50 +213,45 @@ def ac02_record(
                     "kani-job",
                     "Whole cargo kani invocation",
                     "cargo-kani kani",
-                    "wall time", "s", [float(metadata.get("job_seconds", 0))],
+                    "wall time", "s", [_job_seconds(metadata)],
                 ).record()
             ],
             "No harness record was produced.",
         )
     observed = {path.stem.removeprefix("ac02-") for path in harnesses}
     missing = sorted(set(expected_harnesses or ()) - observed)
-    if missing:
-        return _record(
-            RecordContext(
-                identifier=f"ac-02-kani-{recorded_on}",
-                control="AC-02",
-                recorded_on=recorded_on,
-                metadata=metadata,
-            ),
-            "missing",
-            [
-                Workload(
-                    "kani-missing",
-                    "Required harnesses with no raw record",
-                    "cargo-kani kani (per-harness)",
-                    "harness count", "count", [float(len(missing))],
-                ).record()
-            ],
-            f"No harness record was produced for: {', '.join(missing)}.",
-        )
     samples = []
     failures = []
     for path in harnesses:
         wrapper = json.loads(path.read_text(encoding="utf-8"))
         name = path.stem.removeprefix("ac02-")
         seconds = _kani_seconds(_log(raw / f"{path.stem}.log"), wrapper)
-        samples.append(_harness_workload(name, wrapper, seconds))
+        samples.extend(_harness_workloads(name, wrapper, seconds))
         failures.extend(
             _harness_failures(
                 name,
                 raw / f"{path.stem}.log",
                 wrapper,
                 seconds,
-                expected_covers=(metadata.get("expected_covers") or {}).get(name),
-                require_unwinding=bool(metadata.get("unwinding_assertions")),
+                expected_covers=_expected_covers(metadata, name),
+                require_unwinding=True,
             )
         )
     outcome = _ac02_outcome(metadata, failures)
+    if missing:
+        # A missing harness does not erase what the others measured: a timeout
+        # or budget overrun among the records that do exist is the more
+        # specific finding, and the record must retain it.
+        samples.append(
+            Workload(
+                "kani-missing",
+                "Required harnesses with no raw record",
+                "cargo-kani kani (per-harness)",
+                "harness count", "count", [float(len(missing))],
+            ).record()
+        )
+        if outcome == "pass":
+            outcome = "missing"
     return _record(
         RecordContext(
             identifier=f"ac-02-kani-{recorded_on}",
@@ -235,7 +266,7 @@ def ac02_record(
                 "kani-job",
                 "Whole cargo kani invocation over every kernel harness",
                 "cargo-kani kani (per-harness)",
-                "wall time", "s", [float(metadata.get("job_seconds", 0))],
+                "wall time", "s", [_job_seconds(metadata)],
             ).record(),
         ],
         conditions=(
@@ -253,6 +284,8 @@ def _ac08_outcome(wrapper: dict, log: VerusLog, metadata: dict) -> str:
         return "fail"
     expected = int(metadata.get("expected_verified", 0))
     if _ac08_summary_failed(log, expected):
+        return "fail"
+    if not log.functions:
         return "fail"
     if _ac08_over_budget(wrapper, log):
         return "budget-exceeded"
@@ -284,8 +317,8 @@ def _ac08_over_budget(wrapper: dict, log: VerusLog) -> bool:
     """Return whether any measured budget exceeds its AC-08 threshold."""
     if float(wrapper["wall_seconds"]) > AC08["wall_seconds"]:
         return True
-    rlimits = [result.rlimit for result in log.functions] or [0]
-    if max(rlimits) > AC08["rlimit_per_function"]:
+    rlimits = [result.rlimit for result in log.functions]
+    if rlimits and max(rlimits) > AC08["rlimit_per_function"]:
         return True
     return _mib(wrapper.get("peak_rss_bytes")) > AC08["memory_mib"]
 
@@ -303,7 +336,7 @@ def _ac02_outcome(metadata: dict, failures: list[str]) -> str:
         return "budget-exceeded"
     if failures:
         return "fail"
-    if float(metadata.get("job_seconds", 0)) > AC02["job_seconds"]:
+    if _job_seconds(metadata) > AC02["job_seconds"]:
         return "budget-exceeded"
     return "pass"
 
@@ -328,6 +361,8 @@ def _harness_budget_failures(name: str, wrapper: dict, seconds: float) -> list[s
     failures = []
     if wrapper.get("timed_out"):
         failures.append(f"{name} timed out")
+    elif wrapper.get("exit_code") != 0:
+        failures.append(f"{name} exited with status {wrapper.get('exit_code')}")
     if seconds > AC02["harness_seconds"]:
         failures.append(f"{name} exceeded {AC02['harness_seconds']} s")
     if wrapper.get("peak_rss_bytes") is None:
@@ -361,6 +396,8 @@ def _harness_block_failures(
 ) -> list[str]:
     """Return one failure per unverified block, missing cover or unwind gap."""
     failures = []
+    if not any(_block_names(block.name, name) for block in blocks):
+        failures.append(f"{name} log reports no block for that harness")
     for block in blocks:
         if not block.succeeded:
             failures.append(f"{name} did not verify")
@@ -383,20 +420,38 @@ def _harness_block_failures(
     return failures
 
 
-def _harness_workload(name: str, wrapper: dict, seconds: float) -> dict:
-    """Render one harness's measured time."""
-    return Workload(
-        f"kani-{name}",
-        f"CBMC verification time of harness {name}",
-        " ".join(wrapper["command"]),
-        "harness time", "s", [seconds],
-    ).record()
+def _block_names(candidate: str, name: str) -> bool:
+    """Match a harness name with or without its ``verification::`` qualifier."""
+    return candidate == name or candidate.endswith(f"::{name}")
+
+
+def _harness_workloads(name: str, wrapper: dict, seconds: float) -> list[dict]:
+    """Render one harness's measured time and, when observed, peak memory."""
+    command = " ".join(wrapper["command"])
+    workloads = [
+        Workload(
+            f"kani-{name}",
+            f"CBMC verification time of harness {name}",
+            command,
+            "harness time", "s", [seconds],
+        ).record()
+    ]
+    if wrapper.get("peak_rss_bytes") is not None:
+        workloads.append(
+            Workload(
+                f"kani-{name}-memory",
+                f"Peak resident memory of harness {name}",
+                "GNU time -v, Maximum resident set size",
+                "peak memory", "MiB", [_mib(wrapper["peak_rss_bytes"])],
+            ).record()
+        )
+    return workloads
 
 
 def _kani_seconds(text: str, wrapper: dict) -> float:
     """Return Kani's reported verification time, else the wrapper's wall time."""
     match = KANI_TIME.search(text)
-    return float(match["seconds"]) if match else float(wrapper["wall_seconds"])
+    return float(match["seconds"]) if match else float(wrapper.get("wall_seconds", 0.0))
 
 
 def _record(context: RecordContext, outcome: str, workloads: list[dict], conditions: str) -> dict:
@@ -429,6 +484,64 @@ def _record(context: RecordContext, outcome: str, workloads: list[dict], conditi
     }
 
 
+def _inventory(metadata: dict) -> list[str]:
+    """Return AC-02's required harness inventory, refusing an absent one.
+
+    The measurement job supplies the list it used. A metadata document without
+    it is not a licence to pass over whatever records happen to exist: the
+    authoritative harness manifest names the required set, so it is the
+    fallback. An empty answer from both is a configuration error, not a pass.
+    """
+    named = metadata.get("expected_harnesses")
+    if isinstance(named, list) and named:
+        return [str(name) for name in named]
+    manifest = json.loads(
+        (ROOT / "tools/verifier-fixtures/kani-kernel/harness-manifest.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    names = [
+        str(harness["name"]).removeprefix("verification::")
+        for harness in manifest.get("harnesses", [])
+    ]
+    if not names:
+        raise SystemExit("AC-02 has no required harness inventory")
+    return names
+
+
+def _job_seconds(metadata: dict) -> float:
+    """Return the measured job wall time, refusing an absent observation.
+
+    A missing job time is not zero: the per-job budget would then pass without
+    a measurement, which is the fail-open direction AC-02 exists to prevent.
+    """
+    value = metadata.get("job_seconds")
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+        raise SystemExit("AC-02 has no job time in its metadata")
+    return float(value)
+
+
+def _expected_covers(metadata: dict, name: str) -> list[str]:
+    """Return the covers ``name`` must satisfy, from metadata or the manifest.
+
+    The job records the covers it used. A metadata document without them falls
+    back to the authoritative harness manifest, so a run cannot pass by
+    omitting the covers it was required to reach.
+    """
+    declared = (metadata.get("expected_covers") or {}).get(name)
+    if isinstance(declared, list) and declared:
+        return [str(cover) for cover in declared]
+    manifest = json.loads(
+        (ROOT / "tools/verifier-fixtures/kani-kernel/harness-manifest.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    for harness in manifest.get("harnesses", []):
+        if str(harness.get("name", "")).removeprefix("verification::") == name:
+            return [str(cover) for cover in harness.get("covers", [])]
+    return []
+
+
 def _log(path: Path) -> str:
     """Read one captured log as text."""
     return path.read_text(encoding="utf-8", errors="replace")
@@ -459,9 +572,7 @@ def main(
     if (raw / "ac08.json").is_file():
         records.append(ac08_record(raw, metadata, date))
     if list(raw.glob("ac02-*.json")):
-        records.append(
-            ac02_record(raw, metadata, date, metadata.get("expected_harnesses"))
-        )
+        records.append(ac02_record(raw, metadata, date, _inventory(metadata)))
     if not records:
         raise SystemExit(f"{raw} holds neither an AC-08 nor an AC-02 measurement")
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))

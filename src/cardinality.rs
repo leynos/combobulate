@@ -46,7 +46,11 @@ use crate::error::Failure;
 ///     "a zero extent wins over an overflowing prefix"
 /// );
 /// let failure = cardinality(&[usize::MAX, 2]).expect_err("the count exceeds I64");
-/// assert_eq!(failure.code(), "CountTooLarge");
+/// assert_eq!(
+///     failure.code(),
+///     "CountTooLarge",
+///     "the refusal must carry the registered CountTooLarge code"
+/// );
 /// match failure {
 ///     Failure::CountTooLarge { rank, .. } => {
 ///         assert_eq!(rank, 2, "the refusal names the shape's rank");

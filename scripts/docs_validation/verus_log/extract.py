@@ -18,8 +18,12 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import re
+
 from . import syntax
 from .model import FunctionResult, Summary, VerusLog
+
+
 
 
 class VerusLogError(ValueError):
@@ -70,12 +74,33 @@ def parse(text: str) -> VerusLog:
 
 
 def _errors(text: str) -> tuple[str, ...]:
-    """Return the failure diagnostics, excluding the summary's abort line."""
-    return tuple(
-        line
-        for line in text.splitlines()
-        if line.startswith("error:") and not line.startswith(syntax.ABORT_SUMMARY)
-    )
+    """Return the failure diagnostics with their located source context.
+
+    Each block starts at an ``error:`` line and runs to the next blank line or
+    the next error, so the clause excerpt printed beneath it stays attached.
+    Binding a control to the obligation it declares needs that excerpt; the
+    first line alone says only that some postcondition failed.
+    """
+    blocks: list[str] = []
+    current: list[str] = []
+
+    def flush() -> None:
+        """Finish the block being collected, if any."""
+        if current:
+            blocks.append("\n".join(current))
+            current.clear()
+
+    for line in text.splitlines():
+        if line.startswith("error:"):
+            flush()
+            if not line.startswith(syntax.ABORT_SUMMARY):
+                current.append(line)
+        elif not line.strip():
+            flush()
+        elif current:
+            current.append(line)
+    flush()
+    return tuple(blocks)
 
 
 def _document(text: str) -> dict[str, Any]:
@@ -114,10 +139,13 @@ def _json_summary(document: dict[str, Any]) -> Summary | None:
         return None
     if "errors" not in results:
         return None
-    partial = not bool(results.get("is-verifying-entire-crate", False))
+    partial = not _boolean(
+        results.get("is-verifying-entire-crate", False),
+        "is-verifying-entire-crate",
+    )
     return Summary(
-        verified=int(results["verified"]),
-        errors=int(results["errors"]),
+        verified=_integer(results["verified"], "verified"),
+        errors=_integer(results["errors"], "errors"),
         partial=partial,
     )
 
@@ -134,12 +162,12 @@ def _functions(document: dict[str, Any]) -> tuple[FunctionResult, ...]:
         name = entry.get("function")
         if not isinstance(name, str):
             continue
-        success = bool(entry.get("success", False))
+        success = _boolean(entry.get("success"), "success")
         result = FunctionResult(
             name=name,
             success=success,
-            rlimit=int(entry.get("rlimit", 0)),
-            time_micros=int(entry.get("time-micros", 0)),
+            rlimit=_integer(entry.get("rlimit"), "rlimit"),
+            time_micros=_integer(entry.get("time-micros", 0), "time-micros"),
         )
         previous = collected.get(name)
         if previous is not None and not previous.success:
@@ -175,6 +203,20 @@ def _module_entries(module: Any) -> list[dict[str, Any]]:
     if not isinstance(breakdown, list):
         return []
     return [entry for entry in breakdown if isinstance(entry, dict)]
+
+
+def _boolean(value: object, field: str) -> bool:
+    """Return a Boolean field, refusing a string or other coercion."""
+    if not isinstance(value, bool):
+        raise VerusLogError(f"{field} must be a Boolean")
+    return value
+
+
+def _integer(value: object, field: str) -> int:
+    """Return a non-negative integer field, refusing a Boolean or string."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise VerusLogError(f"{field} must be a non-negative integer")
+    return value
 
 
 def _marker(text: str, markers: tuple[str, ...]) -> str | None:

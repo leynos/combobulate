@@ -142,7 +142,7 @@
         },
         "cache_policy": "Rust build artefacts may be cached; verification is never cached.",
         "proof_scope": "Structural harnesses (zero-first, scalar, overflow-flag plumbing) with unwinding assertions on; multiplication over symbolic extents is proved in Verus under AC-01. A harness that needs symbolic multiplication needs its own calibration.",
-        "measurement_tool": "Kani 0.67.0 with CaDiCaL, under systemd-run.",
+        "measurement_tool": "Kani 0.67.0 with CaDiCaL; per-harness peak resident memory from GNU time -v on the waited process tree, with the cgroup memory.peak recorded beside it.",
         "analysis_script": null,
         "calibration": {
           "status": "calibrated",
@@ -469,7 +469,7 @@
         "sizes": "Every function of the kernel module; no symbolic size parameters.",
         "seeds": "Not applicable: deterministic solver with fixed configuration.",
         "timed_region": "The whole direct verus invocation, including process startup, Rust front end and SMT.",
-        "metric": "Per-function SMT rlimit (primary); wall time and process-tree peak memory (secondary).",
+        "metric": "Per-function SMT rlimit (primary); wall time and peak resident set of the measured process tree (secondary).",
         "unit": "rlimit units; seconds; MiB",
         "estimand": "The resource consumption of one full direct verification of the kernel on the hosted runner.",
         "statistic": "Single run: maximum per-function rlimit, total wall time, peak memory.",
