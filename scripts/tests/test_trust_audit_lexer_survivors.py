@@ -372,6 +372,18 @@ class CommandRefusals(unittest.TestCase):
             self.assertIn('linked.rs', str(raised.exception),
                           'a symlink refusal must name the path')
 
+    def test_a_symlink_before_a_dot_segment_is_refused(self):
+        """Rust resolves the symlink before `..`; collapsing first would differ."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'src' / 'nested').mkdir(parents=True)
+            (root / 'src' / 'body.rs').write_text('fn body() {}\n')
+            (root / 'src' / 'nested' / 'alias').symlink_to(root / 'src' / 'nested')
+            with self.assertRaises(TrustAuditError) as raised:
+                resolve_repository_path(root, 'src/nested/alias/../body.rs')
+            self.assertIn('alias', str(raised.exception),
+                          'the refusal must name the symlink component')
+
     def test_a_dot_segment_inside_the_root_is_accepted(self):
         """Lexical normalisation must not turn a harmless path into a refusal."""
         with tempfile.TemporaryDirectory() as directory:

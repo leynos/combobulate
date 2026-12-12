@@ -238,18 +238,26 @@ def resolve_repository_path(root: Path, relative: str) -> Path:
     if PurePosixPath(relative).is_absolute():
         raise TrustAuditError(f'{relative} is absolute; the audit reads only repository files')
     root_resolved = root.resolve()
-    lexical = root_resolved / posixpath.normpath(relative)
-    resolved = lexical.resolve()
-    if resolved != root_resolved and root_resolved not in resolved.parents:
+    current = root_resolved
+    for part in PurePosixPath(relative).parts:
+        if part in ('', '.'):
+            continue
+        if part == '..':
+            # Collapse only after the components already walked, so a symlink
+            # before the `..` is refused rather than normalized away. Rust
+            # resolves the symlink first; collapsing it here would make the
+            # audit select a different file.
+            current = current.parent
+            continue
+        candidate = current / part
+        if candidate.is_symlink():
+            raise TrustAuditError(
+                f'{relative} passes through the symlink {part!r}; the audit reads sources by repository path'
+            )
+        current = candidate
+    if current != root_resolved and root_resolved not in current.parents:
         raise TrustAuditError(f'{relative} resolves outside the repository')
-    if resolved != lexical:
-        # The audit keys sources by their repository path, so one file reached
-        # through a symlink would be scanned twice under two names, or scanned
-        # under a name whose bytes the bound digest does not describe.
-        raise TrustAuditError(
-            f'{relative} is a symlink; the audit reads sources by repository path'
-        )
-    return resolved
+    return current
 
 
 def _is_procedural(root: Path, relative: str, bound: Mapping[str, bytes] | None,

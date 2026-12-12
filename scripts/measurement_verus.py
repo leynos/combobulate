@@ -95,14 +95,16 @@ def _ac08_workloads(wrapper: dict, parsed: VerusLog) -> list[dict]:
 
 
 def _ac08_log(path: Path, timed_out: bool) -> VerusLog:
-    """Parse AC-08's log, tolerating an empty one only for a killed run."""
-    text = _log(path)
+    """Parse AC-08's log, keeping a record even when it cannot be parsed.
+
+    A launch failure or a kill can leave no Verus output at all. Raising here
+    would lose the wrapper's wall, memory and exit facts, so an unparsable log
+    becomes an empty result and the outcome logic records the failure.
+    """
     try:
-        return parse_verus(text)
+        return parse_verus(_log(path))
     except ValueError:
-        if timed_out:
-            return VerusLog(None, (), (), None, None, False)
-        raise
+        return VerusLog(None, (), (), None, None, False)
 
 
 
@@ -110,6 +112,8 @@ def _ac08_outcome(wrapper: dict, log: VerusLog, metadata: dict) -> str:
     """Decide AC-08's outcome; a budget overrun is not a pass."""
     if _ac08_resource_exhausted(wrapper):
         return "resource-exhausted"
+    if wrapper.get("exit_code") != 0:
+        return "fail"
     if wrapper.get("peak_rss_bytes") is None:
         return "fail"
     expected = int(metadata.get("expected_verified", 0))

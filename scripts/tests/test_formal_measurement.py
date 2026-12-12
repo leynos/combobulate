@@ -147,6 +147,22 @@ class Ac08Tests(unittest.TestCase):
             record = measurement().ac08_record(raw.path, metadata(), DATE)
         self.assertEqual(record["outcome"], "resource-exhausted")
 
+    def test_a_nonzero_exit_with_a_good_summary_fails(self) -> None:
+        """A verifier that reported success but exited non-zero is not a pass."""
+        with RawDirectory("ac08.json", "ac08.log") as raw:
+            raw.replace("ac08.json", exit_code=1)
+            record = measurement().ac08_record(raw.path, metadata(), DATE)
+        self.assertEqual(record["outcome"], "fail")
+
+    def test_an_empty_non_timeout_log_keeps_a_failure_record(self) -> None:
+        """A launch failure with no log still produces a failure record."""
+        with RawDirectory("ac08.json", "ac08.log") as raw:
+            (raw.path / "ac08.log").write_text("", encoding="utf-8")
+            raw.replace("ac08.json", exit_code=127)
+            record = measurement().ac08_record(raw.path, metadata(), DATE)
+        validate(record, json.loads(SCHEMA.read_text(encoding="utf-8")))
+        self.assertNotEqual(record["outcome"], "pass")
+
     def test_a_completed_run_without_per_function_rlimits_fails(self) -> None:
         """A summary without the per-function JSON cannot support AC-08."""
         with RawDirectory("ac08.json", "ac08.log") as raw:
@@ -301,6 +317,16 @@ class Ac02Tests(unittest.TestCase):
             record = measurement("harness-manifest-scalar.json").ac02_record(
                 raw.path, metadata(), DATE
             )
+        self.assertEqual(record["outcome"], "fail")
+
+    def test_a_log_with_two_blocks_is_rejected(self) -> None:
+        """One `--exact` run reports one block; a second could lend its time."""
+        with RawDirectory(*PASS_HARNESS) as raw:
+            log = raw.path / PASS_HARNESS[1]
+            log.write_text(
+                log.read_text(encoding="utf-8") * 2, encoding="utf-8"
+            )
+            record = measurement().ac02_record(raw.path, metadata(), DATE)
         self.assertEqual(record["outcome"], "fail")
 
     def test_a_missing_harness_keeps_an_observed_timeout(self) -> None:

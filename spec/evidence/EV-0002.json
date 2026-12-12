@@ -6,7 +6,7 @@
   "recorded_on": "2026-12-12",
   "evidence_kind": "deductive",
   "outcome": "verified",
-  "outcome_detail": "30 functions verified with 0 errors under the pinned Verus; ten seeded loop-free mutants rejected at C1 to C6 as intended; the body-tier wrapping mutant rejected at the product loop invariant. The T1 lemma states that the body returns the model outcome, and executable witnesses cover the exact-limit rows. The product cost cases K06 to K09 replay under the same body as supporting evidence (spec/cost-cases.json). The Kani result is supporting evidence in tools/verifier-fixtures/kani-kernel/harness-manifest.json and its five logs; the zero-scan deletion control is tools/verifier-fixtures/kani-mutation/src/lib.rs. The measured source revision is ea461d5; the hosted AC-08 measurement runs at the same revision.",
+  "outcome_detail": "30 functions verified with 0 errors under the pinned Verus; ten seeded loop-free mutants rejected at C1 to C6 as intended; the body-tier wrapping mutant rejected at the product loop invariant. The T1 lemma states that the body returns the model outcome, and executable witnesses cover the exact-limit rows. The product cost cases K06 to K09 replay under the same body as supporting evidence (spec/cost-cases.json). The Kani result is supporting evidence in tools/verifier-fixtures/kani-kernel/harness-manifest.json and its five logs; the zero-scan deletion control is tools/verifier-fixtures/kani-mutation/src/lib.rs. The proof sources were measured at ea461d5 and are unchanged at a4ac71b, where the hosted AC-08 measurement runs.",
   "bounds": {
     "kind": "not-applicable",
     "statement": "Deductive over all slice lengths and extent values; no bounded encoding."
@@ -14,7 +14,7 @@
   "binding": {
     "executable_digest": "2481945a3909fca85a723a166508239651771bfa61d7363ec85a4211aaba3268",
     "specification_digest": "24b12b391893d70df6d64e405431889731c95b6ee4dbf07bbe00090bbe1792ed",
-    "source_revision": "ea461d5832d66c7c8b210f5d57e3dfd2ec431831",
+    "source_revision": "a4ac71b49f08f765ba799be58aabc0d6f553fcfe",
     "target": "x86_64-unknown-linux-gnu",
     "features": [],
     "semantic_policy": "checked-cardinality-i64-bound",

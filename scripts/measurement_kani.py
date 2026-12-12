@@ -193,7 +193,9 @@ def _harness_block_failures(
 ) -> list[str]:
     """Return one failure per unverified block, missing cover or unwind gap."""
     failures = []
-    if not any(_block_names(block.name, name) for block in blocks):
+    if len(blocks) != 1:
+        failures.append(f"{name} log reports {len(blocks)} harness blocks")
+    elif not _block_names(blocks[0].name, name):
         failures.append(f"{name} log reports no block for that harness")
     for block in blocks:
         if not block.succeeded:
