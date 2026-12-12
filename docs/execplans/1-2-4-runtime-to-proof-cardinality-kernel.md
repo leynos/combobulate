@@ -776,8 +776,8 @@ passed at 13.751 s wall, 636.6 MiB peak memory and 201,029 rlimit; the
 replacement run for the repaired 30-function root (48983656703 at `a4ac71b`)
 passed at 13.843 s, 594.4 MiB and 201,029 rlimit, with 30 of 30 functions
 verified (`spec/measurements/ac-08-verus-2026-12-12.json`). AC-02 passed every
-budget: 0.043 s to 0.178 s of CBMC time per harness, 24.1 MiB to 94.9 MiB of
-peak resident set, and 3.0 s for the job, against 10 s, 128 MiB and 100 s.
+budget: 0.071 s to 0.336 s of CBMC time per harness, 24.0 MiB to 95.0 MiB of
+peak resident set, and 5.0 s for the job, against 10 s, 128 MiB and 100 s.
 
 Review. The final proof assessment (`1-2-4-proof-20261212-r3`) found the proofs
 substantive and rigorous under A1 to A4, with the T1 bridge, the
@@ -1476,10 +1476,10 @@ candidate:
 clause, and `cardinality body mutant wrap: rejected at loop invariant`. The
 lines and logs are under `tools/verifier-fixtures/verus-kernel/cardinality/`.
 
-Per-harness Kani measurements (hosted run 48978676262): CBMC verification time
-0.043 s to 0.178 s per harness, peak resident set 24.1 MiB to 94.9 MiB, and 3.0
-s for the whole per-harness job, against 10 s, 128 MiB and 100 s. The
-transcription is `spec/measurements/ac-02-kani-2026-12-12.json`.
+Per-harness Kani measurements (hosted run 48983656703 at `a4ac71b`): CBMC
+verification time 0.071 s to 0.336 s per harness, peak resident set 24.0 MiB to
+95.0 MiB, and 5.0 s for the whole per-harness job, against 10 s, 128 MiB and
+100 s. The transcription is `spec/measurements/ac-02-kani-2026-12-12.json`.
 
 EP-M5 log samples. The six-class corpus is `scripts/tests/fixtures/verus_logs/`:
 `verified.log`, `counterexample.log`, `resource_exhausted.log`, `skipped.log`,
@@ -1491,7 +1491,7 @@ reported 13.843 s wall, 594.4 MiB peak memory and 201,029 maximum per-function
 rlimit against 27 s, 896 MiB and 300,000, with 30 of 30 functions verified. The
 first accepted run (48954440478 at `80b97d4`) reported 13.751 s, 636.6 MiB and
 the same rlimit; it is superseded by the replacement record at the same path.
-AC-02's five harnesses are the table above, from run 48978676262.
+AC-02's five harnesses are the table above, from run 48983656703 at `a4ac71b`.
 
 Validation results. `make check-fmt`, `make lint`, `make test`,
 `make design-check`, `make markdownlint`, `make spelling`, `make verus-kernel`,
