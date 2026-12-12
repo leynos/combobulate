@@ -1495,9 +1495,9 @@ AC-02's five harnesses are the table above, from run 48978676262.
 
 Validation results. `make check-fmt`, `make lint`, `make test`,
 `make design-check`, `make markdownlint`, `make spelling`, `make verus-kernel`,
-`make kani` and `make nixie` pass on the final candidate. The focused Python
-and Rust suites are recorded in the PR conversation; the plan keeps only their
-outcomes.
+`make kani` and `make nixie` pass on the final candidate, and `make all` (fmt,
+lint, test and spelling in order) exits 0. The focused Python and Rust suites
+are recorded in the PR conversation; the plan keeps only their outcomes.
 
 ## Interfaces and dependencies
 
