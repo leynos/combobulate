@@ -13,7 +13,7 @@
   },
   "hardware": {
     "class": "github-hosted-runner",
-    "cpu_model": "AMD EPYC 7763 64-Core Processor",
+    "cpu_model": "AMD EPYC 9V45 96-Core Processor",
     "cores": 2,
     "threads": 4,
     "vcpus": 4,
@@ -39,9 +39,9 @@
       "metric": "wall time",
       "unit": "s",
       "samples": [
-        13.751
+        13.843
       ],
-      "median": 13.751
+      "median": 13.843
     },
     {
       "id": "verus-rlimit-max-function",
@@ -61,9 +61,9 @@
       "metric": "rlimit",
       "unit": "rlimit units",
       "samples": [
-        424128.0
+        500181.0
       ],
-      "median": 424128.0
+      "median": 500181.0
     },
     {
       "id": "verus-memory-peak",
@@ -72,9 +72,9 @@
       "metric": "peak memory",
       "unit": "MiB",
       "samples": [
-        636.625
+        594.367
       ],
-      "median": 636.625
+      "median": 594.367
     }
   ]
 }
