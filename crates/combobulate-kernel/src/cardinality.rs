@@ -385,4 +385,24 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn the_outcome_comparison_agrees_only_on_equal_results() {
+        assert!(outcomes_agree(Ok(1), Ok(1)), "two equal counts must agree");
+        assert!(
+            !outcomes_agree(Ok(1), Ok(2)),
+            "different counts must disagree"
+        );
+        assert!(
+            outcomes_agree(
+                Err(CardinalityFailure::ExceedsLimit),
+                Err(CardinalityFailure::ExceedsLimit)
+            ),
+            "two refusals must agree"
+        );
+        assert!(
+            !outcomes_agree(Ok(1), Err(CardinalityFailure::ExceedsLimit)),
+            "a count and a refusal must disagree"
+        );
+    }
 }

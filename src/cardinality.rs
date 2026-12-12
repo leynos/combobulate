@@ -55,7 +55,7 @@ use crate::error::Failure;
 /// }
 /// ```
 pub const fn cardinality(extents: &[usize]) -> Result<usize, Failure> {
-    match checked_cardinality_within(extents, count_limit()) {
+    match checked_cardinality_within(extents, COUNT_LIMIT) {
         Ok(count) => Ok(count),
         Err(CardinalityFailure::ExceedsLimit) => Err(Failure::CountTooLarge {
             rank: extents.len(),
@@ -63,17 +63,18 @@ pub const fn cardinality(extents: &[usize]) -> Result<usize, Failure> {
     }
 }
 
-/// The inclusive I64 count bound, as the smaller of `i64::MAX` and `usize::MAX`.
+/// The inclusive I64 count bound on a 64-bit target.
 ///
-/// At 64 bits, `i64::MAX` is `usize::MAX >> 1`. At a narrower width the machine
-/// count is the smaller bound, because `i64::MAX` does not fit. Verus admits
-/// only 32- and 64-bit `usize` widths (A2 of the 1.2.4 `ExecPlan`), so those are
-/// the two cases; the expression is written without a truncating cast and
-/// without the `as` form the workspace denies.
-const fn count_limit() -> usize {
-    if usize::BITS == 64 {
-        usize::MAX >> 1
-    } else {
-        usize::MAX
-    }
-}
+/// `i64::MAX` is `usize::MAX >> 1` there. The bound is selected by the target
+/// width rather than by a run-time test, so a 64-bit build compiles only the
+/// arm it can take and the untaken arm cannot appear as uncovered code.
+#[cfg(target_pointer_width = "64")]
+const COUNT_LIMIT: usize = usize::MAX >> 1;
+
+/// The inclusive I64 count bound on a narrower target.
+///
+/// `i64::MAX` does not fit `usize` there, so the machine count is the smaller
+/// bound. Verus admits only 32- and 64-bit `usize` widths (A2 of the 1.2.4
+/// `ExecPlan`), so these are the two cases; no truncating cast is involved.
+#[cfg(not(target_pointer_width = "64"))]
+const COUNT_LIMIT: usize = usize::MAX;
