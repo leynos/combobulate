@@ -1552,6 +1552,7 @@ where:
 | `tools/verifier-fixtures/kani-native-workspace` (1 harness)    | `make kani`         | The facade's target-facts harness verifies, cover satisfied     |
 | `tools/verifier-fixtures/kani-corpus` (9 mixed Kani harnesses) | `make kani-corpus`  | Each run decides as `kani_logs/expected.json` records           |
 | `tools/verifier-fixtures/kani-kernel` (5 harnesses)            | `make kani`         | Structural, boundary and add cross-check harnesses verify       |
+| `tools/verifier-fixtures/kani-mutation` (1 control harness)    | `make kani`         | The zero-scan deletion is rejected with its own message         |
 | `tools/calibration/cardinality-probe/verus/cardinality.rs`     | `make verus`        | 8 functions verified, 0 errors                                  |
 | `tools/verifier-fixtures/verus-wiring-probe` (4 Verus wirings) | `make verus`        | Macro, attributes and single-root qualify; companion is refused |
 | `crates/combobulate-kernel/verus/elementwise_add.rs`           | `make verus-kernel` | 20 verified, 0 errors; five mutants and `wrap` rejected         |
@@ -1625,22 +1626,23 @@ before Kani selects the one it bundles.
 
 Kani harness inventory (all subjects are deliberately separate fixture bodies):
 
-| Harness                     | Inputs and bounds                                                       | Observation                                                           |
-| --------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `verified`                  | Every `u8`                                                              | Saturation property and a reachable cover                             |
-| `counterexample`            | Every `u8`                                                              | Deliberately false upper bound                                        |
-| `unsatisfied_cover`         | Every `u8`                                                              | Passing assertion with an impossible cover                            |
-| `multiplication_timeout`    | Two `u128` values restricted to `2..=u64::MAX`; 5 s                     | Solver timeout                                                        |
-| `insufficient_unwind`       | Count `0..=4`; unwind 2                                                 | Failed unwinding check                                                |
-| `vacuous_assumption`        | Contradictory assumption                                                | Unsatisfied witness                                                   |
-| `unsupported`               | Empty inline assembly                                                   | Unsupported operation                                                 |
-| `expected_panic`            | No symbolic inputs                                                      | Expected-panic output semantics                                       |
-| `seeded_wrapping_mutant`    | Every `u8`                                                              | Failed wrapping arithmetic mutant                                     |
-| `zero_extent_wins`          | Three symbolic `usize` extents, symbolic zero index and limit; unwind 4 | Zero wins; covers per position, neighbour at `usize::MAX`, zero limit |
-| `scalar_is_one`             | Empty slice, symbolic limit; unwind 1                                   | The scalar rule and both arms covered                                 |
-| `single_extent_is_identity` | One symbolic extent and limit; unwind 2                                 | Identity within the limit; four covers                                |
-| `overflow_witnesses`        | Concrete pairs and one triple at the target width; unwind 4             | Refusals, the exact accepted value, zero-wins                         |
-| `add_i64_into_cross_check`  | Two symbolic `i64` operands; unwind 3                                   | OD-7 `checked_add` cross-check, failure writes nothing                |
+| Harness                          | Inputs and bounds                                                       | Observation                                                           |
+| -------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `verified`                       | Every `u8`                                                              | Saturation property and a reachable cover                             |
+| `counterexample`                 | Every `u8`                                                              | Deliberately false upper bound                                        |
+| `unsatisfied_cover`              | Every `u8`                                                              | Passing assertion with an impossible cover                            |
+| `multiplication_timeout`         | Two `u128` values restricted to `2..=u64::MAX`; 5 s                     | Solver timeout                                                        |
+| `insufficient_unwind`            | Count `0..=4`; unwind 2                                                 | Failed unwinding check                                                |
+| `vacuous_assumption`             | Contradictory assumption                                                | Unsatisfied witness                                                   |
+| `unsupported`                    | Empty inline assembly                                                   | Unsupported operation                                                 |
+| `expected_panic`                 | No symbolic inputs                                                      | Expected-panic output semantics                                       |
+| `seeded_wrapping_mutant`         | Every `u8`                                                              | Failed wrapping arithmetic mutant                                     |
+| `zero_extent_wins`               | Three symbolic `usize` extents, symbolic zero index and limit; unwind 4 | Zero wins; covers per position, neighbour at `usize::MAX`, zero limit |
+| `scalar_is_one`                  | Empty slice, symbolic limit; unwind 1                                   | The scalar rule and both arms covered                                 |
+| `single_extent_is_identity`      | One symbolic extent and limit; unwind 2                                 | Identity within the limit; four covers                                |
+| `overflow_witnesses`             | Concrete pairs and one triple at the target width; unwind 4             | Refusals, the exact accepted value, zero-wins                         |
+| `add_i64_into_cross_check`       | Two symbolic `i64` operands; unwind 3                                   | OD-7 `checked_add` cross-check, failure writes nothing                |
+| `zero_scan_deletion_is_rejected` | Concrete `[usize::MAX, usize::MAX, 0]` triple; unwind 4                 | The copied body has no zero scan; must fail with its own message      |
 
 Run definitions are in `harnesses.json`, and the committed logs of the same
 runs sit in `scripts/tests/fixtures/kani_logs/` with the command and exit

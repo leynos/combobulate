@@ -131,6 +131,7 @@ jobs:
               --time-expanded \
               crates/combobulate-kernel/verus/cardinality.rs
       - name: Transcribe the AC-08 record
+        if: always()
         run: |
           set -euo pipefail
           uv run --script scripts/formal_measurement.py \
@@ -200,6 +201,11 @@ jobs:
               'expected_harnesses': [
                   harness['name'].removeprefix('verification::') for harness in harnesses
               ],
+              'expected_covers': {
+                  harness['name'].removeprefix('verification::'): harness['covers']
+                  for harness in harnesses
+              },
+              'unwinding_assertions': True,
               'toolchains': {
                   'rust': next(
                       line.split('=', 1)[1].strip().strip('"')
@@ -245,6 +251,7 @@ jobs:
           path.write_text(json.dumps(metadata, indent=2) + '\n')
           PY
       - name: Transcribe the AC-02 record
+        if: always()
         run: |
           set -euo pipefail
           uv run --script scripts/formal_measurement.py \

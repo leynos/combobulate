@@ -44,6 +44,7 @@ from jsonschema import validate
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from docs_validation.kani_log import parse as parse_kani
+from docs_validation.kani_log.extract import unwinding_checks_enabled
 from docs_validation.verus_log import VerusLog, parse as parse_verus
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -209,7 +210,16 @@ def ac02_record(
         name = path.stem.removeprefix("ac02-")
         seconds = _kani_seconds(_log(raw / f"{path.stem}.log"), wrapper)
         samples.append(_harness_workload(name, wrapper, seconds))
-        failures.extend(_harness_failures(name, raw / f"{path.stem}.log", wrapper, seconds))
+        failures.extend(
+            _harness_failures(
+                name,
+                raw / f"{path.stem}.log",
+                wrapper,
+                seconds,
+                expected_covers=(metadata.get("expected_covers") or {}).get(name),
+                require_unwinding=bool(metadata.get("unwinding_assertions")),
+            )
+        )
     outcome = _ac02_outcome(metadata, failures)
     return _record(
         RecordContext(
@@ -239,6 +249,8 @@ def _ac08_outcome(wrapper: dict, log: VerusLog, metadata: dict) -> str:
     """Decide AC-08's outcome; a budget overrun is not a pass."""
     if _ac08_resource_exhausted(wrapper):
         return "resource-exhausted"
+    if wrapper.get("peak_rss_bytes") is None:
+        return "fail"
     expected = int(metadata.get("expected_verified", 0))
     if _ac08_summary_failed(log, expected):
         return "fail"
@@ -296,10 +308,19 @@ def _ac02_outcome(metadata: dict, failures: list[str]) -> str:
     return "pass"
 
 
-def _harness_failures(name: str, log_path: Path, wrapper: dict, seconds: float) -> list[str]:
+def _harness_failures(
+    name: str,
+    log_path: Path,
+    wrapper: dict,
+    seconds: float,
+    expected_covers: list[str] | None = None,
+    require_unwinding: bool = False,
+) -> list[str]:
     """Return the reasons one harness record does not pass AC-02."""
     failures = _harness_budget_failures(name, wrapper, seconds)
-    return failures + _harness_verdict_failures(name, log_path)
+    return failures + _harness_verdict_failures(
+        name, log_path, expected_covers, require_unwinding
+    )
 
 
 def _harness_budget_failures(name: str, wrapper: dict, seconds: float) -> list[str]:
@@ -309,28 +330,56 @@ def _harness_budget_failures(name: str, wrapper: dict, seconds: float) -> list[s
         failures.append(f"{name} timed out")
     if seconds > AC02["harness_seconds"]:
         failures.append(f"{name} exceeded {AC02['harness_seconds']} s")
-    if _mib(wrapper.get("peak_rss_bytes")) > AC02["memory_mib"]:
+    if wrapper.get("peak_rss_bytes") is None:
+        failures.append(f"{name} has no peak memory record")
+    elif _mib(wrapper.get("peak_rss_bytes")) > AC02["memory_mib"]:
         failures.append(f"{name} exceeded {AC02['memory_mib']} MiB")
     return failures
 
 
-def _harness_verdict_failures(name: str, log_path: Path) -> list[str]:
+def _harness_verdict_failures(
+    name: str,
+    log_path: Path,
+    expected_covers: list[str] | None,
+    require_unwinding: bool,
+) -> list[str]:
     """Return the verification failures one harness log reports."""
     try:
         log = parse_kani(_log(log_path))
     except ValueError as error:
         return [f"{name} log could not be parsed: {error}"]
-    return _harness_block_failures(name, log.blocks)
+    return _harness_block_failures(
+        name, log.blocks, expected_covers, require_unwinding
+    )
 
 
-def _harness_block_failures(name: str, blocks) -> list[str]:
-    """Return one failure per unverified block or unsatisfied cover."""
+def _harness_block_failures(
+    name: str,
+    blocks,
+    expected_covers: list[str] | None,
+    require_unwinding: bool,
+) -> list[str]:
+    """Return one failure per unverified block, missing cover or unwind gap."""
     failures = []
     for block in blocks:
         if not block.succeeded:
             failures.append(f"{name} did not verify")
+        if require_unwinding and unwinding_checks_enabled(block) is not True:
+            failures.append(f"{name} did not enable unwinding assertions")
         if any(cover.status != "SATISFIED" for cover in block.covers):
             failures.append(f"{name} left a cover unsatisfied")
+        if expected_covers:
+            satisfied = {
+                cover.description
+                for cover in block.covers
+                if cover.status == "SATISFIED"
+            }
+            missing = sorted(set(expected_covers) - satisfied)
+            if missing:
+                failures.append(
+                    f"{name} did not satisfy the declared cover(s): "
+                    + ", ".join(missing)
+                )
     return failures
 
 

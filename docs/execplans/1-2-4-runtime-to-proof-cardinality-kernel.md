@@ -356,22 +356,21 @@ another.
 - [x] (2026-12-12) The hosted `AC-08` measurement passed (13.751 s, 636.6 MiB,
   201,029 rlimit) and its record is
   `spec/measurements/ac-08-verus-2026-12-12.json`.
-- [ ] Pending: commit the PF01 record, the evidence binding, the task-completion
-  record and the roadmap tick after that record's commit. Delivery itself is
-  already one pull request carrying the kernel commit and the evidence commit
-  (DL-15).
-- [ ] `EP-M1` Contract, model, witnesses and seeded defects stated; defects
+- [x] (2026-12-12) The PF01 record, the evidence binding, the task-completion
+  record and the roadmap tick are committed. Delivery is one pull request
+  carrying the kernel commit and the evidence commit (DL-15).
+- [x] `EP-M1` Contract, model, witnesses and seeded defects stated; defects
   rejected for their intended clauses before any shipped body exists.
-- [ ] `EP-M2` Shipped body verified by Verus; runtime and constant evaluation
+- [x] `EP-M2` Shipped body verified by Verus; runtime and constant evaluation
   agree; table, property and differential tests pass.
-- [ ] `EP-M3` Kani witnesses and structural harnesses on the shipped body,
-  including the OD-7 cross-check harness.
-- [ ] `EP-M4` Public path, target coverage check, behavioural tests,
+- [x] `EP-M3` Kani witnesses and structural harnesses on the shipped body,
+  including the OD-7 cross-check harness and the zero-scan deletion control.
+- [x] `EP-M4` Public path, target coverage check, behavioural tests,
   documentation of the kernel half; gate G1.
-- [ ] `EP-M5` Verus log parser registered; Kani decisions for this kernel;
+- [x] `EP-M5` Verus log parser registered; Kani decisions for this kernel;
   Rust rule-table replay; allowlist check.
-- [ ] `EP-M6` Hosted AC-01 and AC-02 measurement job and records.
-- [ ] `EP-M7` Proof-evidence records, ADR, ledger, roadmap tick.
+- [x] `EP-M6` Hosted AC-08 and AC-02 measurement job and records.
+- [x] `EP-M7` Proof-evidence records, ADR, ledger, roadmap tick.
 
 ## Surprises & discoveries
 
@@ -718,8 +717,48 @@ and report if a budget fails.
 
 ## Outcomes & retrospective
 
-Not yet started. At completion, record the measured tolerances, the hosted
-AC-01 and AC-02 results, the B01 verdict, and what differed from this plan.
+Delivered. The kernel, the proof, the Kani subject, the facade, the evidence
+tooling, the hosted measurement route and the records are all in this pull
+request.
+
+Acceptance. AC-01 was measured four times on the hosted runner and exceeded its
+wall and memory budgets each time (11.6 s to 16.9 s against 10 s; 537 MiB to
+597 MiB against 320 MiB) while its per-function rlimit held at 201,029 of
+300,000. OD-4 was invoked; the owner chose a new control (DL-18). AC-08 budgets
+the whole direct Verus invocation from the hosted observations and passed its
+first run: 13.751 s wall, 636.6 MiB peak memory and 201,029 rlimit, with 24 of
+24 functions verified (`spec/measurements/ac-08-verus-2026-12-12.json`). AC-02
+passed every budget; the five harnesses and the job are within 10 s, 100 s and
+128 MiB.
+
+Proofs. `make verus-kernel` reports 24 verified, ten mutants rejected at C1 to
+C6 and the body-tier wrap rejected at the loop invariant. The Kani subject's
+five harnesses verify with every cover satisfied and unwinding assertions on,
+and the new mutation fixture deletes the zero scan and is rejected for its own
+message. `spec/evidence/EV-0002.json` is admitted at `proof`; the
+`PF01.proof@1.2.4` binding names revision `e352fe9`.
+
+Tolerances. Measured against `4ea2256`, excluding the ExecPlan, lockfile,
+generated report and snapshots: files 115 (budget 110, exceeded by 5), code
+6,754 (budget 9,800), configuration 1,630 (budget 700, exceeded by 930), and
+documentation 409 (budget 1,200). The configuration excess is the Kani and
+Verus logs, fixture manifests, calibration and measurement records; the file
+excess is those records plus the mutation fixture. Escalated for the owner's
+disposition rather than absorbed silently.
+
+Verdicts. B01 is partially supported: its cardinality kernel and identity
+consumer succeed in every declared profile with a matched executable and
+specification binding, but the bet's later tasks are outstanding and its status
+remains planned-not-run overall. B03's 64-bit product and staging half is
+delivered; the 32-bit half stays open (OD-2), and its later tasks remain.
+
+Differences from the plan. Delivery is one pull request rather than two stacked
+ones (DL-15). AC-01 failed and AC-08 was registered (DL-17, DL-18). The Kani
+mutation control was added after review, as were the process-group timeout,
+control-function binding, AC-02 inventory, cover and unwinding checks, and the
+measurement metadata's `rust` key and relative command. The coverage ratchet
+required a cfg-selected width bound, a runtime outcome-comparison test and
+direct tests of the inert-node arms.
 
 ## Context and orientation
 
@@ -1204,7 +1243,7 @@ recheck `spec/traceability.json` and `docs/revision-comparison.json`. Update
 - EP-M5. Assigned: VO-7, VO-8, ADR-0010 step 5, OD-3. Acceptance:
   `cargo nextest run --test evidence_gate` passes over 345,600 states;
   `make design-check` passes with `verus` registered.
-- EP-M6. Assigned: AC-01, AC-02, G6. Acceptance: the measurement job's
+- EP-M6. Assigned: AC-08, AC-02, G6. Acceptance: the measurement job's
   records validate against the schema and are within budget, or OD-4 is invoked.
 - EP-M7. Assigned: PF01.proof@1.2.4, PF09 (per OD-5), B01 verdict.
   Acceptance: `scripts/check_evidence.py` exits 0 at level `proof`;
@@ -1308,7 +1347,8 @@ The task is done when all of the following are observed:
    the body-tier mutant, each for its intended clause.
 4. `make kani` succeeds with every named cover satisfied, and the mutation
    fixture fails for its own message.
-5. The hosted measurement records are within AC-01 and AC-02.
+5. The hosted measurement records are within AC-08 and AC-02. AC-01's failed
+   records are retained as history.
 6. `tests/evidence_gate.rs` replays 345,600 states and matches the Python
    digest; each altered table changes the digest.
 7. `make design-check` passes with `kani` and `verus` registered and accepts

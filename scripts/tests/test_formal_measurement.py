@@ -99,6 +99,13 @@ class Ac08Tests(unittest.TestCase):
             record = measurement().ac08_record(raw.path, metadata(), DATE)
         self.assertEqual(record["outcome"], "budget-exceeded")
 
+    def test_a_missing_memory_record_fails(self) -> None:
+        """A run with no peak-memory observation cannot pass."""
+        with RawDirectory("ac08.json", "ac08.log") as raw:
+            raw.replace("ac08.json", peak_rss_bytes=None)
+            record = measurement().ac08_record(raw.path, metadata(), DATE)
+        self.assertEqual(record["outcome"], "fail")
+
     def test_a_memory_overrun_is_a_budget_failure(self) -> None:
         """900 MiB exceeds AC-08's 896 MiB memory threshold."""
         with RawDirectory("ac08.json", "ac08.log") as raw:
@@ -127,6 +134,31 @@ class Ac02Tests(unittest.TestCase):
             "kani-zero_extent_wins",
             {workload["id"] for workload in record["workloads"]},
         )
+
+    def test_a_missing_memory_record_fails(self) -> None:
+        """A harness with no peak-memory observation cannot pass."""
+        with RawDirectory(*PASS_HARNESS) as raw:
+            raw.replace("ac02-zero_extent_wins.json", peak_rss_bytes=None)
+            record = measurement().ac02_record(raw.path, metadata(), DATE)
+        self.assertEqual(record["outcome"], "fail")
+
+    def test_required_unwinding_assertions_must_be_echoed(self) -> None:
+        """A run that cannot show its unwinding bound cannot pass."""
+        data = metadata()
+        data["unwinding_assertions"] = True
+        with RawDirectory(*PASS_HARNESS) as raw:
+            record = measurement().ac02_record(raw.path, data, DATE)
+        self.assertEqual(record["outcome"], "fail")
+
+    def test_a_declared_cover_must_be_satisfied(self) -> None:
+        """A declared cover absent from the log fails the harness."""
+        data = metadata()
+        data["expected_covers"] = {
+            "zero_extent_wins": ["a cover no run reached"]
+        }
+        with RawDirectory(*PASS_HARNESS) as raw:
+            record = measurement().ac02_record(raw.path, data, DATE)
+        self.assertEqual(record["outcome"], "fail")
 
     def test_a_missing_harness_record_fails(self) -> None:
         """A raw directory with a subset is missing, not a pass over the subset."""

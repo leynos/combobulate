@@ -241,3 +241,28 @@ registered or integrated yet is superseded: the adapter is
 registration whose committed corpus does not reach every outcome class the gate
 keys on, including an unsatisfied cover. Verus remains unregistered and its
 parser deferred to task 1.2.4.
+
+### 2026-12-12: The Verus parser and the dependency allowlist (task 1.2.4)
+
+`verus` is registered as a log parser at registry revision 0.3. The adapter and
+scanner live in `scripts/docs_validation/verus_log/` and are keyed by the tool
+name in `scripts/docs_validation/evidence_binding.py`. A Verus record binds one
+result manifest, which names the positive log, each negative-control log and
+the sources with SHA-256 digests. The adapter checks every digest against the
+tracked files, parses each log, requires a negative control to name its own
+failed function, and decides the verdict from the manifest's witnesses and
+controls. A log, manifest or function it cannot bind yields `MissingEvidence`,
+so the record falls back to `self-reported` and is rejected. The corpus reaches
+verified, counterexample, resource-exhausted, skipped, tool-error and
+unsupported, and the parser is registered only with those tests.
+
+Kani `type-complete` bounds remain deferred (OD-3): every Kani record is
+`partial`, and no Kani verdict can reach `proof`. The 1.2.4 Kani result is
+supporting evidence kept in `tools/verifier-fixtures/kani-kernel/`, not a
+`proof` record.
+
+The proof-dependency allowlist from ADR-0010 step 5 is executable as
+`scripts/docs_validation/proof_dependencies.py`: the kernel closure may not name
+`kani`, `verus`, `vstd` or `z3`; the shipped facade may not name them as any
+dependency kind; and a proof subject may depend only on the kernel. The check
+runs in `make design-check`.

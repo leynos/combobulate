@@ -101,11 +101,13 @@ exists, so B03's 32-bit half stays open.
 ### 6. Verus carries the product theorem; Kani carries witnesses and structure
 
 Verus proves the unbounded statement for every slice length and extent value,
-within acceptance control AC-01's measured budget. Kani model-checks the
-compiled body at the target width for small shapes, within AC-02's budget,
-without ever multiplying two symbolic extents. This split follows the
-calibration evidence rather than a preference: AC-02's frozen scope is
-structural harnesses.
+within acceptance control AC-08's measured budget on the hosted runner. AC-01
+exceeded its wall and memory budgets and is retained as history; AC-08 budgets
+the same direct invocation from the hosted observations (ADR-0008's 2026-12-12
+amendment). Kani model-checks the compiled body at the target width for small
+shapes, within AC-02's budget, without ever multiplying two symbolic extents.
+This split follows the calibration evidence rather than a preference: AC-02's
+frozen scope is structural harnesses.
 
 The Kani harnesses live in a proof subject,
 `tools/verifier-fixtures/kani-kernel/`, which depends on the kernel by path and
@@ -124,7 +126,8 @@ rules read the clause alphabet from the kernel's table entry, because `k1` to
 
 - **Ship the calibration probe's `checked_cardinality`.** Rejected: it takes
   `Vec<u64>`, returns `Option`, and is not `const`. It stays as the historical
-  record of the AC-01 and AC-02 calibration.
+  record of the AC-01 and AC-02 calibration; AC-08 is calibrated from the
+  hosted AC-01 invocations instead.
 - **A `usize`-only kernel with the I64 bound in the facade.** Rejected: a
   second, unproved comparison would sit on the public path.
 - **A certificate type for unsupported targets.** Rejected: it would pre-empt
@@ -162,7 +165,8 @@ rules read the clause alphabet from the kernel's table entry, because `k1` to
 - [Language reference](../language-reference.md) V034 `size`.
 - [Semantic contracts](../../spec/semantic-contracts.json) SC-08.
 - [Testable bets](../testable-bets.md) B01, B03.
-- [Acceptance controls](../../spec/acceptance-controls.json) AC-01, AC-02.
+- [Acceptance controls](../../spec/acceptance-controls.json) AC-01, AC-02,
+  AC-08.
 - [ADR-0008: acceptance control pre-registration](adr-0008-acceptance-control-pre-registration.md).
 - [ADR-0009: proof-first policy and evidence gate](adr-0009-proof-first-policy-and-evidence-gate.md).
 - [ADR-0010: workspace crate boundaries and build profiles](adr-0010-workspace-crate-boundaries-and-build-profiles.md).
