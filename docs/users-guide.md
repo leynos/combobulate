@@ -6,10 +6,10 @@ crate carries an ordinary application path over I64 vectors — materialized
 handles, and the `identity` and `add` operations — beside
 [`BuildProfile`](#build-profile), which reports the features and target facts
 compiled into the running binary. The unpublished `combobulate-kernel` crate
-exposes only `TargetFacts`. Nothing in the workspace carries a stability
-promise, and the `comb!` notation is not implemented. Use the examples in this
-guide as working Rust; the illustrative code in the
-[technical design](technical-design.md) and
+exposes `TargetFacts`, `cardinality`, and `elementwise_add`. Nothing in the
+workspace carries a stability promise, and the `comb!` notation is not
+implemented. Use the examples in this guide as working Rust; the illustrative
+code in the [technical design](technical-design.md) and
 [language reference](language-reference.md) describes intended behaviour and is
 not compiled.
 
@@ -156,6 +156,43 @@ whose own operands disagree, and `execute` stops at the first overflowing
 addition. Formatting an `ExpressionError` gives the stage sentence and one line
 per failure.
 
+`CountTooLarge` is the one registered code that carries no stage. It is
+returned directly by [`cardinality`](#shape-cardinality), which asks a question
+about a shape rather than running an expression, so it never appears in an
+`ExpressionError`.
+
+### Shape cardinality
+
+`cardinality` reports the number of logical cells in a shape, which is a list
+of non-negative extents. A scalar has shape `[]` and one cell; an empty vector
+has shape `[0]` and no cells; any zero extent makes the count zero, even when
+an earlier product would have overflowed. The count is bounded by I64, so a
+shape whose product exceeds it is refused with `CountTooLarge` naming the
+shape's rank. The function is `const`, so a consumer can fold a shape's count
+into a constant and the same kernel body answers at run time.
+
+```rust
+use combobulate::{Failure, cardinality};
+
+const CELLS: Result<usize, Failure> = cardinality(&[4096, 4096]);
+
+assert_eq!(CELLS, Ok(16_777_216), "the const evaluation agrees at run time");
+assert_eq!(cardinality(&[]), Ok(1), "a scalar has one cell");
+assert_eq!(cardinality(&[0]), Ok(0), "an empty vector has no cells");
+assert_eq!(
+    cardinality(&[usize::MAX, usize::MAX, 0]),
+    Ok(0),
+    "a zero extent wins over an overflowing prefix"
+);
+let failure = cardinality(&[usize::MAX, 2]).expect_err("the count exceeds I64");
+assert_eq!(failure.code(), "CountTooLarge");
+```
+
+The array algebra in this preview is still rank-one: `Array` values are I64
+vectors, and `cardinality` is a query on the shape you pass rather than a
+method on an array. Task 2.1.1 supplies the array-level `size` operation the
+[language reference](language-reference.md) catalogues as V034.
+
 ### Copying and sharing
 
 `Array::from_i64` moves your vector into the array's shared buffer, so building
@@ -290,7 +327,11 @@ a Kani record that cites a committed log, its harness manifest, and that
 manifest's sources is decided from those artefacts. The manifest must also bind
 the `Cargo.toml` of each crate owning a bound source, because whether a crate's
 string literals are code is read from it; a manifest that leaves it out refuses
-its own audit. Verus has no adapter yet, so its records remain self-reported.
+its own audit. Verus is registered too: its adapter binds the record's result
+manifest, checks the record's and the manifest's digests, and re-derives the
+verdict from the manifest's positive log and negative controls. A Verus record
+whose log, manifest, or bound sources the adapter cannot read falls back to
+`self-reported` and is rejected.
 
 The command reads the repository policy files by default. To check records
 against alternate or temporary inputs, pass all relevant paths explicitly:

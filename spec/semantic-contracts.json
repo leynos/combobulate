@@ -441,6 +441,10 @@
         {
           "condition": "An axis is negative or at or beyond the frame rank.",
           "error": "AxisOutOfRange"
+        },
+        {
+          "condition": "The product of the frame shape exceeds the I64 count bound.",
+          "error": "CountTooLarge"
         }
       ],
       "mutation_frame": "Pure: no input, destination, or host state is modified.",
@@ -449,7 +453,8 @@
       "examples": [
         "EX68",
         "EX69",
-        "EX86"
+        "EX86",
+        "EX96"
       ],
       "seeded_mutations": [
         {

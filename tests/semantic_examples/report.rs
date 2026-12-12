@@ -128,7 +128,7 @@ fn route_report() {
 fn assert_report_rule(report: &str, entries: &[Entry]) {
     assert_eq!(
         entries.len(),
-        75,
+        76,
         "the report must cover every golden case, or a case could be silently omitted"
     );
     assert!(
@@ -238,7 +238,7 @@ fn a_reference_only_entry_belongs_to_an_unrouted_operation() {
 /// The reference-only count is the number of cases outside SC-12.
 ///
 /// Stating it as a count rather than a set makes the report's own claim
-/// checkable: 68 cases have no production route, and the report must say so for
+/// checkable: 69 cases have no production route, and the report must say so for
 /// exactly those.
 #[test]
 fn the_reference_only_count_is_every_case_outside_sc12() {
@@ -247,8 +247,8 @@ fn the_reference_only_count_is_every_case_outside_sc12() {
         .filter(|entry| matches!(entry.observation, Observation::Unsupported))
         .count();
     assert_eq!(
-        reference_only, 68,
-        "68 of the 75 golden cases have no production route, so the report must mark exactly \
+        reference_only, 69,
+        "69 of the 76 golden cases have no production route, so the report must mark exactly \
          those reference only"
     );
 }

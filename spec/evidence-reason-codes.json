@@ -1,5 +1,5 @@
 {
-  "revision": "0.2",
+  "revision": "0.3",
   "levels": [
     "proof",
     "bounded",
@@ -13,7 +13,8 @@
     "tested"
   ],
   "registered_log_parsers": [
-    "kani"
+    "kani",
+    "verus"
   ],
   "reason_codes": {
     "schema-invalid": "The record breaks the validity predicate (evidence kind, outcome, and bounds disagree).",

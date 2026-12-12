@@ -56,25 +56,34 @@ code; the codes and their meanings are single-sourced in
 
 A verifier verdict counts as parsed only when its registered adapter supplies a
 `VerifiedLogResult` for the record's exact tool, committed log path, and
-digest. Registration alone is insufficient. The adapter reads the log,
-validates its digest, derives the admission-relevant facts, and passes that
+digest. Registration alone is insufficient. The adapter reads the artefacts,
+validates their digests, derives the admission-relevant facts, and passes that
 result to the pure gate, which checks that those facts match the record. Task
 1.2.1 registered `kani` in `spec/evidence-reason-codes.json` after its corpus
 demonstrated every class the gate keys on, so a Kani record whose cited log the
 adapter can read and whose digest matches is decided from that log rather than
-from the record's own fields. Verus has no parser yet, so a Verus record is
-still `verdict-self-reported` and rejected. Task 1.2.4 owns the Verus parser,
-with these obligations for every parser and for the trust-audit scanner:
+from the record's own fields. Task 1.2.4 added `verus` at registry revision 0.3
+after its corpus in `scripts/tests/fixtures/verus_logs` demonstrated the
+classes the gate keys on: verified, counterexample, resource-exhausted,
+skipped, tool-error and unsupported. A Verus record binds its single result
+manifest; the adapter reads the manifest's positive log and each
+negative-control log, checks the record's and the manifest's digests against
+Git-tracked files, and decides the verdict from the manifest's witness list and
+negative-control requirements. A log or manifest it cannot bind yields
+`MissingEvidence`, so the record falls back to `self-reported` and is rejected.
+Every parser and the trust-audit scanner carry these obligations:
 
-- A parser re-derives the outcome, every `cover!` result, every negative
-  control's observed failure, and the run mode from the raw log, and rejects a
-  log it cannot fully parse.
+- A parser re-derives the outcome, every success witness's result, every
+  negative control's observed failure, and the run mode from the raw log, and
+  rejects a log it cannot fully parse.
 - The scanner lists every trusted item: for Verus, `assume`, `admit`,
   `external_body`, `external`, `external_fn_specification` (or
   `assume_specification`), and `external_type_specification`; for Kani,
   `kani::assume`, `stub`, `stub_verified`, and `should_panic`.
-- Each parser is registered only together with tests over real logs,
-  including a timeout, an unsatisfied cover, and a skipped harness.
+- Each parser is registered only together with tests over real logs. The Kani
+  corpus exercises a timeout, an unsatisfied cover, and a skipped harness,
+  while the Verus corpus exercises verified, counterexample,
+  resource-exhausted, skipped, tool-error and unsupported classes.
 
 ## Command line
 
@@ -90,9 +99,10 @@ or exception files. The `--bindings`, `--exceptions`, `--decisions`, and
 `spec/evidence-bindings.json`, `spec/exceptions.json`, `spec/decisions.json`,
 and `spec/roadmap.json`, respectively. Producers can supply alternate or
 temporary policy inputs as a consistent set; the exception-register adapter
-receives the decisions and roadmap paths explicitly. The command has no parser
-adapter yet, so callers cannot make verifier evidence admissible by supplying
-their own parser registry.
+receives the decisions and roadmap paths explicitly. The command binds verifier
+evidence through the adapters registered in `spec/evidence-reason-codes.json`,
+so callers cannot make verifier evidence admissible by supplying their own
+parser registry.
 
 At least one record is required, and `--require` accepts `proof`, `bounded`, or
 `tested`. A configuration file that cannot be loaded is a usage error;

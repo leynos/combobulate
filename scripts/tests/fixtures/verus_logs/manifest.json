@@ -1,0 +1,136 @@
+{
+  "revision": "0.2",
+  "description": "The cardinality proof: positive root, executed witnesses and ten seeded mutant controls.",
+  "positive": {
+    "path": "scripts/tests/fixtures/verus_logs/verified.log",
+    "sha256": "a80e1e754cf8a174b883597c2caac14fba652505a6ee941abee869d01e3c6dc6"
+  },
+  "witnesses": [
+    {
+      "function": "cardinality::cardinality::checked_cardinality_within",
+      "description": "the shipped bounded body verifies"
+    },
+    {
+      "function": "cardinality::exec_witness_scalar",
+      "description": "the executable scalar witness verifies"
+    },
+    {
+      "function": "cardinality::contract::witness_matrix",
+      "description": "the model matrix witness verifies"
+    }
+  ],
+  "controls": [
+    {
+      "function": "mutant_multiply_before_zero",
+      "log": {
+        "path": "scripts/tests/fixtures/verus_logs/control-multiply_before_zero.log",
+        "sha256": "6652379c1cf896e09d6da3fa78c704ae5cf9d1038da8dc54ae80d0a3e01d5767"
+      },
+      "description": "the multiply-before-zero mutant is rejected at the clause it breaks",
+      "expected_failure": "c1(seq![a, b, c], limit, r)"
+    },
+    {
+      "function": "mutant_wrapping_product",
+      "log": {
+        "path": "scripts/tests/fixtures/verus_logs/control-wrapping_product.log",
+        "sha256": "0360ed01d293bfdb0038142935379ae5560b24359fc34fa57012cd63216cb2a6"
+      },
+      "description": "the wrapping-product mutant is rejected at the clause it breaks",
+      "expected_failure": "c2(seq![a, b, c], limit, r)"
+    },
+    {
+      "function": "mutant_first_extent_only",
+      "log": {
+        "path": "scripts/tests/fixtures/verus_logs/control-first_extent_only.log",
+        "sha256": "93dc91397765dcee35ec7f627826c432b71b6b2e0a66678eec91329b742513dd"
+      },
+      "description": "the first-extent-only mutant is rejected at the clause it breaks",
+      "expected_failure": "c1(seq![a, b, c], limit, r)"
+    },
+    {
+      "function": "mutant_strict_limit",
+      "log": {
+        "path": "scripts/tests/fixtures/verus_logs/control-strict_limit.log",
+        "sha256": "838c756cd2368073893b69b10095dd25a4d963ea4de97997c7c7327f418a0e16"
+      },
+      "description": "the strict-limit mutant is rejected at the clause it breaks",
+      "expected_failure": "c3(seq![a, b, c], limit, r)"
+    },
+    {
+      "function": "mutant_empty_zero",
+      "log": {
+        "path": "scripts/tests/fixtures/verus_logs/control-empty_zero.log",
+        "sha256": "cd0fff87f58eaa0853f497aabf9c1b2b17537981effc430f81eba7d97f608588"
+      },
+      "description": "the empty-zero mutant is rejected at the clause it breaks",
+      "expected_failure": "c2(Seq::<usize>::empty(), limit, r)"
+    },
+    {
+      "function": "mutant_ignores_limit",
+      "log": {
+        "path": "scripts/tests/fixtures/verus_logs/control-ignores_limit.log",
+        "sha256": "3d566929ce421173ff2b3040170ec2deff1f38c734c85bc92b963bcdf2e29ba4"
+      },
+      "description": "the ignores-limit mutant is rejected at the clause it breaks",
+      "expected_failure": "c4(seq![a, b, c], limit, r)"
+    },
+    {
+      "function": "mutant_saturates",
+      "log": {
+        "path": "scripts/tests/fixtures/verus_logs/control-saturates.log",
+        "sha256": "5104180d5273fc0b2cb02009c599b27b9a605775fdfd5974362876b677b92c78"
+      },
+      "description": "the saturates mutant is rejected at the clause it breaks",
+      "expected_failure": "c2(seq![a, b, c], limit, r)"
+    },
+    {
+      "function": "mutant_drops_last",
+      "log": {
+        "path": "scripts/tests/fixtures/verus_logs/control-drops_last.log",
+        "sha256": "99ba6e0dfd7d8feead3d54f9b8c0e154001180d86a885a8adde9160ecd5feb1e"
+      },
+      "description": "the drops-last mutant is rejected at the clause it breaks",
+      "expected_failure": "c2(seq![a, b, c], limit, r)"
+    },
+    {
+      "function": "mutant_ignore_zero_limit",
+      "log": {
+        "path": "scripts/tests/fixtures/verus_logs/control-ignore_zero_limit.log",
+        "sha256": "8304fb2d628c7a941f0ac6b243474c0a71d11c423997d2e56b1c0561b182a351"
+      },
+      "description": "the ignore-zero-limit mutant is rejected at the clause it breaks",
+      "expected_failure": "c6(Seq::<usize>::empty(), limit, r)"
+    },
+    {
+      "function": "mutant_zero_limit_first",
+      "log": {
+        "path": "scripts/tests/fixtures/verus_logs/control-zero_limit_first.log",
+        "sha256": "e4aebb754796fc5ff0387f38ef90db6aa2543ba622d8e3cb99715e61d45f4ba1"
+      },
+      "description": "the zero-limit-first mutant is rejected at the clause it breaks",
+      "expected_failure": "c1(seq![a], limit, r)"
+    }
+  ],
+  "sources": [
+    {
+      "path": "crates/combobulate-kernel/src/cardinality.rs",
+      "sha256": "2481945a3909fca85a723a166508239651771bfa61d7363ec85a4211aaba3268"
+    },
+    {
+      "path": "crates/combobulate-kernel/verus/cardinality_contract.rs",
+      "sha256": "24b12b391893d70df6d64e405431889731c95b6ee4dbf07bbe00090bbe1792ed"
+    },
+    {
+      "path": "crates/combobulate-kernel/verus/cardinality.rs",
+      "sha256": "7c0ded2b61be9ef5b7773b34ae75716adaa9c3ddea7b3344a5c6517f78eb3b7a"
+    },
+    {
+      "path": "crates/combobulate-kernel/verus/cardinality_mutants.rs",
+      "sha256": "fa1548fb1901ae900aced27eaa593be3c1c247c4225c12dbcc797ffe9da15053"
+    },
+    {
+      "path": "crates/combobulate-kernel/Cargo.toml",
+      "sha256": "70e95a1ae0f6cfdb64326a152dc49c394e9a05c1042253a9311177bc16a19866"
+    }
+  ]
+}

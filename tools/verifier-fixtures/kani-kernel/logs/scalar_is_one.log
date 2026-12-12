@@ -1,0 +1,572 @@
+Kani Rust Verifier 0.67.0 (cargo plugin)
+[Kani] Running: `CARGO_ENCODED_RUSTFLAGS="-Coverflow-checks=on-Zunstable-options-Ztrim-diagnostic-paths=no-Zhuman_readable_cgu_names-Zalways-encode-mir--cfg=kani-Zcrate-attr=feature(register_tool)-Zcrate-attr=register_tool(kanitool)--sysroot~/.kani/kani-0.67.0-L~/.kani/kani-0.67.0/lib--externkani--externnoprelude:std=~/.kani/kani-0.67.0/lib/libstd.rlib-Cpanic=abort-Csymbol-mangling-version=v0-Zpanic_abort_tests=yes-Zmir-enable-passes=-RemoveStorageMarkers--check-cfg=cfg(kani)-Clinker=echo--kani-compiler-Cllvm-args=--check-version=0.67.0" CARGO_TERM_PROGRESS_WHEN="never" RUSTC="~/.kani/kani-0.67.0/bin/kani-compiler" RUSTC_BOOTSTRAP="1" ~/.kani/kani-0.67.0/toolchain/bin/cargo rustc --target x86_64-unknown-linux-gnu -Zhost-config -Ztarget-applies-to-host --config=host.rustflags=["--cfg=kani_host"] --target-dir <repo>/tools/verifier-fixtures/kani-kernel/target/kani --message-format json-diagnostic-rendered-ansi -v -p path+file://<repo>/tools/verifier-fixtures/kani-kernel#0.1.0 --lib -- "-Cllvm-args=--reachability=harnesses --log-level=info --assertion-reach-checks --harness verification::scalar_is_one --exact"`
+warning: unused config key `unstable.embed-metadata` in `<repo>/.cargo/config.toml`
+       Fresh combobulate-kernel v0.1.0 (<repo>/crates/combobulate-kernel)
+[build-limits] combobulate_kernel: waiting for a compile slot (376 ahead, 45s)
+[build-limits] combobulate_kernel: waiting for a compile slot (252 ahead, 90s)
+   Compiling kani-kernel v0.1.0 (<repo>/tools/verifier-fixtures/kani-kernel)
+     Running `~/.local/bin/build-limits-rustc ~/.kani/kani-0.67.0/bin/kani-compiler --crate-name kani_kernel --edition=2024 src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no --deny=unexpected_cfgs --check-cfg 'cfg(kani)' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=4fbe2f59939bf5d9 -C extra-filename=-c96cd8c863ae2126 --out-dir <repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps --target x86_64-unknown-linux-gnu -C linker=<repo>/scripts/native-clang-linker.sh -C strip=debuginfo -L dependency=<repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps -L dependency=<repo>/tools/verifier-fixtures/kani-kernel/target/kani/debug/deps --extern combobulate_kernel=<repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps/libcombobulate_kernel-6a0a7af4eabc2791.rmeta '-Cllvm-args=--reachability=harnesses --log-level=info --assertion-reach-checks --harness verification::scalar_is_one --exact' -C overflow-checks=on -Z unstable-options -Z trim-diagnostic-paths=no -Z human_readable_cgu_names -Z always-encode-mir --cfg=kani -Z 'crate-attr=feature(register_tool)' -Z 'crate-attr=register_tool(kanitool)' --sysroot ~/.kani/kani-0.67.0 -L ~/.kani/kani-0.67.0/lib --extern kani --extern 'noprelude:std=~/.kani/kani-0.67.0/lib/libstd.rlib' -C panic=abort -C symbol-mangling-version=v0 -Z panic_abort_tests=yes -Z mir-enable-passes=-RemoveStorageMarkers '--check-cfg=cfg(kani)' -Clinker=echo --kani-compiler -Cllvm-args=--check-version=0.67.0`
+[build-limits] kani_kernel: waiting for a compile slot (288 ahead, 45s)
+[build-limits] kani_kernel: waiting for a compile slot (17 ahead, 90s)
+INFO kani_compiler::codegen_cprover_gotoc::compiler_interface Finished codegen reachability analysis in 0.008709795s
+INFO kani_compiler::codegen_cprover_gotoc::compiler_interface Finished codegen in 0.062545s
+====== Reachability Analysis Result =======
+Total # items: 18
+Total # statements: 302
+Total # expressions: 94
+
+Reachable Items:
+  - function: 18
+
+Statements:
+  - Goto: 20
+  - Ignored: 132
+  - SwitchInt: 11
+  - Assert: 4
+  - Call: 22
+  - Return: 17
+  - Assign: 94
+  - Unreachable: 2
+
+Expressions:
+  - Cast: 4
+  - Aggregate: 8
+  - UnaryOp: 8
+  - BinaryOp: 11
+  - CheckedBinaryOp: 3
+  - Ref: 12
+  - Discriminant: 6
+  - Use: 42
+
+-------------------------------------------
+    Finished `dev` profile [unoptimized] target(s) in 1m 32s
+[Kani] Running: `goto-cc <repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps/kani_kernel-c96cd8c863ae2126__RNvNtCshZGdAl533y2_11kani_kernel12verification13scalar_is_one.symtab.out ~/.kani/kani-0.67.0/library/kani/kani_lib.c -o <repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps/kani_kernel-c96cd8c863ae2126__RNvNtCshZGdAl533y2_11kani_kernel12verification13scalar_is_one.out`
+Finished goto-cc in 0.110215575s
+[Kani] Running: `goto-cc <repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps/kani_kernel-c96cd8c863ae2126__RNvNtCshZGdAl533y2_11kani_kernel12verification13scalar_is_one.out --function _RNvNtCshZGdAl533y2_11kani_kernel12verification13scalar_is_one -o <repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps/kani_kernel-c96cd8c863ae2126__RNvNtCshZGdAl533y2_11kani_kernel12verification13scalar_is_one.out`
+Finished goto-cc in 0.031349637s
+[Kani] Running: `goto-instrument --add-library --no-malloc-may-fail <repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps/kani_kernel-c96cd8c863ae2126__RNvNtCshZGdAl533y2_11kani_kernel12verification13scalar_is_one.out <repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps/kani_kernel-c96cd8c863ae2126__RNvNtCshZGdAl533y2_11kani_kernel12verification13scalar_is_one.out`
+Reading GOTO program from '<repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps/kani_kernel-c96cd8c863ae2126__RNvNtCshZGdAl533y2_11kani_kernel12verification13scalar_is_one.out'
+Adding CPROVER library (x86_64)
+Writing GOTO program to '<repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps/kani_kernel-c96cd8c863ae2126__RNvNtCshZGdAl533y2_11kani_kernel12verification13scalar_is_one.out'
+Finished goto-instrument in 0.05496155s
+[Kani] Running: `goto-instrument --generate-function-body-options assert-false-assume-false --generate-function-body .* --drop-unused-functions <repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps/kani_kernel-c96cd8c863ae2126__RNvNtCshZGdAl533y2_11kani_kernel12verification13scalar_is_one.out <repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps/kani_kernel-c96cd8c863ae2126__RNvNtCshZGdAl533y2_11kani_kernel12verification13scalar_is_one.out`
+Reading GOTO program from '<repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps/kani_kernel-c96cd8c863ae2126__RNvNtCshZGdAl533y2_11kani_kernel12verification13scalar_is_one.out'
+generate function bodies: matched function '__CPROVER_object_upto' begins with __CPROVER the generated body for this function may interfere with analysis
+generate function bodies: matched function '__CPROVER_assert' begins with __CPROVER the generated body for this function may interfere with analysis
+generate function bodies: matched function '__CPROVER_cover' begins with __CPROVER the generated body for this function may interfere with analysis
+generate function bodies: matched function '__CPROVER_assume' begins with __CPROVER the generated body for this function may interfere with analysis
+generate function bodies: matched function '__CPROVER_object_from' begins with __CPROVER the generated body for this function may interfere with analysis
+generate function bodies: matched function '__CPROVER_object_whole' begins with __CPROVER the generated body for this function may interfere with analysis
+generate function bodies: matched function '__CPROVER_was_freed' begins with __CPROVER the generated body for this function may interfere with analysis
+generate function bodies: matched function '__CPROVER_is_freeable' begins with __CPROVER the generated body for this function may interfere with analysis
+generate function bodies: matched function '__CPROVER_assignable' begins with __CPROVER the generated body for this function may interfere with analysis
+generate function bodies: matched function '__CPROVER_freeable' begins with __CPROVER the generated body for this function may interfere with analysis
+Function Pointer Removal
+Virtual function removal
+Cleaning inline assembler statements
+Removing unused functions
+Writing GOTO program to '<repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps/kani_kernel-c96cd8c863ae2126__RNvNtCshZGdAl533y2_11kani_kernel12verification13scalar_is_one.out'
+Finished goto-instrument in 0.03804945s
+[Kani] Running: `goto-instrument --ensure-one-backedge-per-target <repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps/kani_kernel-c96cd8c863ae2126__RNvNtCshZGdAl533y2_11kani_kernel12verification13scalar_is_one.out <repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps/kani_kernel-c96cd8c863ae2126__RNvNtCshZGdAl533y2_11kani_kernel12verification13scalar_is_one.out`
+Reading GOTO program from '<repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps/kani_kernel-c96cd8c863ae2126__RNvNtCshZGdAl533y2_11kani_kernel12verification13scalar_is_one.out'
+Trying to force one backedge per target
+Writing GOTO program to '<repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps/kani_kernel-c96cd8c863ae2126__RNvNtCshZGdAl533y2_11kani_kernel12verification13scalar_is_one.out'
+Finished goto-instrument in 0.034443762s
+Checking harness verification::scalar_is_one...
+[Kani] Running: `cbmc --no-malloc-may-fail --no-undefined-shift-check --no-signed-overflow-check --nan-check --no-self-loops-to-assumptions --no-pointer-primitive-check --object-bits 16 --unwind 1 --sat-solver cadical --slice-formula <repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps/kani_kernel-c96cd8c863ae2126__RNvNtCshZGdAl533y2_11kani_kernel12verification13scalar_is_one.out --verbosity 9 --json-ui`
+CBMC 6.8.0 (cbmc-6.8.0)
+CBMC version 6.8.0 (cbmc-6.8.0) 64-bit x86_64 linux
+Reading GOTO program from file <repo>/tools/verifier-fixtures/kani-kernel/target/kani/x86_64-unknown-linux-gnu/debug/deps/kani_kernel-c96cd8c863ae2126__RNvNtCshZGdAl533y2_11kani_kernel12verification13scalar_is_one.out
+Generating GOTO Program
+Adding CPROVER library (x86_64)
+Removal of function pointers and virtual functions
+Generic Property Instrumentation
+Running with 16 object bits, 48 offset bits (user-specified)
+Starting Bounded Model Checking
+aborting path on assume(false) at file src/lib.rs line 0 column 0 function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq thread 0
+aborting path on assume(false) at file src/lib.rs line 0 column 0 function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq thread 0
+aborting path on assume(false) at file src/lib.rs line 0 column 0 function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq thread 0
+aborting path on assume(false) at file src/lib.rs line 0 column 0 function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq thread 0
+Runtime Symex: 0.0265211s
+size of program expression: 1175 steps
+slicing removed 698 assignments
+Generated 204 VCC(s), 12 remaining after simplification
+Runtime Postprocess Equation: 0.000193573s
+Passing problem to propositional reduction
+converting SSA
+Runtime Convert SSA: 0.00222966s
+Running propositional reduction
+Post-processing
+Runtime Post-process: 7.121e-06s
+Solving with CaDiCaL 2.0.0
+2179 variables, 2773 clauses
+SAT checker: instance is SATISFIABLE
+Runtime Solver: 0.000415777s
+Runtime decision procedure: 0.00274198s
+Running propositional reduction
+Solving with CaDiCaL 2.0.0
+2180 variables, 2774 clauses
+SAT checker: instance is SATISFIABLE
+Runtime Solver: 0.000115372s
+Runtime decision procedure: 0.000171843s
+Running propositional reduction
+Solving with CaDiCaL 2.0.0
+2181 variables, 2775 clauses
+SAT checker: instance is UNSATISFIABLE
+Runtime Solver: 1.9681e-05s
+Runtime decision procedure: 3.8751e-05s
+Finished run_cbmc in 0.114533745s
+
+RESULTS:
+Check 1: verification::scalar_is_one.assertion.1
+	 - Status: SUCCESS
+	 - Description: ""the empty shape is one cell exactly when the limit admits it""
+	 - Location: src/lib.rs:65:9 in function verification::scalar_is_one
+
+Check 2: verification::scalar_is_one.assertion.2
+	 - Status: SUCCESS
+	 - Description: ""the empty shape is refused exactly by a zero limit""
+	 - Location: src/lib.rs:70:9 in function verification::scalar_is_one
+
+Check 3: verification::scalar_is_one.cover.1
+	 - Status: SATISFIED
+	 - Description: "an admitting limit reaches the scalar"
+	 - Location: src/lib.rs:75:9 in function verification::scalar_is_one
+
+Check 4: verification::scalar_is_one.cover.2
+	 - Status: SATISFIED
+	 - Description: "the zero limit reaches the refusal"
+	 - Location: src/lib.rs:76:9 in function verification::scalar_is_one
+
+Check 5: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: src/lib.rs:0:0 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 6: combobulate_kernel::cardinality::checked_cardinality_within.assertion.1
+	 - Status: UNREACHABLE
+	 - Description: "index out of bounds: the length is less than or equal to the given index"
+	 - Location: ../../../crates/combobulate-kernel/src/cardinality.rs:127:12 in function combobulate_kernel::cardinality::checked_cardinality_within
+
+Check 7: combobulate_kernel::cardinality::checked_cardinality_within.assertion.2
+	 - Status: UNREACHABLE
+	 - Description: "attempt to add with overflow"
+	 - Location: ../../../crates/combobulate-kernel/src/cardinality.rs:134:9 in function combobulate_kernel::cardinality::checked_cardinality_within
+
+Check 8: combobulate_kernel::cardinality::checked_cardinality_within.assertion.3
+	 - Status: UNREACHABLE
+	 - Description: "index out of bounds: the length is less than or equal to the given index"
+	 - Location: ../../../crates/combobulate-kernel/src/cardinality.rs:155:31 in function combobulate_kernel::cardinality::checked_cardinality_within
+
+Check 9: combobulate_kernel::cardinality::checked_cardinality_within.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: ../../../crates/combobulate-kernel/src/cardinality.rs:155:15 in function combobulate_kernel::cardinality::checked_cardinality_within
+
+Check 10: combobulate_kernel::cardinality::checked_cardinality_within.assertion.4
+	 - Status: UNREACHABLE
+	 - Description: "attempt to add with overflow"
+	 - Location: ../../../crates/combobulate-kernel/src/cardinality.rs:167:9 in function combobulate_kernel::cardinality::checked_cardinality_within
+
+Check 11: std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq.pointer_dereference.1
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:27 in function std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq
+
+Check 12: std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq.pointer_dereference.2
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:27 in function std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq
+
+Check 13: std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq.pointer_dereference.3
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:27 in function std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq
+
+Check 14: std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq.pointer_dereference.4
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:27 in function std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq
+
+Check 15: std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq.pointer_dereference.5
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:27 in function std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq
+
+Check 16: std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq.pointer_dereference.6
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:27 in function std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq
+
+Check 17: std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq.pointer_dereference.7
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:34 in function std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq
+
+Check 18: std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq.pointer_dereference.8
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:34 in function std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq
+
+Check 19: std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq.pointer_dereference.9
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:34 in function std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq
+
+Check 20: std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq.pointer_dereference.10
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:34 in function std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq
+
+Check 21: std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq.pointer_dereference.11
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:34 in function std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq
+
+Check 22: std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq.pointer_dereference.12
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:34 in function std::cmp::impls::<impl std::cmp::PartialEq for &combobulate_kernel::cardinality::CardinalityFailure>::eq
+
+Check 23: combobulate_kernel::cardinality::checked_cardinality_within.pointer_dereference.1
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../crates/combobulate-kernel/src/cardinality.rs:127:12 in function combobulate_kernel::cardinality::checked_cardinality_within
+
+Check 24: combobulate_kernel::cardinality::checked_cardinality_within.pointer_dereference.2
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../crates/combobulate-kernel/src/cardinality.rs:127:12 in function combobulate_kernel::cardinality::checked_cardinality_within
+
+Check 25: combobulate_kernel::cardinality::checked_cardinality_within.pointer_dereference.3
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../crates/combobulate-kernel/src/cardinality.rs:127:12 in function combobulate_kernel::cardinality::checked_cardinality_within
+
+Check 26: combobulate_kernel::cardinality::checked_cardinality_within.pointer_dereference.4
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../crates/combobulate-kernel/src/cardinality.rs:127:12 in function combobulate_kernel::cardinality::checked_cardinality_within
+
+Check 27: combobulate_kernel::cardinality::checked_cardinality_within.pointer_dereference.5
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../crates/combobulate-kernel/src/cardinality.rs:127:12 in function combobulate_kernel::cardinality::checked_cardinality_within
+
+Check 28: combobulate_kernel::cardinality::checked_cardinality_within.pointer_dereference.6
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../crates/combobulate-kernel/src/cardinality.rs:127:12 in function combobulate_kernel::cardinality::checked_cardinality_within
+
+Check 29: combobulate_kernel::cardinality::checked_cardinality_within.pointer_dereference.7
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../crates/combobulate-kernel/src/cardinality.rs:155:31 in function combobulate_kernel::cardinality::checked_cardinality_within
+
+Check 30: combobulate_kernel::cardinality::checked_cardinality_within.pointer_dereference.8
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../crates/combobulate-kernel/src/cardinality.rs:155:31 in function combobulate_kernel::cardinality::checked_cardinality_within
+
+Check 31: combobulate_kernel::cardinality::checked_cardinality_within.pointer_dereference.9
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../crates/combobulate-kernel/src/cardinality.rs:155:31 in function combobulate_kernel::cardinality::checked_cardinality_within
+
+Check 32: combobulate_kernel::cardinality::checked_cardinality_within.pointer_dereference.10
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../crates/combobulate-kernel/src/cardinality.rs:155:31 in function combobulate_kernel::cardinality::checked_cardinality_within
+
+Check 33: combobulate_kernel::cardinality::checked_cardinality_within.pointer_dereference.11
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../crates/combobulate-kernel/src/cardinality.rs:155:31 in function combobulate_kernel::cardinality::checked_cardinality_within
+
+Check 34: combobulate_kernel::cardinality::checked_cardinality_within.pointer_dereference.12
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../crates/combobulate-kernel/src/cardinality.rs:155:31 in function combobulate_kernel::cardinality::checked_cardinality_within
+
+Check 35: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.1
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 36: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.2
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 37: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.3
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 38: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.4
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 39: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.5
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 40: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.6
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 41: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.7
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 42: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.8
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 43: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.9
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 44: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.10
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 45: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.11
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 46: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.12
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 47: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.13
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 48: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.14
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 49: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.15
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 50: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.16
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 51: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.17
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 52: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.18
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 53: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.19
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 54: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.20
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 55: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.21
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 56: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.22
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 57: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.23
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 58: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.24
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 59: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.25
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 60: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.26
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 61: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.27
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 62: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.28
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 63: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.29
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 64: <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq.pointer_dereference.30
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/result.rs:553:16 in function <std::result::Result<usize, combobulate_kernel::cardinality::CardinalityFailure> as std::cmp::PartialEq>::eq
+
+Check 65: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.1
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:1865:54 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 66: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.2
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:1865:54 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 67: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.3
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:1865:54 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 68: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.4
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:1865:54 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 69: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.5
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:1865:54 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 70: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.6
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:1865:54 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 71: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.7
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:1865:63 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 72: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.8
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:1865:63 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 73: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.9
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:1865:63 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 74: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.10
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:1865:63 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 75: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.11
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:1865:63 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 76: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.12
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:1865:63 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 77: std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq.pointer_dereference.1
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:27 in function std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq
+
+Check 78: std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq.pointer_dereference.2
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:27 in function std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq
+
+Check 79: std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq.pointer_dereference.3
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:27 in function std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq
+
+Check 80: std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq.pointer_dereference.4
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:27 in function std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq
+
+Check 81: std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq.pointer_dereference.5
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:27 in function std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq
+
+Check 82: std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq.pointer_dereference.6
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:27 in function std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq
+
+Check 83: std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq.pointer_dereference.7
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:34 in function std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq
+
+Check 84: std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq.pointer_dereference.8
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:34 in function std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq
+
+Check 85: std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq.pointer_dereference.9
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:34 in function std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq
+
+Check 86: std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq.pointer_dereference.10
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:34 in function std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq
+
+Check 87: std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq.pointer_dereference.11
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:34 in function std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq
+
+Check 88: std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq.pointer_dereference.12
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../../../../../../runner/.rustup/toolchains/nightly-2025-11-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2090:34 in function std::cmp::impls::<impl std::cmp::PartialEq for &usize>::eq
+
+
+SUMMARY:
+ ** 0 of 86 failed (4 unreachable)
+
+ ** 2 of 2 cover properties satisfied
+
+
+VERIFICATION:- SUCCESSFUL
+Verification Time: 0.113570444s
+
+Manual Harness Summary:
+Complete - 1 successfully verified harnesses, 0 failures, 1 total.

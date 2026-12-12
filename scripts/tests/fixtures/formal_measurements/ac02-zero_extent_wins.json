@@ -1,0 +1,16 @@
+{
+  "command": [
+    "cargo-kani",
+    "kani",
+    "--harness",
+    "zero_extent_wins",
+    "--exact"
+  ],
+  "exit_code": 0,
+  "timed_out": false,
+  "wall_seconds": 1.2,
+  "memory_limit_bytes": null,
+  "peak_rss_bytes": 62914560,
+  "cgroup_peak_bytes": 200000000,
+  "log": "scripts/tests/fixtures/formal_measurements/ac02-zero_extent_wins.log"
+}

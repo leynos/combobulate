@@ -718,3 +718,5 @@ class BoundAuditStopsAtTheVerifiedSet(unittest.TestCase):
                       'the refusal must say which decision it could not take')
 
 
+if __name__ == '__main__':
+    unittest.main()

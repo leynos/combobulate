@@ -22,6 +22,7 @@ result with the record.
 """
 from __future__ import annotations
 
+import posixpath
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -236,11 +237,27 @@ def resolve_repository_path(root: Path, relative: str) -> Path:
     """
     if PurePosixPath(relative).is_absolute():
         raise TrustAuditError(f'{relative} is absolute; the audit reads only repository files')
-    resolved = (root / relative).resolve()
     root_resolved = root.resolve()
-    if resolved != root_resolved and root_resolved not in resolved.parents:
+    current = root_resolved
+    for part in PurePosixPath(relative).parts:
+        if part in ('', '.'):
+            continue
+        if part == '..':
+            # Collapse only after the components already walked, so a symlink
+            # before the `..` is refused rather than normalized away. Rust
+            # resolves the symlink first; collapsing it here would make the
+            # audit select a different file.
+            current = current.parent
+            continue
+        candidate = current / part
+        if candidate.is_symlink():
+            raise TrustAuditError(
+                f'{relative} passes through the symlink {part!r}; the audit reads sources by repository path'
+            )
+        current = candidate
+    if current != root_resolved and root_resolved not in current.parents:
         raise TrustAuditError(f'{relative} resolves outside the repository')
-    return resolved
+    return current
 
 
 def _is_procedural(root: Path, relative: str, bound: Mapping[str, bytes] | None,
@@ -316,8 +333,14 @@ def _module_targets(root: Path, relative: str,
                 f'{relative}:{module.line}:{module.column} declares module {module.name!r}, '
                 f'which resolves to none of {list(candidates)}'
             )
-        targets.append(found)
-    return tuple(targets)
+        # A `#[path]` target may use `..` (`verus/cardinality.rs` including
+        # `../src/cardinality.rs`), and a bound source is keyed by its
+        # repository path, so the resolved spelling is normalized rather than
+        # compared literally. The containment check above already ran on the
+        # unnormalized candidate, so an escaping path was refused for what it
+        # is before this line.
+        targets.append(posixpath.normpath(found))
+    return tuple(dict.fromkeys(targets))
 
 
 def _inside(root: Path, relative: str) -> bool:

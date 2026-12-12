@@ -142,7 +142,7 @@
         },
         "cache_policy": "Rust build artefacts may be cached; verification is never cached.",
         "proof_scope": "Structural harnesses (zero-first, scalar, overflow-flag plumbing) with unwinding assertions on; multiplication over symbolic extents is proved in Verus under AC-01. A harness that needs symbolic multiplication needs its own calibration.",
-        "measurement_tool": "Kani 0.67.0 with CaDiCaL, under systemd-run.",
+        "measurement_tool": "Kani 0.67.0 with CaDiCaL; per-harness peak resident memory from GNU time -v on the waited process tree, with the cgroup memory.peak recorded beside it.",
         "analysis_script": null,
         "calibration": {
           "status": "calibrated",
@@ -449,6 +449,66 @@
           "derivation": "Nearest-rank p90 220.0 s of 20 eligible attempts x 2, rounded up to whole minutes. The 20-minute budget registered on 2026-11-14 is not derived from this calibration: the hosted critical path exceeds the eight minutes that derivation produced, and ADR-0008 records the widening as an administrative change that leaves the calibration sample untouched."
         },
         "registered_on": "2026-10-11"
+      }
+    },
+    {
+      "id": "AC-08",
+      "title": "Hosted direct-invocation budget for the cardinality kernel",
+      "tasks": [
+        "1.2.4"
+      ],
+      "requirements": [
+        "R8",
+        "R10"
+      ],
+      "frozen": {
+        "workload": {
+          "description": "The pinned Verus binary invoked directly on the shipped checked-cardinality root (task 1.2.4), timed as the whole invocation including fixed process startup; calibrated on the four hosted AC-01 invocations."
+        },
+        "control": null,
+        "sizes": "Every function of the kernel module; no symbolic size parameters.",
+        "seeds": "Not applicable: deterministic solver with fixed configuration.",
+        "timed_region": "The whole direct verus invocation, including process startup, Rust front end and SMT.",
+        "metric": "Per-function SMT rlimit (primary); wall time and peak resident set of the measured process tree (secondary).",
+        "unit": "rlimit units; seconds; MiB",
+        "estimand": "The resource consumption of one full direct verification of the kernel on the hosted runner.",
+        "statistic": "Single run: maximum per-function rlimit, total wall time, peak memory.",
+        "decision_rule": {
+          "thresholds": {
+            "rlimit_per_function": 300000,
+            "wall_seconds": 27,
+            "memory_mib": 896,
+            "hard_timeout_seconds": 30
+          },
+          "pass_when": "Every function verifies within the rlimit, and the run stays within the wall-time and memory budgets.",
+          "inconclusive": "Never: above a budget is budget-exceeded; above the hard timeout or out of memory is resource-exhausted; both fail.",
+          "extension": "No extension: a failed budget triggers a scope or implementation decision (technical design \u00a717.8)."
+        },
+        "warmup": "None.",
+        "interleaving": "Not applicable.",
+        "samples": "One run per candidate; no retries, and every rerun is recorded and counts.",
+        "outlier_policy": "None: every run counts.",
+        "environment": {
+          "image": "ubuntu-24.04",
+          "runner_class": "GitHub-hosted standard Linux runner for public repositories: 4 vCPU, 16 GB memory, x64",
+          "toolchains": {
+            "rust": "rust-toolchain.toml at the measured revision",
+            "codegen_backend": "Cranelift for dev builds, LLVM for release and coverage",
+            "linker": "pinned mold 2.41.0 via the repository Clang wrapper",
+            "verus": "0.2026.09.06.8dea4a2 with Z3 4.16.0",
+            "kani": "0.67.0"
+          }
+        },
+        "cache_policy": "No verification cache; Rust build artefacts may be cached.",
+        "proof_scope": "Full functional specification of checked cardinality, unbounded extents.",
+        "measurement_tool": "The pinned Verus binary invoked directly, under GNU time -v for wall time and peak RSS.",
+        "analysis_script": null,
+        "calibration": {
+          "status": "calibrated",
+          "record": "spec/calibration/verus-hosted-direct.json",
+          "derivation": "rlimit: max per-function 201,029, unchanged from AC-01's 300,000 ceiling. Wall: hosted median 13.174 s x 2, rounded up to 27 s, under the retained 30 s hard timeout. Memory: hosted median 592.76 MiB x 1.5, rounded up to 64 MiB. The sample is the four AC-01 hosted invocations; ADR-0008's 2026-12-12 amendment records why the hosted population is the right calibration basis."
+        },
+        "registered_on": "2026-12-12"
       }
     }
   ]

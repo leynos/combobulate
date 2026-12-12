@@ -18,7 +18,7 @@
         "1.2.4",
         "2.1.1"
       ],
-      "scope": "Verus proves structural arithmetic; Kani checks the shipped finite-width checker over symbolic dimensions without allocating those dimensions.",
+      "scope": "Verus proves structural arithmetic; Kani checks the shipped finite-width checker over symbolic dimensions without allocating those dimensions. The product cost cases K06 to K09 replay under the same shipped body; they are supporting evidence for this component, not a separate obligation.",
       "non_vacuity": "Positive scalar and nonzero shapes plus zero-times-large extents; mutate the zero-first and overflow checks.",
       "components": [
         {
@@ -468,7 +468,6 @@
         "V16"
       ],
       "tasks": [
-        "1.2.4",
         "2.4.1",
         "2.4.2",
         "2.4.3"
@@ -476,16 +475,6 @@
       "scope": "Verus proves cost-expression and admission soundness; Kani checks finite-width overflow and branch outcomes. No theorem about elapsed time or untracked backend allocation.",
       "non_vacuity": "Exact, interval and unknown examples including 4096^2 F64, zero products and cross-width overflow; mutate upper/lower direction or unknown handling.",
       "components": [
-        {
-          "id": "PF09.proof@1.2.4",
-          "method": "proof",
-          "task": "1.2.4",
-          "accepts": [
-            "proof"
-          ],
-          "evidence_source": "record",
-          "evidence": []
-        },
         {
           "id": "PF09.proof@2.4.1",
           "method": "proof",

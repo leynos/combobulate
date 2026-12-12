@@ -47,6 +47,7 @@ fn a_kernel_overflow_names_the_position_the_kernel_found() {
     },
     "IntegerOverflow"
 )]
+#[case::count_too_large(Failure::CountTooLarge { rank: 2 }, "CountTooLarge")]
 fn the_code_is_the_registered_name(#[case] failure: Failure, #[case] expected: &str) {
     assert_eq!(
         failure.code(),
@@ -81,6 +82,10 @@ fn the_stage_renders_as_its_own_word(#[case] stage: Stage, #[case] expected: &st
         position: 4,
     },
     "add (V001) overflows I64 at position 4"
+)]
+#[case::count_too_large(
+    Failure::CountTooLarge { rank: 2 },
+    "a rank-2 shape has more cells than the I64 count can represent"
 )]
 fn a_failure_renders_the_facts_that_made_it_fail(#[case] failure: Failure, #[case] expected: &str) {
     assert_eq!(

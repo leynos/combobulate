@@ -17,8 +17,15 @@
 
 use combobulate::{
     AExpr, Array, Binary, Dtype, ExecutorId, ExpressionError, Failure, KernelId, NativeExecutor,
-    OperationId, PreparedPlan, Route, Stage, Unary, add, identity,
+    OperationId, PreparedPlan, Route, Stage, Unary, add, cardinality, identity,
 };
+
+/// The cell count of a fixed shape, bound at compile time.
+///
+/// `cardinality` is a `const fn`, so a downstream consumer can fold a shape's
+/// count into a constant. The printed line compares this value with a run-time
+/// call, which is the public path's staging evidence.
+const CELLS: Result<usize, Failure> = cardinality(&[4096, 4096]);
 
 /// Runs the program's phases and prints one line each.
 fn main() {
@@ -36,6 +43,11 @@ fn main() {
     println!("collect: {:?}", executed(&prepared));
     println!("operation: {}", unary_id(&identity_operation()).name());
     println!("route: {}", route_of(&prepared, &executor));
+    println!("cardinality: {:?} const: {:?}", count_of(&[4096, 4096]), CELLS);
+    println!(
+        "cardinality refusal: {:?}",
+        cardinality(&[usize::MAX, 2]).map_err(|failure| failure.code())
+    );
     report_stages(&executor);
 }
 
@@ -172,6 +184,9 @@ fn codes(failures: &[Failure]) -> String {
 
 /// The operation a [`Unary`] names, as the [`OperationId`] value.
 fn unary_id(operation: &Unary) -> OperationId { operation.operation_id() }
+
+/// The cell count of a shape, named in a signature so it stays callable.
+fn count_of(shape: &[usize]) -> Result<usize, Failure> { cardinality(shape) }
 
 /// The buffer of an array, or `None` when it has no elements.
 fn buffer_of(array: &Array) -> Option<*const i64> {

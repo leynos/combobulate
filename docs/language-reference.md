@@ -284,6 +284,13 @@ keeps runtime checks. Neither mode labels estimates as hard guarantees.
 
 <!-- catalogue:end -->
 
+The facade's `combobulate::cardinality` is the first observable part of V034
+`size`: it returns the logical element count of a shape, bounded by I64. It
+takes the shape rather than an array because this release has no shape type
+yet; task 2.1.1 supplies the array-level operation. The zero-extent rule and
+the I64 refusal are specified by SC-08 and proved for the shipped kernel by
+`make verus-kernel`.
+
 ## 8. Worked semantic cases
 
 These cases are specifications for the future evaluators. The accompanying

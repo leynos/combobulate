@@ -1,0 +1,19 @@
+{
+  "command": [
+    "uv",
+    "tool",
+    "run",
+    "prover-tools",
+    "verus",
+    "run",
+    "--proof-file",
+    "crates/combobulate-kernel/verus/cardinality.rs"
+  ],
+  "exit_code": 0,
+  "timed_out": false,
+  "wall_seconds": 2.5,
+  "memory_limit_bytes": null,
+  "peak_rss_bytes": 157286400,
+  "cgroup_peak_bytes": 300000000,
+  "log": "scripts/tests/fixtures/formal_measurements/ac01.log"
+}

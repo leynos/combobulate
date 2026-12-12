@@ -1,6 +1,6 @@
 //! H-4: the production route agrees with the reference over generated inputs.
 //!
-//! The golden cases are 75 fixed points; this property is the open space around
+//! The golden cases are 76 fixed points; this property is the open space around
 //! them. It generates pairs of I64 lanes biased towards the values that break a
 //! checked addition — `i64::MIN`, `i64::MAX`, zero, small lengths — and requires
 //! the production route's observation to agree with the reference, while every

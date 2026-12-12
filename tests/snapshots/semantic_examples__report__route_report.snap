@@ -77,3 +77,4 @@ EX92 SC-12 ran            native.sequential [combobulate_kernel::elementwise_add
 EX93 SC-12 ran            native.sequential [combobulate_kernel::elementwise_add::add_i64_into] agrees
 EX94 SC-12 refused        native.sequential (refused)                                    agrees
 EX95 SC-12 refused        native.sequential (refused)                                    agrees
+EX96 SC-08 reference-only -                                                              agrees

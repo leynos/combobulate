@@ -3,11 +3,11 @@
 use combobulate_kernel::elementwise_add::AddFailure;
 use rstest::rstest;
 
-use super::{ADD_KERNEL, KernelId, NativeExecutor, dispatch_add};
+use super::{ADD_KERNEL, KernelId, NativeExecutor, dispatch_add, schedule::Walk};
 use crate::{
     array::Array,
     error::{Failure, Stage},
-    expr::{AExpr, OperationId, add, identity},
+    expr::{AExpr, OperationId, add, identity, tests::inert_expression},
 };
 
 /// An expression over `width` ones, whose sums stay small.
@@ -15,6 +15,16 @@ fn expr_of(width: usize) -> AExpr { Array::from_i64(vec![1; width]).expr() }
 
 /// The executor every case uses.
 fn engine() -> NativeExecutor { NativeExecutor::sequential() }
+
+#[test]
+fn an_inert_leaf_schedules_no_steps() {
+    let inert = inert_expression();
+    let plan = Walk::schedule(&inert, &engine()).expect("an inert leaf is a plan with no steps");
+    assert!(
+        plan.route().kernels().is_empty(),
+        "an inert leaf must dispatch no kernel"
+    );
+}
 
 #[test]
 fn a_single_input_collects_to_its_own_buffer() {

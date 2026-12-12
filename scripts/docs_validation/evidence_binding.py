@@ -40,17 +40,18 @@ from pathlib import Path
 
 from .evidence_gate import VerifiedLogResult, VerifiedTrustAudit
 from .kani_log.shell import KANI, MissingEvidence, bind_verdict, bound_sources
+from .verus_log import shell as verus_shell
 from .trust_audit import TrustAuditError, audit_bound_tree, items_of
 
 # Adapters are keyed by the tool name a record writes, which is the name the
 # registry lists. Keeping the map here means a record for an unregistered tool
 # is distinguishable from one no adapter implements, without the gate knowing
 # either name.
-ADAPTERS = {KANI: bind_verdict}
+ADAPTERS = {KANI: bind_verdict, verus_shell.VERUS: verus_shell.bind_verdict}
 # The files each adapter's scanner starts from. A manifest names *sources*, and
 # a source is scanned with its own module tree, so the driver list is the source
 # list rather than the manifest itself.
-SCANNERS = {KANI: bound_sources}
+SCANNERS = {KANI: bound_sources, verus_shell.VERUS: verus_shell.bound_sources}
 
 
 def _claims_parsed_verdict(record: Mapping[str, object]) -> bool:
@@ -155,9 +156,9 @@ def log_result(root: Path, record: Mapping[str, object],
 
     Examples
     --------
-    A record whose ``method.tool`` is ``"Verus"`` returns None even though it
-    cites a log, because no Verus adapter exists yet. A record citing a log
-    whose bytes changed returns a refusal naming the log.
+    A record naming a tool the registry does not list returns None even though
+    it cites a log. A record citing a log whose bytes changed returns a refusal
+    naming the log.
     """
     if not _claims_parsed_verdict(record):
         return None

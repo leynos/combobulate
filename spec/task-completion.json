@@ -154,6 +154,32 @@
         "tests/features/semantic_examples.feature",
         "docs/developers-guide.md#semantic-example-replay"
       ]
+    },
+    {
+      "task": "1.2.4",
+      "decisions": [
+        "D06",
+        "D10",
+        "D11",
+        "D16"
+      ],
+      "artefacts": [
+        "docs/adrs/adr-0014-one-checked-cardinality-kernel-under-four-readers.md",
+        "crates/combobulate-kernel/src/cardinality.rs",
+        "crates/combobulate-kernel/verus/cardinality.rs",
+        "crates/combobulate-kernel/verus/cardinality_contract.rs",
+        "src/cardinality.rs",
+        "tests/kernel_cardinality.rs",
+        "tests/cardinality.rs",
+        "tests/features/cardinality.feature",
+        "tests/evidence_gate.rs",
+        "tools/verifier-fixtures/kani-kernel/harness-manifest.json",
+        ".github/workflows/formal-measurements.yml",
+        "scripts/docs_validation/verus_log/__init__.py",
+        "spec/evidence/EV-0002.json",
+        "docs/users-guide.md#shape-cardinality",
+        "docs/developers-guide.md#product-verus-proofs"
+      ]
     }
   ]
 }

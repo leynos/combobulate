@@ -150,7 +150,7 @@ baseline dependency lock. See `technical-design.md` §§3-4, 7, 10.
   - [ ] Replay the semantic contract examples (`contract_cases` in
     `spec/examples.json`) as `rstest` cases, so the Rust implementation meets
     the same expectations as the documentation model.
-- [ ] 1.2.4. Deliver one checked cardinality kernel through runtime, constant
+- [x] 1.2.4. Deliver one checked cardinality kernel through runtime, constant
   evaluation, Kani, and Verus.
   - Requires 1.2.3.
   - See `technical-design.md` §§3, 4, 17-18.

@@ -149,12 +149,14 @@ fn the_kernel_proof_fails_the_step_on_a_failed_proof() -> Result<(), String> {
 /// proof must start when one of them changes. `provenance.json` names the same
 /// set under `source_digests`; a reader added there and not here would be
 /// bound into the record yet never exercised by the job that produces it.
-const VERDICT_SOURCES: [&str; 6] = [
+const VERDICT_SOURCES: [&str; 8] = [
     "scripts/verus_kernel.py",
     "scripts/verus_kernel_verdicts.py",
     "scripts/verus_kernel_diagnostic.py",
     "scripts/verus_kernel_body.py",
     "scripts/verus_kernel_identity.py",
+    "scripts/verus_kernel_table.py",
+    "scripts/verus_kernel_record.py",
     "scripts/kernel_record.py",
 ];
 

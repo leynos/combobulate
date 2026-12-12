@@ -20,6 +20,11 @@ import unittest
 from pathlib import Path
 
 from verus_kernel_fixtures import ROOT, SUMMARY, load_driver
+from verus_kernel_body import (
+    CARDINALITY_WRAP_ROOT,
+    MUTATIONS,
+    wrapping_cardinality,
+)
 
 
 class BodyMutantTests(unittest.TestCase):
@@ -28,11 +33,12 @@ class BodyMutantTests(unittest.TestCase):
     def setUp(self) -> None:
         """Load the verdict rules and the body they qualify once per test."""
         self.driver = load_driver()
+        self.entry = self.driver.by_name(self.driver.ADD)
         self.invariant = self._invariant_line()
 
     def _invariant_line(self) -> int:
         """Return the line of the scan loop's invariant in the shipped body."""
-        lines = self.driver.PRODUCTION.read_text(encoding='utf-8').splitlines()
+        lines = self.entry.production.read_text(encoding='utf-8').splitlines()
         return next(
             index
             for index, text in enumerate(lines, start=1)
@@ -41,7 +47,7 @@ class BodyMutantTests(unittest.TestCase):
 
     def _assertion_line(self) -> int:
         """Return the line of the scan pass's own assertion."""
-        lines = self.driver.PRODUCTION.read_text(encoding='utf-8').splitlines()
+        lines = self.entry.production.read_text(encoding='utf-8').splitlines()
         return next(
             index
             for index, text in enumerate(lines, start=1)
@@ -52,19 +58,19 @@ class BodyMutantTests(unittest.TestCase):
         """An invariant failure with a non-zero error count is the verdict."""
         log = (
             'error: invariant not satisfied at loop head\n'
-            f'  --> {self.driver.WRAP_BODY}:{self.invariant}:13\n'
+            f'  --> {self.driver.wrap_body(self.entry)}:{self.invariant}:13\n'
             'error: assertion failed\n'
-            f'  --> {self.driver.WRAP_BODY}:{self._assertion_line()}:29\n'
+            f'  --> {self.driver.wrap_body(self.entry)}:{self._assertion_line()}:29\n'
             'verification results:: 14 verified, 2 errors\n'
         )
-        verdict = self.driver._qualify_body(log, 1, self.driver.WRAP_BODY)
+        verdict = self.driver._qualify_body(log, 1, self.driver.wrap_body(self.entry))
 
         self.assertEqual(verdict['clause'], 'loop-invariant')
 
     def test_a_verified_body_is_rejected(self) -> None:
         """A body that verifies is not a rejected mutant."""
         with self.assertRaisesRegex(RuntimeError, 'must not verify'):
-            self.driver._qualify_body(SUMMARY, 0, self.driver.WRAP_BODY)
+            self.driver._qualify_body(SUMMARY, 0, self.driver.wrap_body(self.entry))
 
     def test_a_postcondition_only_failure_is_rejected(self) -> None:
         """Some other obligation must not stand in for the loop invariant.
@@ -76,11 +82,11 @@ class BodyMutantTests(unittest.TestCase):
         """
         log = (
             'error: postcondition not satisfied\n'
-            f'  --> {self.driver.WRAP_BODY}:{self.invariant}:13\n'
+            f'  --> {self.driver.wrap_body(self.entry)}:{self.invariant}:13\n'
             'verification results:: 0 verified, 1 errors\n'
         )
         with self.assertRaisesRegex(RuntimeError, 'disqualifying error'):
-            self.driver._qualify_body(log, 1, self.driver.WRAP_BODY)
+            self.driver._qualify_body(log, 1, self.driver.wrap_body(self.entry))
 
     def test_a_duplicated_invariant_with_one_location_is_rejected(self) -> None:
         """One located failure must not account for two reported failures.
@@ -91,12 +97,12 @@ class BodyMutantTests(unittest.TestCase):
         """
         log = (
             'error: invariant not satisfied at end of loop body\n'
-            f'  --> {self.driver.WRAP_BODY}:{self.invariant}:13\n'
+            f'  --> {self.driver.wrap_body(self.entry)}:{self.invariant}:13\n'
             'error: invariant not satisfied at end of loop body\n'
             'verification results:: 14 verified, 2 errors\n'
         )
         with self.assertRaisesRegex(RuntimeError, 'must all be located in the body'):
-            self.driver._qualify_body(log, 1, self.driver.WRAP_BODY)
+            self.driver._qualify_body(log, 1, self.driver.wrap_body(self.entry))
 
     def test_a_same_named_body_at_another_path_is_rejected(self) -> None:
         """A failure located in a copy of the body is not evidence about it."""
@@ -107,19 +113,19 @@ class BodyMutantTests(unittest.TestCase):
             'verification results:: 14 verified, 1 errors\n'
         )
         with self.assertRaisesRegex(RuntimeError, 'must name a line of the body'):
-            self.driver._qualify_body(log, 1, self.driver.WRAP_BODY)
+            self.driver._qualify_body(log, 1, self.driver.wrap_body(self.entry))
 
     def test_an_assertion_outside_the_body_is_rejected(self) -> None:
         """An admitted assertion is only evidence when the body raised it."""
         log = (
             'error: invariant not satisfied at end of loop body\n'
-            f'  --> {self.driver.WRAP_BODY}:{self.invariant}:13\n'
+            f'  --> {self.driver.wrap_body(self.entry)}:{self.invariant}:13\n'
             'error: assertion failed\n'
             '  --> wrap.rs:9:5\n'
             'verification results:: 14 verified, 2 errors\n'
         )
         with self.assertRaisesRegex(RuntimeError, 'must all be located in the body'):
-            self.driver._qualify_body(log, 1, self.driver.WRAP_BODY)
+            self.driver._qualify_body(log, 1, self.driver.wrap_body(self.entry))
 
     def test_the_committed_wrap_log_is_the_verdict_it_records(self) -> None:
         """The recorded body mutant must still be the run its log describes.
@@ -135,7 +141,7 @@ class BodyMutantTests(unittest.TestCase):
             encoding='utf-8'
         )
 
-        verdict = driver._qualify_body(log, 1, driver.WRAP_BODY)
+        verdict = driver._qualify_body(log, 1, driver.wrap_body(self.entry))
 
         self.assertEqual(verdict['clause'], 'loop-invariant')
 
@@ -146,7 +152,7 @@ class BodyMutantTests(unittest.TestCase):
             'verification results:: 14 verified, 1 errors\n'
         )
         with self.assertRaisesRegex(RuntimeError, 'must name a line of the body'):
-            self.driver._qualify_body(log, 1, self.driver.WRAP_BODY)
+            self.driver._qualify_body(log, 1, self.driver.wrap_body(self.entry))
 
     def test_a_located_postcondition_beside_the_invariant_is_rejected(self) -> None:
         """A postcondition failure must disqualify the body tier even beside ours.
@@ -158,13 +164,65 @@ class BodyMutantTests(unittest.TestCase):
         """
         log = (
             'error: invariant not satisfied at end of loop body\n'
-            f'  --> {self.driver.WRAP_BODY}:{self.invariant}:13\n'
+            f'  --> {self.driver.wrap_body(self.entry)}:{self.invariant}:13\n'
             'error: postcondition not satisfied\n'
-            f'  --> {self.driver.WRAP_BODY}:{self._assertion_line()}:29\n'
+            f'  --> {self.driver.wrap_body(self.entry)}:{self._assertion_line()}:29\n'
             'verification results:: 14 verified, 2 errors\n'
         )
         with self.assertRaisesRegex(RuntimeError, 'disqualifying error'):
-            self.driver._qualify_body(log, 1, self.driver.WRAP_BODY)
+            self.driver._qualify_body(log, 1, self.driver.wrap_body(self.entry))
+
+
+class CardinalityMutationTests(unittest.TestCase):
+    """The cardinality body mutation is derived and refuses a changed source."""
+
+    def shipped(self) -> str:
+        """Return the shipped cardinality source."""
+        return (
+            ROOT / 'crates/combobulate-kernel/src/cardinality.rs'
+        ).read_text(encoding='utf-8')
+
+    def test_the_checked_product_is_replaced(self) -> None:
+        """The mutation must reach the multiplication the proof is about."""
+        mutated = wrapping_cardinality(self.shipped())
+        self.assertNotIn(
+            'checked_mul', mutated, 'the checked product must be replaced'
+        )
+        self.assertIn(
+            'wrapping_mul', mutated, 'the mutation must be a wrapping product'
+        )
+        self.assertNotIn(
+            'lemma_product_monotone(extents@',
+            mutated,
+            'the refusal lemma must be removed with its unreachable arm',
+        )
+        self.assertIn(
+            'pub const fn checked_cardinality_within',
+            mutated,
+            'the mutation must keep the shipped signature',
+        )
+
+    def test_a_source_without_the_product_statement_is_refused(self) -> None:
+        """A source edit must fail the mutation rather than leave it unmutated."""
+        with self.assertRaisesRegex(RuntimeError, 'no longer matches'):
+            wrapping_cardinality('pub const fn checked_cardinality_within() {}')
+
+    def test_the_cardinality_root_compiles_the_mutated_copy(self) -> None:
+        """The generated root must include the mutated file, not the shipped one."""
+        root = CARDINALITY_WRAP_ROOT
+        self.assertIn(
+            '#[path = "cardinality.rs"]',
+            root,
+            'the wrap root must compile the scratch copy',
+        )
+        self.assertIn(
+            'verus! {', root, 'the wrap root must be a Verus root'
+        )
+        self.assertEqual(
+            MUTATIONS['cardinality'].root,
+            root,
+            'the registered cardinality mutation must use this root',
+        )
 
 
 if __name__ == '__main__':
