@@ -472,6 +472,15 @@ another.
   0.234 s per harness, 4.0 s for the job). Evidence: runs 48720688851,
   48721233438, 48909460426 and 48910982171, artefacts
   `formal-measurements-ac-01` and `formal-measurements-ac-02`.
+- Observation: the hosted coverage ratchet measured 98.57% on the native-only
+  profile against a 100% baseline with a one-point tolerance. The missed
+  library lines were the 32-bit `count_limit` arm (unreachable on x86_64), the
+  const-only `outcomes_agree` comparison, the `Inert` arms of the formatting,
+  debug and scheduling walks, and two pre-existing reference-crate lines. The
+  width-specific bound is now a `cfg`-selected constant, the comparison has a
+  runtime test, and the inert arms are exercised directly. The two reference
+  lines remain within tolerance. Evidence: local `cargo llvm-cov nextest`
+  reproduction of the hosted command and the CI job log on 4d5c7ff.
 
 ## Decision log
 
