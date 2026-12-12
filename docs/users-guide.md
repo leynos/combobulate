@@ -6,10 +6,10 @@ crate carries an ordinary application path over I64 vectors — materialized
 handles, and the `identity` and `add` operations — beside
 [`BuildProfile`](#build-profile), which reports the features and target facts
 compiled into the running binary. The unpublished `combobulate-kernel` crate
-exposes only `TargetFacts`. Nothing in the workspace carries a stability
-promise, and the `comb!` notation is not implemented. Use the examples in this
-guide as working Rust; the illustrative code in the
-[technical design](technical-design.md) and
+exposes `TargetFacts`, `cardinality`, and `elementwise_add`. Nothing in the
+workspace carries a stability promise, and the `comb!` notation is not
+implemented. Use the examples in this guide as working Rust; the illustrative
+code in the [technical design](technical-design.md) and
 [language reference](language-reference.md) describes intended behaviour and is
 not compiled.
 

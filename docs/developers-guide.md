@@ -1578,6 +1578,33 @@ output, which is worth knowing before installing the verifier in each one.
 `.verus/` is Git-ignored and listed in the Markdown lint ignores, so a local
 installation cannot enter a commit, a Markdown scan, or a spelling scan.
 
+### Hosted acceptance measurements
+
+`.github/workflows/formal-measurements.yml` measures the hosted controls. It
+runs on `workflow_dispatch` or when a pull request carries the `measure-formal`
+label. Its two jobs are independent:
+
+- **Measure AC-08** installs the pinned Verus and Z3, installs Verus's Rust
+  1.98.0 toolchain outside the timed region, and runs the pinned binary
+  directly on `crates/combobulate-kernel/verus/cardinality.rs`. The wrapper
+  writes `formal-raw/ac08.json` and `ac08.log`; the transcription writes
+  `formal-records/ac-08-verus-<date>.json`; the artefact is
+  `formal-measurements-ac-08`.
+- **Measure AC-02** runs each harness alone with
+  `cargo-kani kani --harness verification::<name> --exact --verbose`, writes one
+  `ac02-<name>.json` and log per harness, and records the subject's harness
+  inventory, declared covers and unwinding requirement in `metadata.json`; the
+  artefact is `formal-measurements-ac-02`.
+
+`scripts/formal_measurement.py` validates each record against
+`spec/measurement-record.schema.json` and decides the outcome against the
+frozen thresholds. Both transcription steps run with `if: always()`, so a
+timed-out run still leaves a record. Committed acceptance records live in
+`spec/measurements/`; calibration records, including
+`spec/calibration/verus-hosted-direct.json` for AC-08, live in
+`spec/calibration/`. AC-01 is retained as the historical control and AC-08 is
+the current budget for the direct Verus invocation.
+
 ### Bumping a verifier pin
 
 A prover-tools change edits `tools/rust-prover-tools/REF` and the
