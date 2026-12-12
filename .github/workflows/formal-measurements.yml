@@ -124,7 +124,7 @@ jobs:
             --record formal-raw/ac01.json \
             --log formal-raw/ac01.log \
             --timeout 30 \
-            -- "$PWD/.verus/${version}/verus/verus" \
+            -- "./.verus/${version}/verus/verus" \
               --crate-type=lib \
               --edition=2024 \
               --output-json \
