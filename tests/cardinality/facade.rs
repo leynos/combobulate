@@ -32,26 +32,25 @@ const _: () = assert!(
 #[case::i64_power_pair(&[1 << 32, 1 << 31], None)]
 #[case::machine_overflow(&[usize::MAX, 2], None)]
 fn the_public_count_is_bounded_by_i64(#[case] shape: &[usize], #[case] expected: Option<usize>) {
-    match expected {
-        Some(count) => assert_eq!(
+    if let Some(count) = expected {
+        assert_eq!(
             cardinality(shape),
             Ok(count),
             "the facade must publish the exact count for {shape:?}"
-        ),
-        None => {
-            let failure = cardinality(shape).expect_err("the count exceeds the I64 bound");
-            assert_eq!(
-                failure.code(),
-                "CountTooLarge",
-                "the refusal must carry the registered code"
-            );
-            // The variant is `#[non_exhaustive]`, so an external consumer
-            // destructures it with `..` and reads the rank it published.
-            let Failure::CountTooLarge { rank, .. } = failure else {
-                panic!("an unrepresentable count must be CountTooLarge");
-            };
-            assert_eq!(rank, shape.len(), "the refusal must name the shape's rank");
-        }
+        );
+    } else {
+        let failure = cardinality(shape).expect_err("the count exceeds the I64 bound");
+        assert_eq!(
+            failure.code(),
+            "CountTooLarge",
+            "the refusal must carry the registered code"
+        );
+        // The variant is `#[non_exhaustive]`, so an external consumer
+        // destructures it with `..` and reads the rank it published.
+        let Failure::CountTooLarge { rank, .. } = failure else {
+            panic!("an unrepresentable count must be CountTooLarge");
+        };
+        assert_eq!(rank, shape.len(), "the refusal must name the shape's rank");
     }
 }
 

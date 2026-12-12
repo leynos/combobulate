@@ -16,3 +16,5 @@
 mod digest;
 #[path = "evidence_gate/model.rs"]
 mod model;
+#[path = "evidence_gate/sha256.rs"]
+mod sha256;

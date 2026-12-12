@@ -82,11 +82,13 @@ fn the_limit_decides_the_outcome(
 fn cost_case(id: &str) -> Value {
     let document: Value = serde_json::from_str(include_str!("../../spec/cost-cases.json"))
         .expect("the cost-case table must be valid JSON");
-    document["cases"]
-        .as_array()
+    document
+        .get("cases")
         .expect("the table must hold a cases array")
+        .as_array()
+        .expect("the cases field must be an array")
         .iter()
-        .find(|case| case["id"] == id)
+        .find(|case| case.get("id").and_then(Value::as_str) == Some(id))
         .expect("the named cost case must exist")
         .clone()
 }
@@ -97,9 +99,11 @@ fn cost_case(id: &str) -> Value {
 /// repository has one 64-bit target; it is a model-arithmetic check, not
 /// evidence about a 32-bit build.
 fn case_limit(case: &Value) -> usize {
-    let bits = case["target_bits"]
+    let bits = case
+        .get("target_bits")
+        .expect("a cost case must declare its target width")
         .as_u64()
-        .expect("a cost case must declare its target width");
+        .expect("a target width is a non-negative integer");
     if bits == 32 {
         usize::try_from(u32::MAX).expect("a 32-bit limit fits usize")
     } else {
@@ -122,7 +126,10 @@ enum Expectation {
 
 /// Read a cost case's expectation.
 fn case_expected(case: &Value) -> Expectation {
-    match &case["expected"] {
+    match case
+        .get("expected")
+        .expect("a cost case must declare its expectation")
+    {
         Value::String(word) => {
             assert_eq!(
                 word.as_str(),
@@ -153,9 +160,11 @@ fn case_expected(case: &Value) -> Expectation {
 #[case::k09("K09")]
 fn product_cost_cases_replay(#[case] id: &str) {
     let case = cost_case(id);
-    let shape: Vec<usize> = case["shape"]
-        .as_array()
+    let shape: Vec<usize> = case
+        .get("shape")
         .expect("a product case must hold a shape array")
+        .as_array()
+        .expect("the shape field must be an array")
         .iter()
         .map(|extent| {
             usize::try_from(

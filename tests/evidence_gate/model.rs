@@ -129,7 +129,13 @@ pub fn parse(document: &Value) -> Rules {
         .iter()
         .map(|name| Field {
             name: (*name).to_owned(),
-            values: strings(&document["domains"][name], "a domain"),
+            values: strings(
+                document
+                    .get("domains")
+                    .and_then(|domains| domains.get(name))
+                    .expect("the table must hold every domain"),
+                "a domain",
+            ),
         })
         .collect();
     let validity = document["validity"]
@@ -163,7 +169,11 @@ pub fn parse(document: &Value) -> Rules {
         validity,
         invalid: verdict(&document["invalid"]),
         blocking,
-        blocked: string(&document["blocked"]["level"]),
+        blocked: document
+            .get("blocked")
+            .and_then(|blocked| blocked.get("level"))
+            .map(string)
+            .expect("the table must name a blocked level"),
         exception_active: document.get("exception_active").map(verdict),
         base_levels,
     }
@@ -235,12 +245,15 @@ fn strings(value: &Value, subject: &str) -> Vec<String> {
 impl Rules {
     /// The state vector's value for `field`.
     pub fn value<'a>(&'a self, state: &[usize], field: &str) -> &'a str {
-        let index = self
-            .domains
+        self.domains
             .iter()
-            .position(|domain| domain.name == field)
-            .unwrap_or_else(|| panic!("the table names no field {field:?}"));
-        &self.domains[index].values[state[index]]
+            .zip(state)
+            .find(|(domain, _)| domain.name == field)
+            .and_then(|(domain, &index)| domain.values.get(index))
+            .map_or_else(
+                || panic!("the table names no field {field:?}"),
+                String::as_str,
+            )
     }
 
     /// The state's kind, which the blocking rules filter on.
@@ -263,10 +276,7 @@ impl Rules {
         let kind = self.kind(state);
         self.blocking
             .iter()
-            .filter(|rule| match &rule.kinds {
-                None => true,
-                Some(kinds) => kinds.contains(kind),
-            })
+            .filter(|rule| rule.kinds.as_ref().is_none_or(|kinds| kinds.contains(kind)))
             .flat_map(|rule| {
                 let value = self.value(state, &rule.field);
                 rule.bad
@@ -286,8 +296,10 @@ impl Rules {
                     .iter()
                     .all(|(field, value)| self.value(state, field) == value)
             })
-            .map(|row| row.level.clone())
-            .unwrap_or_else(|| panic!("no base level matches state {state:?}"))
+            .map_or_else(
+                || panic!("no base level matches state {state:?}"),
+                |row| row.level.clone(),
+            )
     }
 
     /// Admit one state: validity, blocking reasons, exception, base level.
@@ -320,18 +332,21 @@ impl Rules {
         let mut indices = vec![0; self.domains.len()];
         loop {
             visit(&indices);
-            let mut position = self.domains.len();
-            loop {
-                if position == 0 {
-                    return;
-                }
-                position -= 1;
-                indices[position] += 1;
-                if indices[position] < self.domains[position].values.len() {
-                    break;
-                }
-                indices[position] = 0;
+            if !self.advance(&mut indices) {
+                return;
             }
         }
+    }
+
+    /// Advance the product odometer, returning `false` once it wraps.
+    fn advance(&self, indices: &mut [usize]) -> bool {
+        for (index, domain) in indices.iter_mut().zip(&self.domains).rev() {
+            *index += 1;
+            if *index < domain.values.len() {
+                return true;
+            }
+            *index = 0;
+        }
+        false
     }
 }
