@@ -327,7 +327,11 @@ a Kani record that cites a committed log, its harness manifest, and that
 manifest's sources is decided from those artefacts. The manifest must also bind
 the `Cargo.toml` of each crate owning a bound source, because whether a crate's
 string literals are code is read from it; a manifest that leaves it out refuses
-its own audit. Verus has no adapter yet, so its records remain self-reported.
+its own audit. Verus is registered too: its adapter binds the record's result
+manifest, checks the record's and the manifest's digests, and re-derives the
+verdict from the manifest's positive log and negative controls. A Verus record
+whose log, manifest, or bound sources the adapter cannot read falls back to
+`self-reported` and is rejected.
 
 The command reads the repository policy files by default. To check records
 against alternate or temporary inputs, pass all relevant paths explicitly:

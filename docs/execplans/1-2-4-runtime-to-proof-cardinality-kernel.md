@@ -339,13 +339,19 @@ another.
   profile are left to hosted CI because the shared compile queue made them
   impractical on this host; the kernel subject itself was run directly.
 - [x] (2026-12-11) Pull request 130 published with the kernel and evidence
-  halves; hosted `Kani` and `Verus` jobs pass. The hosted audit failed on
-  three `serde_json` advisories in the pre-existing lockfile, fixed by
-  prerequisite pull request 135 (merged as `4ea2256`) and a rebase.
-- [ ] Pending: commit the kernel half and the evidence half as two commits,
-  open the pull request, label it `measure-formal`, transcribe the hosted
+  halves; hosted `Kani` and `Verus` jobs pass. The hosted audit failed on three
+  `serde_json` advisories in the pre-existing lockfile, fixed by prerequisite
+  pull request 135 (merged as `4ea2256`) and a rebase.
+- [x] (2026-12-11) Hosted measurement, run 48721233438 at head `0807ae4`:
+  AC-02 passes every budget; AC-01 is budget-exceeded on wall time (16.883 s
+  against 10 s) and memory (597.3 MiB against 320 MiB) while its primary
+  per-function rlimit budget holds (201,029 against 300,000). The earlier run
+  at head `3759cde` measured 12.248 s and 592.3 MiB. OD-4 is invoked (DL-17).
+- [ ] Pending: the owner's OD-4 choice. After it, transcribe the hosted
   AC-01/AC-02 records into `spec/measurements/`, then commit the PF01 record,
   the evidence binding, the task-completion record and the roadmap tick.
+  Delivery itself is already one pull request carrying the kernel commit and
+  the evidence commit (DL-15).
 - [ ] `EP-M1` Contract, model, witnesses and seeded defects stated; defects
   rejected for their intended clauses before any shipped body exists.
 - [ ] `EP-M2` Shipped body verified by Verus; runtime and constant evaluation
@@ -441,6 +447,24 @@ another.
   filename to be the slug of its own H1 title. ADR-0014 was renamed to
   `adr-0014-one-checked-cardinality-kernel-under-four-readers.md` and its prose
   uses commas instead of em dashes.
+- Observation: the hosted AC-02 measurement passes every budget. Five harnesses
+  ran alone with unwinding assertions on: 0.057 s to 0.257 s of CBMC time each,
+  0.264 s to 0.465 s of process wall time, 24.1 MiB to 95.0 MiB of peak memory
+  each, and 4.0 s for the whole per-harness job, all inside 10 s, 100 s and 128
+  MiB. Evidence: run 48721233438 (head `0807ae4`), artefact
+  `formal-measurements-ac-02`.
+- Observation: the hosted AC-01 measurement fails its secondary budgets on two
+  consecutive candidates. On head `3759cde` the run took 12.248 s and 592.3
+  MiB; on head `0807ae4`, after installing Verus's pinned Rust 1.98.0 toolchain
+  outside the timed region, it took 16.883 s and 597.3 MiB. The primary budget
+  holds: the maximum per-function rlimit is 201,029, below 300,000, and both
+  runs verify all 24 functions. Verus's own timing for the same run reports 654
+  ms total, 911 ms of estimated CPU time and 424,128 total rlimit, and the same
+  command on the development host completes in 1.7 s with 309 MiB peak RSS and
+  the identical rlimit breakdown. The hosted excess is outside the proof's own
+  measured work, but the control's decision rule counts the whole invocation,
+  so AC-01 is budget-exceeded. Evidence: runs 48721233438 and 48720688851,
+  artefact `formal-measurements-ac-01`.
 
 ## Decision log
 
@@ -640,6 +664,19 @@ and report if a budget fails.
   failure is repository-wide prerequisite work, not a defect of the cardinality
   change. Serde_json is reached only through dev and build dependencies here.
   Date/Author: 2026-12-11, implementer.
+
+- DL-17. Decision: OD-4 is invoked and the implementer stops the acceptance
+  question for the owner. Rationale: AC-02 passes its frozen budgets, but AC-01
+  is budget-exceeded on wall time and memory on two consecutive hosted runs
+  while its primary per-function rlimit budget holds. The control's decision
+  rule counts the whole invocation and its extension clause forbids an
+  extension, so the failure is not a measurement error to work around: the
+  owner must choose between narrowing the certified subset, changing the
+  representation, or registering a new control. The measured values and the
+  contrast between the hosted invocation and Verus's own 654 ms of work are
+  recorded in `Surprises & discoveries`. No retry was attempted, because the
+  control registers one run per candidate and counts every rerun. Date/Author:
+  2026-12-11, implementer.
 
 ## Outcomes & retrospective
 

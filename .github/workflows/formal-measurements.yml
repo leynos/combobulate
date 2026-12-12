@@ -76,7 +76,11 @@ jobs:
               'kernel_major': int(platform.release().split('.')[0]),
               'expected_verified': 24,
               'toolchains': {
-                  'repository': Path('rust-toolchain.toml').read_text().splitlines()[0],
+                  'rust': next(
+                      line.split('=', 1)[1].strip().strip('"')
+                      for line in Path('rust-toolchain.toml').read_text().splitlines()
+                      if line.strip().startswith('channel')
+                  ),
                   'codegen_backend': 'LLVM (no Rust dev build in the timed region)',
                   'linker': 'mold 2.41.0 (repository pin)',
                   'verus': f'{version} with Z3 {z3}',
@@ -191,7 +195,11 @@ jobs:
               'threads': os.cpu_count() or 1,
               'kernel_major': int(platform.release().split('.')[0]),
               'toolchains': {
-                  'repository': Path('rust-toolchain.toml').read_text().splitlines()[0],
+                  'rust': next(
+                      line.split('=', 1)[1].strip().strip('"')
+                      for line in Path('rust-toolchain.toml').read_text().splitlines()
+                      if line.strip().startswith('channel')
+                  ),
                   'codegen_backend': 'LLVM (no Rust dev build in the timed region)',
                   'linker': 'mold 2.41.0 (repository pin)',
                   'verus': f"{Path('tools/verus/VERSION').read_text().strip()} with Z3 {pins['verus_z3']['value']}",

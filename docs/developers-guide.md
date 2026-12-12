@@ -744,27 +744,28 @@ dependencies of the root package and are not on the facade's path.
 independence rules, so a new edge fails a test rather than being noticed at
 review.
 
-| Path                                               | Role                                                         | Re-use boundary                                                     |
-| -------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------- |
-| `crates/combobulate-kernel/`                       | `#![no_std]` without `alloc`; owns `TargetFacts`             | Target facts only; see the first policy below                       |
-| `crates/combobulate-macros/`                       | `proc-macro` crate; exports nothing until task 2.3.1         | Expansion boundary only; must not build `TargetFacts`               |
-| `crates/combobulate-test-macros/`                  | Test-only attributes that suppress macro-expansion lints     | Test code only; not re-exported and never a shipped dependency      |
-| `crates/combobulate-reference/`                    | Test-only independent evaluator of the semantic contracts    | Dev-dependency of the root package only; never a shipped dependency |
-| `src/lib.rs`                                       | Facade crate root                                            | Re-exports behind features; owns nothing below the facade           |
-| `src/profile.rs`                                   | `BuildProfile`                                               | Reports features and target facts only                              |
-| `src/array.rs`                                     | `Array`, `Dtype`, and shared I64 storage                     | Values and their construction; no operation knowledge               |
-| `src/expr/`                                        | `AExpr`, `Unary`, `Binary`, `OperationId`, `identity`, `add` | Graphs and their static facts; runs no kernel                       |
-| `src/plan/`                                        | `NativeExecutor`, `PreparedPlan`, the schedule walk          | Prepared execution; the only caller of the kernel dispatch          |
-| `src/error/`                                       | `Stage`, `Failure`, `ExpressionError`                        | Reporting a rejected expression; no recovery policy                 |
-| `src/polars_backend.rs`                            | Crate-private Polars module, `cfg(feature = "polars")`       | Wiring target for the pinned release; claims no capability          |
-| `crates/combobulate-kernel/src/elementwise_add.rs` | Verified I64 addition; one kernel per file                   | Called only through the facade's crate-private dispatch             |
-| `scripts/verus_kernel.py`                          | Pipeline that runs the kernel proof and its mutants          | Runs Verus; verdict rules live in its sibling module                |
-| `scripts/verus_kernel_verdicts.py`                 | Decides a proof verdict from one log                         | Reads a log and nothing else                                        |
-| `scripts/verus_kernel_identity.py`                 | The DL-14 executable identity tuple                          | States what a proof record is about; reads no file                  |
-| `scripts/docs_validation/trust_audit/`             | Trusted-item scanner behind the evidence gate                | The gate and the design check only                                  |
-| `scripts/docs_validation/kani_log/`                | Kani log parser behind the evidence gate                     | The gate's I/O shell only; the decision function is pure            |
-| `scripts/docs_validation/toolchain_profiles.py`    | Pin checker for `spec/toolchain-profiles.json`               | Derives pins; other checks read the record instead of the pin       |
-| `scripts/docs_validation/candidate_deferral.py`    | Guard against a tick outrunning a deferred candidate         | Reads the roadmap export and D07's dispositions only                |
+| Path                                               | Role                                                          | Re-use boundary                                                     |
+| -------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `crates/combobulate-kernel/`                       | `#![no_std]` without `alloc`; owns `TargetFacts`              | Target facts only; see the first policy below                       |
+| `crates/combobulate-macros/`                       | `proc-macro` crate; exports nothing until task 2.3.1          | Expansion boundary only; must not build `TargetFacts`               |
+| `crates/combobulate-test-macros/`                  | Test-only attributes that suppress macro-expansion lints      | Test code only; not re-exported and never a shipped dependency      |
+| `crates/combobulate-reference/`                    | Test-only independent evaluator of the semantic contracts     | Dev-dependency of the root package only; never a shipped dependency |
+| `src/lib.rs`                                       | Facade crate root                                             | Re-exports behind features; owns nothing below the facade           |
+| `src/profile.rs`                                   | `BuildProfile`                                                | Reports features and target facts only                              |
+| `src/array.rs`                                     | `Array`, `Dtype`, and shared I64 storage                      | Values and their construction; no operation knowledge               |
+| `src/expr/`                                        | `AExpr`, `Unary`, `Binary`, `OperationId`, `identity`, `add`  | Graphs and their static facts; runs no kernel                       |
+| `src/plan/`                                        | `NativeExecutor`, `PreparedPlan`, the schedule walk           | Prepared execution; the only caller of the kernel dispatch          |
+| `src/error/`                                       | `Stage`, `Failure`, `ExpressionError`                         | Reporting a rejected expression; no recovery policy                 |
+| `src/polars_backend.rs`                            | Crate-private Polars module, `cfg(feature = "polars")`        | Wiring target for the pinned release; claims no capability          |
+| `crates/combobulate-kernel/src/elementwise_add.rs` | Verified I64 addition; one kernel per file                    | Called only through the facade's crate-private dispatch             |
+| `scripts/verus_kernel.py`                          | Pipeline that runs the kernel proof and its mutants           | Runs Verus; verdict rules live in its sibling module                |
+| `scripts/verus_kernel_verdicts.py`                 | Decides a proof verdict from one log                          | Reads a log and nothing else                                        |
+| `scripts/verus_kernel_identity.py`                 | The DL-14 executable identity tuple                           | States what a proof record is about; reads no file                  |
+| `scripts/docs_validation/trust_audit/`             | Trusted-item scanner behind the evidence gate                 | The gate and the design check only                                  |
+| `scripts/docs_validation/kani_log/`                | Kani log parser behind the evidence gate                      | The gate's I/O shell only; the decision function is pure            |
+| `scripts/docs_validation/verus_log/`               | Verus log and result-manifest parser behind the evidence gate | The gate's I/O shell only; the decision function is pure            |
+| `scripts/docs_validation/toolchain_profiles.py`    | Pin checker for `spec/toolchain-profiles.json`                | Derives pins; other checks read the record instead of the pin       |
+| `scripts/docs_validation/candidate_deferral.py`    | Guard against a tick outrunning a deferred candidate          | Reads the roadmap export and D07's dispositions only                |
 
 *Table 1: Workspace modules, roles, and re-use boundaries.*
 
@@ -1288,11 +1289,11 @@ Proof evidence for a record-sourced component goes in `spec/evidence/` as a
 schema version 2 record; run `scripts/check_evidence.py --as-of <date>` on it
 before committing, and see
 [evidence and decision records](evidence-and-decision-records.md) for the
-fields, levels, reason codes, and log-parser obligations. `kani` is registered
-and has an adapter, so a Kani record citing a committed log, its harness
-manifest, and that manifest's sources is decided from those artefacts. A
-verifier with no registered adapter, such as Verus, remains self-reported and
-cannot satisfy a `proof` or `bounded` component.
+fields, levels, reason codes, and log-parser obligations. Both `kani` and
+`verus` are registered and have adapters, so a record for either tool that
+cites the artefacts its adapter reads is decided from those artefacts rather
+than from the record's own fields. A verifier with no registered adapter
+remains self-reported and cannot satisfy a `proof` or `bounded` component.
 
 ### Compose the evidence-admission boundary
 
@@ -1302,25 +1303,28 @@ and verified adapter results. The evidence-record and CLI adapters validate
 each record against the schema and assemble this context. A parser adapter may
 provide `VerifiedLogResult` only after reading the cited log, validating its
 digest, and deriving the admission-relevant facts. Tool registration alone is
-insufficient. The CLI has one verifier adapter, `evidence_binding`: it reads a
-Kani record's committed log, its harness manifest, and that manifest's sources,
-binds them, and passes a `VerifiedLogResult` and `VerifiedTrustAudit` into the
-gate. The manifest's `sources` list must bind the `Cargo.toml` of every crate
-that owns one of those sources, because the trust scan reads it to decide
-whether the crate's literals are code; `audit_bound_tree` refuses a source
-whose owning manifest is absent from the bound set rather than reading it from
-the working tree. Both values carry the manifest identity as well as the log's,
-because a verdict is decided against a manifest: a result is matched to a
-record only when the tool, the log path and digest, and the manifest path and
-digest all agree, so two records citing one capture against different manifests
-are two verdicts and neither can answer for the other. A record whose log,
-manifest, or audit it cannot bind falls back to `self-reported` and is
-rejected; Verus has no adapter yet and is always self-reported.
-`abstract_record(record, context)` maps a schema-valid record to the ten-field
-model; `admit` applies the pure MS-0 to MS-2 rules and returns an admission
-level with reason codes. Neither function reads files, the clock, the
-environment, or the network. Add producers at the adapter boundary and pass
-explicit inputs into the gate.
+insufficient. The CLI's binding module, `evidence_binding`, has one adapter per
+registered tool. The Kani adapter reads a record's committed log, its harness
+manifest, and that manifest's sources, binds them, and passes a
+`VerifiedLogResult` and `VerifiedTrustAudit` into the gate. The Verus adapter
+reads the record's single result manifest, checks the record's and the
+manifest's digests against Git-tracked files, parses the manifest's positive
+log and each negative-control log, and decides the verdict from the manifest's
+witness list and negative-control requirements. The manifest's `sources` list
+must bind the `Cargo.toml` of every crate that owns one of those sources,
+because the trust scan reads it to decide whether the crate's literals are code;
+`audit_bound_tree` refuses a source whose owning manifest is absent from the
+bound set rather than reading it from the working tree. Both values carry the
+manifest identity as well as the log's, because a verdict is decided against a
+manifest: a result is matched to a record only when the tool, the log path and
+digest, and the manifest path and digest all agree, so two records citing one
+capture against different manifests are two verdicts and neither can answer for
+the other. A record whose log, manifest, or audit an adapter cannot bind falls
+back to `self-reported` and is rejected. `abstract_record(record, context)`
+maps a schema-valid record to the ten-field model; `admit` applies the pure
+MS-0 to MS-2 rules and returns an admission level with reason codes. Neither
+function reads files, the clock, the environment, or the network. Add producers
+at the adapter boundary and pass explicit inputs into the gate.
 
 The `scripts/check_docs.py` composition root resolves the checked-out source
 revision through the Git adapter and places it in
