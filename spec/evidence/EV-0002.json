@@ -1,0 +1,81 @@
+{
+  "schema_version": 2,
+  "id": "EV-0002",
+  "component": "PF01.proof@1.2.4",
+  "claim": "For every accepted shape, cardinality equals the mathematical product; zero extents yield zero before irrelevant intermediate multiplication, and every exported machine-size result fits its target type.",
+  "recorded_on": "2026-12-12",
+  "evidence_kind": "deductive",
+  "outcome": "verified",
+  "outcome_detail": "24 functions verified with 0 errors under the pinned Verus; ten seeded loop-free mutants rejected at C1 to C6 as intended; the body-tier wrapping mutant rejected at the product loop invariant. The product cost cases K06 to K09 replay under the same body as supporting evidence.",
+  "bounds": {
+    "kind": "not-applicable",
+    "statement": "Deductive over all slice lengths and extent values; no bounded encoding."
+  },
+  "binding": {
+    "executable_digest": "2481945a3909fca85a723a166508239651771bfa61d7363ec85a4211aaba3268",
+    "specification_digest": "24b12b391893d70df6d64e405431889731c95b6ee4dbf07bbe00090bbe1792ed",
+    "source_revision": "e352fe99a6fdbbf5b850a71d5cfa2c24f9bf80f6",
+    "target": "x86_64-unknown-linux-gnu",
+    "features": [],
+    "semantic_policy": "checked-cardinality-i64-bound",
+    "backend_profile": null,
+    "implementation_relation": "The positive Verus root includes the shipped kernel file by #[path]; the facade maps the same refusal to Failure::CountTooLarge."
+  },
+  "method": {
+    "tool": "verus",
+    "version": "0.2026.09.06.8dea4a2",
+    "solver": "z3",
+    "solver_version": "4.16.0",
+    "command": "prover-tools verus run --repo-root . --proof-file crates/combobulate-kernel/verus/cardinality.rs --verus-bin .verus/0.2026.09.06.8dea4a2/verus --extra-arg=--crate-type=lib --extra-arg=--edition=2024 --extra-arg=--output-json --extra-arg=--time-expanded",
+    "run_mode": "full-profile"
+  },
+  "declared_assumptions": [
+    "A1: vstd's assumed specification of usize::checked_mul matches the standard library.",
+    "A2: Verus treats usize as 32 or 64 bits wide without a global directive; the positive root states no global item.",
+    "A3: the pinned compilers evaluate const fn bodies with target semantics.",
+    "A4: the pinned Verus and Z3 releases are sound for the constructs used."
+  ],
+  "trust_audit": {
+    "status": "audited",
+    "items": []
+  },
+  "success_witnesses": [
+    {
+      "id": "W1",
+      "description": "The shipped checked_cardinality_within body verifies.",
+      "status": "satisfied"
+    },
+    {
+      "id": "W2",
+      "description": "The executable scalar witness verifies.",
+      "status": "satisfied"
+    },
+    {
+      "id": "W3",
+      "description": "The model matrix witness verifies.",
+      "status": "satisfied"
+    }
+  ],
+  "negative_controls": [
+    {
+      "id": "M1",
+      "required": true,
+      "expected_failure": "postcondition not satisfied at C1",
+      "observed": "rejected-as-intended"
+    }
+  ],
+  "verdict_source": {
+    "kind": "log-parser",
+    "log": {
+      "path": "scripts/tests/fixtures/verus_logs/verified.log",
+      "sha256": "353ec96183f2f600635428b1b85c202f58e8d297da481b79ccef7e5b8939ec72"
+    }
+  },
+  "exception": null,
+  "result_artefacts": [
+    {
+      "path": "scripts/tests/fixtures/verus_logs/manifest.json",
+      "sha256": "a041b22333e66dad18a59890d79583a42bbbb1477a985b215922bd5f8983ddad"
+    }
+  ]
+}
