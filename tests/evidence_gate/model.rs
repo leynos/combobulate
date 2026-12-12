@@ -234,12 +234,10 @@ fn string(value: &Value) -> String { value.as_str().expect("a table string").to_
 
 /// Read a string array, naming the subject in a parse failure.
 fn strings(value: &Value, subject: &str) -> Vec<String> {
-    value
-        .as_array()
-        .unwrap_or_else(|| panic!("{subject} must be a string array"))
-        .iter()
-        .map(string)
-        .collect()
+    let Some(items) = value.as_array() else {
+        panic!("{subject} must be a string array");
+    };
+    items.iter().map(string).collect()
 }
 
 impl Rules {
