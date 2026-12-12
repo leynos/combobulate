@@ -24,7 +24,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import resource
+import signal
 import subprocess
 import sys
 import time
@@ -90,6 +92,21 @@ def limit_memory(limit_bytes: int | None):
     return apply
 
 
+def terminate(process: subprocess.Popen) -> None:
+    """Kill the measured process group, not only the timing wrapper.
+
+    ``/usr/bin/time`` forks the measured command, so killing the wrapper alone
+    leaves the verifier and its solver children running and writing the log.
+    The child is started as a session leader, which makes its process group the
+    unit that bounds the measurement.
+    """
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    process.kill()
+
+
 def run(request: RunRequest) -> dict:
     """Run ``request.command`` and write the record, even when it is killed.
 
@@ -111,11 +128,12 @@ def run(request: RunRequest) -> dict:
             stdout=log,
             stderr=subprocess.STDOUT,
             preexec_fn=limit_memory(request.memory_limit_bytes),
+            start_new_session=True,
         )
         try:
             exit_code = process.wait(timeout=request.timeout_seconds)
         except subprocess.TimeoutExpired:
-            process.kill()
+            terminate(process)
             exit_code = process.wait()
             timed_out = True
     wall_seconds = round(time.monotonic() - started, 3)

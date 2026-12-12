@@ -149,8 +149,18 @@ def ac08_record(raw: Path, metadata: dict, recorded_on: str) -> dict:
     )
 
 
-def ac02_record(raw: Path, metadata: dict, recorded_on: str) -> dict:
-    """Build the AC-02 record from one raw run directory."""
+def ac02_record(
+    raw: Path,
+    metadata: dict,
+    recorded_on: str,
+    expected_harnesses: list[str] | None = None,
+) -> dict:
+    """Build the AC-02 record from one raw run directory.
+
+    ``expected_harnesses`` is the subject's required inventory. A raw
+    directory that omits any named harness produces a ``missing`` record, not
+    a pass over the subset it happens to hold.
+    """
     harnesses = sorted(raw.glob("ac02-*.json"))
     if not harnesses:
         return _record(
@@ -170,6 +180,27 @@ def ac02_record(raw: Path, metadata: dict, recorded_on: str) -> dict:
                 ).record()
             ],
             "No harness record was produced.",
+        )
+    observed = {path.stem.removeprefix("ac02-") for path in harnesses}
+    missing = sorted(set(expected_harnesses or ()) - observed)
+    if missing:
+        return _record(
+            RecordContext(
+                identifier=f"ac-02-kani-{recorded_on}",
+                control="AC-02",
+                recorded_on=recorded_on,
+                metadata=metadata,
+            ),
+            "missing",
+            [
+                Workload(
+                    "kani-missing",
+                    "Required harnesses with no raw record",
+                    "cargo-kani kani (per-harness)",
+                    "harness count", "count", [float(len(missing))],
+                ).record()
+            ],
+            f"No harness record was produced for: {', '.join(missing)}.",
         )
     samples = []
     failures = []
@@ -379,7 +410,9 @@ def main(
     if (raw / "ac08.json").is_file():
         records.append(ac08_record(raw, metadata, date))
     if list(raw.glob("ac02-*.json")):
-        records.append(ac02_record(raw, metadata, date))
+        records.append(
+            ac02_record(raw, metadata, date, metadata.get("expected_harnesses"))
+        )
     if not records:
         raise SystemExit(f"{raw} holds neither an AC-08 nor an AC-02 measurement")
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))

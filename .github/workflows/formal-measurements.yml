@@ -187,6 +187,9 @@ jobs:
               if line and not line.startswith('#')
           })
           pins = json.loads(Path('spec/toolchain-profiles.json').read_text())['pins']
+          harnesses = json.loads(
+              Path('tools/verifier-fixtures/kani-kernel/harness-manifest.json').read_text()
+          )['harnesses']
           metadata = {
               'image_os': os.environ.get('ImageOS', 'unknown'),
               'image_version': os.environ.get('ImageVersion', 'unknown'),
@@ -194,6 +197,9 @@ jobs:
               'cores': cores,
               'threads': os.cpu_count() or 1,
               'kernel_major': int(platform.release().split('.')[0]),
+              'expected_harnesses': [
+                  harness['name'].removeprefix('verification::') for harness in harnesses
+              ],
               'toolchains': {
                   'rust': next(
                       line.split('=', 1)[1].strip().strip('"')

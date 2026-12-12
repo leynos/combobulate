@@ -128,6 +128,17 @@ class Ac02Tests(unittest.TestCase):
             {workload["id"] for workload in record["workloads"]},
         )
 
+    def test_a_missing_harness_record_fails(self) -> None:
+        """A raw directory with a subset is missing, not a pass over the subset."""
+        with RawDirectory(*PASS_HARNESS) as raw:
+            record = measurement().ac02_record(
+                raw.path,
+                metadata(),
+                DATE,
+                expected_harnesses=["zero_extent_wins", "scalar_is_one"],
+            )
+        self.assertEqual(record["outcome"], "missing")
+
     def test_an_unsatisfied_cover_fails(self) -> None:
         """A harness that passes while a cover is unsatisfied does not pass."""
         with RawDirectory(*PASS_HARNESS, *COVER_HARNESS) as raw:

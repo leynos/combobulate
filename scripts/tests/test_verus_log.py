@@ -182,6 +182,32 @@ class RuleTests(unittest.TestCase):
         )
         self.assertIn((True, REJECTED_AS_INTENDED), decision.negative_controls)
 
+    def renamed_manifest(self, name: str) -> Manifest:
+        """Return the committed manifest with its control renamed to ``name``."""
+        document = json.loads((CORPUS / "manifest.json").read_text())
+        document["controls"][0]["function"] = name
+        return manifest_from_document(document)
+
+    def test_a_control_naming_a_missing_function_is_not_rejected(self) -> None:
+        """A manifest cannot borrow another mutant's counterexample."""
+        name = "mutant_not_in_the_log"
+        decision = decide(
+            parse((CORPUS / "verified.log").read_text(encoding="utf-8")),
+            self.renamed_manifest(name),
+            {name: parse((CORPUS / "counterexample.log").read_text(encoding="utf-8"))},
+        )
+        self.assertIn((True, REJECTED_OTHERWISE), decision.negative_controls)
+
+    def test_a_control_naming_a_successful_mutant_is_not_rejected(self) -> None:
+        """A named mutant that did not fail is not counted as rejected."""
+        name = "mutant_ignores_limit"
+        decision = decide(
+            parse((CORPUS / "verified.log").read_text(encoding="utf-8")),
+            self.renamed_manifest(name),
+            {name: parse((CORPUS / "counterexample.log").read_text(encoding="utf-8"))},
+        )
+        self.assertIn((True, REJECTED_OTHERWISE), decision.negative_controls)
+
 
 class ManifestTests(unittest.TestCase):
     """Keep the manifest binding honest."""

@@ -162,13 +162,15 @@ def _control(name: str, control_logs: dict[str, VerusLog]) -> tuple[bool, str]:
 
     A control log that failed for a budget or tool reason is
     ``rejected-otherwise``: the run did not establish the defect's rejection,
-    so the record cannot count it.
+    so the record cannot count it. A counterexample log must also name this
+    control's function as failed; otherwise a manifest that associates one
+    mutant with another mutant's log would count the wrong rejection.
     """
     log = control_logs.get(name)
     if log is None:
         return (True, NOT_RUN)
     outcome = _outcome(log)
-    if outcome == COUNTEREXAMPLE:
+    if outcome == COUNTEREXAMPLE and _control_failed(log, name):
         # The log was produced with `--verify-function=<name>`, and its failure
         # is a located postcondition diagnostic. A refused run of any other
         # kind is rejected otherwise, not counted.
@@ -176,6 +178,23 @@ def _control(name: str, control_logs: dict[str, VerusLog]) -> tuple[bool, str]:
     if outcome == VERIFIED:
         return (True, ACCEPTED)
     return (True, REJECTED_OTHERWISE)
+
+
+def _control_failed(log: VerusLog, name: str) -> bool:
+    """Return whether the named control function itself failed.
+
+    The manifest names a control by its function, which may omit the module
+    prefix the verifier prints. Only an entry whose name is exactly the
+    manifest's name, or ends with ``::name``, can answer for that control.
+    """
+    exact = log.function(name)
+    if exact is not None:
+        return not exact.success
+    qualified = next(
+        (result for result in log.functions if result.name.endswith(f"::{name}")),
+        None,
+    )
+    return qualified is not None and not qualified.success
 
 
 def _run_mode(log: VerusLog) -> str:
