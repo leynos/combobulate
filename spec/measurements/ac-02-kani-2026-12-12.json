@@ -1,0 +1,102 @@
+{
+  "id": "ac-02-kani-2026-12-12",
+  "purpose": "acceptance",
+  "control_ids": [
+    "AC-02"
+  ],
+  "recorded_on": "2026-12-12",
+  "outcome": "pass",
+  "runner_image": "ubuntu-24.04",
+  "runner_metadata": {
+    "image_os": "ubuntu24",
+    "image_version": "20261129.29.1"
+  },
+  "hardware": {
+    "class": "github-hosted-runner",
+    "cpu_model": "Intel(R) Xeon(R) 6975P-C",
+    "cores": 2,
+    "threads": 4,
+    "vcpus": 4,
+    "memory_gib": 16,
+    "architecture": "x64",
+    "os_family": "Ubuntu 24.04",
+    "kernel_major": 7
+  },
+  "toolchains": {
+    "rust": "nightly-2026-11-06",
+    "codegen_backend": "LLVM (no Rust dev build in the timed region)",
+    "linker": "mold 2.41.0 (repository pin)",
+    "verus": "0.2026.09.06.8dea4a2 with Z3 4.16.0",
+    "kani": "0.67.0",
+    "python": "3.12.3"
+  },
+  "conditions": "GitHub-hosted runner; each harness run alone with unwinding assertions on; every named cover must be satisfied.",
+  "workloads": [
+    {
+      "id": "kani-add_i64_into_cross_check",
+      "description": "CBMC verification time of harness add_i64_into_cross_check",
+      "command": "cargo-kani kani --harness verification::add_i64_into_cross_check --exact --verbose",
+      "metric": "harness time",
+      "unit": "s",
+      "samples": [
+        0.23422429
+      ],
+      "median": 0.23422429
+    },
+    {
+      "id": "kani-overflow_witnesses",
+      "description": "CBMC verification time of harness overflow_witnesses",
+      "command": "cargo-kani kani --harness verification::overflow_witnesses --exact --verbose",
+      "metric": "harness time",
+      "unit": "s",
+      "samples": [
+        0.091517024
+      ],
+      "median": 0.091517024
+    },
+    {
+      "id": "kani-scalar_is_one",
+      "description": "CBMC verification time of harness scalar_is_one",
+      "command": "cargo-kani kani --harness verification::scalar_is_one --exact --verbose",
+      "metric": "harness time",
+      "unit": "s",
+      "samples": [
+        0.04937459
+      ],
+      "median": 0.04937459
+    },
+    {
+      "id": "kani-single_extent_is_identity",
+      "description": "CBMC verification time of harness single_extent_is_identity",
+      "command": "cargo-kani kani --harness verification::single_extent_is_identity --exact --verbose",
+      "metric": "harness time",
+      "unit": "s",
+      "samples": [
+        0.09564695
+      ],
+      "median": 0.09564695
+    },
+    {
+      "id": "kani-zero_extent_wins",
+      "description": "CBMC verification time of harness zero_extent_wins",
+      "command": "cargo-kani kani --harness verification::zero_extent_wins --exact --verbose",
+      "metric": "harness time",
+      "unit": "s",
+      "samples": [
+        0.14410031
+      ],
+      "median": 0.14410031
+    },
+    {
+      "id": "kani-job",
+      "description": "Whole cargo kani invocation over every kernel harness",
+      "command": "cargo-kani kani (per-harness)",
+      "metric": "wall time",
+      "unit": "s",
+      "samples": [
+        4.0
+      ],
+      "median": 4.0
+    }
+  ]
+}

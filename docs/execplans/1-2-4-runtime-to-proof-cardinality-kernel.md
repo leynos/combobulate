@@ -345,8 +345,11 @@ another.
 - [x] (2026-12-11) Hosted measurement, run 48721233438 at head `0807ae4`:
   AC-02 passes every budget; AC-01 is budget-exceeded on wall time (16.883 s
   against 10 s) and memory (597.3 MiB against 320 MiB) while its primary
-  per-function rlimit budget holds (201,029 against 300,000). The earlier run
-  at head `3759cde` measured 12.248 s and 592.3 MiB. OD-4 is invoked (DL-17).
+  per-function rlimit budget holds (201,029 against 300,000). OD-4 is invoked
+  (DL-17). A third run, 48909460426 at head `bbe2868`, repeated the wall (14.1
+  s) and memory (593.3 MiB) failure. A fourth, 48910982171 at head `d2219c5`,
+  measured 11.636 s and 537.3 MiB and produced the committed records under
+  `spec/measurements/`.
 - [ ] Pending: the owner's OD-4 choice. After it, transcribe the hosted
   AC-01/AC-02 records into `spec/measurements/`, then commit the PF01 record,
   the evidence binding, the task-completion record and the roadmap tick.
@@ -453,18 +456,22 @@ another.
   each, and 4.0 s for the whole per-harness job, all inside 10 s, 100 s and 128
   MiB. Evidence: run 48721233438 (head `0807ae4`), artefact
   `formal-measurements-ac-02`.
-- Observation: the hosted AC-01 measurement fails its secondary budgets on two
-  consecutive candidates. On head `3759cde` the run took 12.248 s and 592.3
-  MiB; on head `0807ae4`, after installing Verus's pinned Rust 1.98.0 toolchain
-  outside the timed region, it took 16.883 s and 597.3 MiB. The primary budget
-  holds: the maximum per-function rlimit is 201,029, below 300,000, and both
-  runs verify all 24 functions. Verus's own timing for the same run reports 654
-  ms total, 911 ms of estimated CPU time and 424,128 total rlimit, and the same
-  command on the development host completes in 1.7 s with 309 MiB peak RSS and
-  the identical rlimit breakdown. The hosted excess is outside the proof's own
-  measured work, but the control's decision rule counts the whole invocation,
-  so AC-01 is budget-exceeded. Evidence: runs 48721233438 and 48720688851,
-  artefact `formal-measurements-ac-01`.
+- Observation: the hosted AC-01 measurement fails its secondary budgets on
+  four consecutive candidates. Wall time ranged from 11.636 s to 16.883 s and
+  peak memory from 537.3 MiB to 597.3 MiB, against 10 s and 320 MiB. The
+  primary budget holds every time: the maximum per-function rlimit is 201,029,
+  below 300,000, and all 24 functions verify. Verus's own timing for the
+  measured run reports 654 ms total, 911 ms of estimated CPU time and 424,128
+  total rlimit, and the same command on the development host completes in 1.7 s
+  with 309 MiB peak RSS and the identical rlimit breakdown. The hosted excess
+  is outside the proof's own measured work, but the control's decision rule
+  counts the whole invocation, so AC-01 is budget-exceeded. The records are
+  `spec/measurements/ac-01-verus-2026-12-12.json` (run 48910982171 at head
+  `d2219c5`: 11.636 s, 537.3 MiB) and
+  `spec/measurements/ac-02-kani-2026-12-12.json` (same run: pass, 0.049 s to
+  0.234 s per harness, 4.0 s for the job). Evidence: runs 48720688851,
+  48721233438, 48909460426 and 48910982171, artefacts
+  `formal-measurements-ac-01` and `formal-measurements-ac-02`.
 
 ## Decision log
 

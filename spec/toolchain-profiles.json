@@ -81,7 +81,9 @@
         "spec/measurements/ac-04-profile-build-budgets-2026-11-09.json",
         "spec/measurements/ac-04-profile-build-budgets-2026-11-11.json",
         "tools/kani/VERSION",
-        "tools/verifier-fixtures/kani-corpus/kani-list.json"
+        "tools/verifier-fixtures/kani-corpus/kani-list.json",
+        "spec/measurements/ac-01-verus-2026-12-12.json",
+        "spec/measurements/ac-02-kani-2026-12-12.json"
       ]
     },
     "kani_cbmc": {
@@ -116,7 +118,9 @@
         "scripts/tests/test_preregistration.py",
         "scripts/tests/test_preregistration_measurements.py",
         "scripts/tests/test_validation_report.py",
-        "scripts/docs_validation/verus_log/syntax.py"
+        "scripts/docs_validation/verus_log/syntax.py",
+        "spec/measurements/ac-01-verus-2026-12-12.json",
+        "spec/measurements/ac-02-kani-2026-12-12.json"
       ]
     },
     "verus_rust": {
@@ -140,7 +144,9 @@
         "scripts/tests/test_preregistration.py",
         "scripts/tests/test_preregistration_measurements.py",
         "scripts/tests/test_validation_report.py",
-        "scripts/tests/test_verus_evidence_binding.py"
+        "scripts/tests/test_verus_evidence_binding.py",
+        "spec/measurements/ac-01-verus-2026-12-12.json",
+        "spec/measurements/ac-02-kani-2026-12-12.json"
       ]
     },
     "verus_vstd": {
