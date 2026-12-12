@@ -2,7 +2,7 @@
   "PF01.proof@1.2.4": {
     "executable_digest": "2481945a3909fca85a723a166508239651771bfa61d7363ec85a4211aaba3268",
     "specification_digest": "24b12b391893d70df6d64e405431889731c95b6ee4dbf07bbe00090bbe1792ed",
-    "source_revision": "50c1d5a46d7dd1a1e9978571abe342da378cb3f9",
+    "source_revision": "ea461d5832d66c7c8b210f5d57e3dfd2ec431831",
     "target": "x86_64-unknown-linux-gnu",
     "features": [],
     "semantic_policy": "checked-cardinality-i64-bound",

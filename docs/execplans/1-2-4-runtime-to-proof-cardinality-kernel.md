@@ -782,7 +782,7 @@ C6 and the body-tier wrap rejected at the loop invariant. The Kani subject's
 five harnesses verify with every cover satisfied and unwinding assertions on,
 and the new mutation fixture deletes the zero scan and is rejected for its own
 message. `spec/evidence/EV-0002.json` is admitted at `proof`; the
-`PF01.proof@1.2.4` binding names revision `50c1d5a`.
+`PF01.proof@1.2.4` binding names revision `ea461d5`.
 
 Tolerances. Measured against `4ea2256`, excluding the ExecPlan, lockfile,
 generated report and snapshots: files 115 (budget 110, exceeded by 5), code
