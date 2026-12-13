@@ -155,4 +155,3 @@ def _ac08_over_budget(wrapper: dict, log: VerusLog) -> bool:
     if rlimits and max(rlimits) > AC08["rlimit_per_function"]:
         return True
     return _mib(wrapper.get("peak_rss_bytes")) > AC08["memory_mib"]
-

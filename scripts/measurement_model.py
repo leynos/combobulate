@@ -165,4 +165,3 @@ def _log(path: Path) -> str:
 def _mib(bytes_: int | None) -> float:
     """Convert a byte count to MiB, treating an absent observation as zero."""
     return round((bytes_ or 0) / MIB, 3)
-

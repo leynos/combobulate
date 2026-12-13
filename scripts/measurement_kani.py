@@ -252,4 +252,3 @@ def _kani_seconds(text: str, wrapper: dict) -> float:
     """Return Kani's reported verification time, else the wrapper's wall time."""
     match = KANI_TIME.search(text)
     return float(match["seconds"]) if match else float(wrapper.get("wall_seconds", 0.0))
-
