@@ -49,6 +49,12 @@ fn measure_script(workflow: &Value) -> Result<&str, String> {
         .ok_or_else(|| format!("the step {MEASURE_STEP:?} must run a script"))
 }
 
+/// Reports whether a line outside a statement carries no command.
+///
+/// Comments and blank lines between statements are prose, so they are skipped;
+/// the same text inside a continued statement is part of the command.
+fn is_skippable(line: &str) -> bool { line.is_empty() || line.starts_with('#') }
+
 /// Returns the logical lines of a shell script that run, ignoring comments.
 ///
 /// A command may continue over several physical lines with a trailing
@@ -57,7 +63,7 @@ fn executed_lines(script: &str) -> Vec<String> {
     let mut joined: Vec<String> = Vec::new();
     let mut pending = String::new();
     for line in script.lines().map(str::trim) {
-        if pending.is_empty() && (line.is_empty() || line.starts_with('#')) {
+        if pending.is_empty() && is_skippable(line) {
             continue;
         }
         let continued = line.ends_with('\\');
