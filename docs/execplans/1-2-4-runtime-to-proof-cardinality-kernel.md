@@ -241,7 +241,7 @@ OD-6).
 
 Owner authorization (2026-12-12): the total ceilings are raised to 150 files
 and 3,000 configuration lines; delivery remains one pull request (DL-15). The
-plan-method recount at head `0f87302` is files 139, code 8,978, configuration
+plan-method recount at head `5a5bc67` is files 139, code 8,975, configuration
 2,116 and documentation 537; earlier recounts are historical. Code and
 documentation remain within their original budgets, and the raised file and
 configuration ceilings are met.
@@ -808,7 +808,7 @@ OD-9 accepted the maximum-RSS estimator substitution; DL-22 accepted the DL-09
 interpretation; the total file and configuration ceilings were raised to 150
 and 3,000; the red-stage substitution was accepted; and B01/B03 stay recorded
 in the ExecPlan with the bets source at `planned-not-run`. The final recount is
-139 files, 8,978 code lines, 2,116 configuration lines and 537 documentation
+139 files, 8,975 code lines, 2,116 configuration lines and 537 documentation
 lines, within the authorized ceilings. The code findings from the last round
 were repaired before this candidate.
 
