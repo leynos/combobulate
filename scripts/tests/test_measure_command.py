@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -146,6 +148,153 @@ class TimeReportTests(unittest.TestCase):
         self.assertEqual(
             set(facts), {"peak_rss_bytes"}, "an unrelated line must not be recorded"
         )
+
+
+class CleanupTests(unittest.TestCase):
+    """A leaked process group must be a distinguishable, recorded outcome."""
+
+    def test_unconfirmed_cleanup_is_recorded_and_exits_distinctly(self) -> None:
+        """A group that will not stop must leave a record and a unique status."""
+        module = measurement()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            module.TIME = str(stand_in_time(root))
+            record_path = root / "record.json"
+            confirmed = module.terminate
+
+            def unconfirmed(process: subprocess.Popen, grace_seconds: float = 5.0) -> bool:
+                """Kill the group for hygiene, then report the confirmation lost."""
+                confirmed(process, grace_seconds)
+                return False
+
+            module.terminate = unconfirmed
+            try:
+                status = module.measure(
+                    ["/bin/sh", "-c", "sleep 30"],
+                    record=record_path,
+                    timeout=0.5,
+                    log=root / "run.log",
+                    memory_limit=None,
+                )
+            finally:
+                module.terminate = confirmed
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+        self.assertEqual(
+            status,
+            module.CLEANUP_FAILURE_STATUS,
+            "failed cleanup must not look like an ordinary verifier failure",
+        )
+        self.assertTrue(record["timed_out"], "the run reached its timeout")
+        self.assertFalse(
+            record["cleanup_confirmed"],
+            "the record must say cleanup was not confirmed",
+        )
+        self.assertGreater(
+            record["wall_seconds"], 0.0, "the available observations must survive"
+        )
+
+    def test_a_confirmed_timeout_records_its_measurements(self) -> None:
+        """A timeout that stops cleanly keeps its observations."""
+        module = measurement()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            module.TIME = str(stand_in_time(root))
+            record_path = root / "record.json"
+            module.measure(
+                ["/bin/sh", "-c", "sleep 30"],
+                record=record_path,
+                timeout=0.5,
+                log=root / "run.log",
+                memory_limit=None,
+            )
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+        self.assertTrue(record["timed_out"], "the run reached its timeout")
+        self.assertTrue(
+            record["cleanup_confirmed"],
+            "a stopped process group is confirmed cleanup",
+        )
+
+
+class TerminateTests(unittest.TestCase):
+    """The grace period bounds the whole cleanup, not only the polling."""
+
+    def test_terminate_reports_a_group_that_was_killed(self) -> None:
+        """A child in its own session is gone when terminate returns true."""
+        module = measurement()
+        process = subprocess.Popen(["/bin/sleep", "30"], start_new_session=True)
+        self.assertTrue(module.terminate(process), "the group must be confirmed gone")
+        self.assertFalse(is_running(process.pid), "the direct child must be reaped")
+
+    def test_the_grace_period_bounds_the_direct_child_wait(self) -> None:
+        """Cleanup of a killed leader must finish inside a bounded grace."""
+        module = measurement()
+        process = subprocess.Popen(["/bin/sleep", "30"], start_new_session=True)
+        started = time.monotonic()
+        try:
+            confirmed = module.terminate(process, grace_seconds=0.2)
+        finally:
+            process.kill()
+            process.wait()
+        elapsed = time.monotonic() - started
+        self.assertTrue(confirmed, "a killed leader is reaped within the grace")
+        self.assertLess(
+            elapsed, 3.0, "cleanup must finish well inside a bounded grace period"
+        )
+
+
+class LimitTests(unittest.TestCase):
+    """The address-space limit is applied in the child, or not at all."""
+
+    def test_no_limit_yields_no_hook(self) -> None:
+        """An unset limit must not install a pre-exec hook."""
+        module = measurement()
+        self.assertIsNone(module.limit_memory(None))
+
+    def test_a_limit_yields_a_hook_that_sets_the_child_limit(self) -> None:
+        """The hook must set RLIMIT_AS for the child that executes it.
+
+        The hook runs in the forked child, so it is exercised directly here
+        rather than through a subshell: calling it in this process would lower
+        the test runner's own limit.
+        """
+        module = measurement()
+        hook = module.limit_memory(8 * 1024 * 1024)
+        self.assertTrue(callable(hook), "a set limit must return a hook")
+        applied = []
+        original = module.resource.setrlimit
+
+        def record(resource_id: int, limits: tuple[int, int]) -> None:
+            """Record the request instead of applying it to this process."""
+            applied.append((resource_id, limits))
+
+        module.resource.setrlimit = record
+        try:
+            hook()
+        finally:
+            module.resource.setrlimit = original
+        self.assertEqual(
+            applied,
+            [(module.resource.RLIMIT_AS, (8 * 1024 * 1024, 8 * 1024 * 1024))],
+            "the hook must apply the limit as both soft and hard",
+        )
+
+
+class CgroupTests(unittest.TestCase):
+    """The secondary memory observation is read from the path it is given."""
+
+    def test_reading_the_peak_path_yields_bytes(self) -> None:
+        """A readable peak file is parsed as an integer byte count."""
+        module = measurement()
+        with tempfile.TemporaryDirectory() as directory:
+            peak = Path(directory) / "memory.peak"
+            peak.write_text("123456\n", encoding="utf-8")
+            self.assertEqual(module.cgroup_peak(peak), 123456)
+
+    def test_an_unreadable_peak_path_yields_none(self) -> None:
+        """No observation is reported rather than a guessed zero."""
+        module = measurement()
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertIsNone(module.cgroup_peak(Path(directory) / "absent"))
 
 
 class StartupTests(unittest.TestCase):

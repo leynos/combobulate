@@ -80,9 +80,17 @@ def write_record(
         TABLE,
         WRITER,
     ]
-    digests = {
-        str(source.relative_to(ROOT)): structural_digest(source) for source in sources
-    }
+    # A source the digest rule cannot read leaves the record describing rules
+    # nobody can re-run, so it is a failed write rather than a partial record.
+    try:
+        digests = {
+            str(source.relative_to(ROOT)): structural_digest(source)
+            for source in sources
+        }
+    except ValueError as error:
+        raise RuntimeError(
+            f"a bound source has no structural digest: {error}"
+        ) from error
     if not all(is_structural_digest(value) for value in digests.values()):
         raise RuntimeError("every bound source must carry a structural digest")
     (entry.observations / "provenance.json").write_text(

@@ -200,18 +200,25 @@ def _control_failed(log: VerusLog, name: str) -> bool:
 
 
 def _control_diagnostic(log: VerusLog, control: Control) -> bool:
-    """Return whether a postcondition diagnostic names the declared obligation.
+    """Return whether one diagnostic is both the declared failure and clause.
 
     The declared text is the clause source line, so a control that fails a
     different obligation of the same function is not the rejection the
-    manifest describes. The block's first line must also be the postcondition
-    diagnostic the plan admits: an assertion, precondition or invariant that
-    happens to mention the clause is a different failure kind and must not
-    count.
+    manifest describes. Both facts must be read from the same diagnostic
+    block: a C2 postcondition failure and a separate diagnostic that happens
+    to mention C1 are two observations, not the rejection of C1. The block
+    must also open with the postcondition diagnostic the plan admits; an
+    assertion, precondition or invariant that quotes the clause is a
+    different failure kind and must not count. A block with no source
+    location names no function, so it cannot be evidence about this control;
+    when one does carry a location, :func:`_control_failed` has already
+    established that this control was the run's only measured function, so a
+    diagnostic the run emitted belongs to it rather than to a bystander.
     """
     return any(
         error.startswith(syntax.POSTCONDITION)
         and control.expected_failure in error
+        and syntax.LOCATION.search(error) is not None
         for error in log.errors
     )
 

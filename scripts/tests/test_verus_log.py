@@ -228,6 +228,73 @@ class RuleTests(unittest.TestCase):
         )
         self.assertIn((True, REJECTED_OTHERWISE), decision.negative_controls)
 
+    def test_a_separate_diagnostic_quoting_the_clause_is_not_rejected(self) -> None:
+        """The failure kind and the clause must be read from one diagnostic.
+
+        A C2 postcondition failure and a separate diagnostic that happens to
+        quote C1 describe two observations. Counting them together would
+        report C1 as rejected when only C2 failed.
+        """
+        name = "mutant_multiply_before_zero"
+        document = json.loads((CORPUS / "manifest.json").read_text())
+        document["controls"] = [
+            dict(document["controls"][0], function=name), *document["controls"][1:]
+        ]
+        text = (CORPUS / "control-multiply_before_zero.log").read_text(
+            encoding="utf-8"
+        )
+        # Keep a located C2 failure, and leave C1 mentioned only by a
+        # diagnostic that is a different failure kind.
+        failure = (
+            "error: postcondition not satisfied\n"
+            "  --> crates/combobulate-kernel/verus/cardinality_mutants.rs:47:9\n"
+            "   |\n"
+            "47 |         c2(seq![a, b, c], limit, r),\n"
+            "   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition\n"
+        )
+        mention = (
+            "error: assertion failed\n"
+            "  --> crates/combobulate-kernel/verus/cardinality_mutants.rs:46:9\n"
+            "   |\n"
+            "46 |         c1(seq![a, b, c], limit, r),\n"
+            "   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this assertion\n"
+        )
+        log = (
+            text.split("error:", 1)[0]
+            + failure
+            + "\n"
+            + mention
+            + "\nverification results:: 0 verified, 2 errors\n"
+        )
+        decision = decide(
+            parse((CORPUS / "verified.log").read_text(encoding="utf-8")),
+            manifest_from_document(document),
+            {name: parse(log)},
+        )
+        self.assertIn(
+            (True, REJECTED_OTHERWISE),
+            decision.negative_controls,
+            "a diagnostic of a different kind must not supply the clause",
+        )
+
+    def test_a_control_diagnostic_without_a_location_is_not_rejected(self) -> None:
+        """A located diagnostic names the function it belongs to.
+
+        A postcondition failure with no source location cannot be tied to the
+        control, so it is not the rejection the manifest describes.
+        """
+        text = (
+            (CORPUS / "control-multiply_before_zero.log")
+            .read_text(encoding="utf-8")
+            .replace("  --> crates/combobulate-kernel/verus/cardinality_mutants.rs:46:9\n", "")
+        )
+        decision = decide(
+            parse((CORPUS / "verified.log").read_text(encoding="utf-8")),
+            manifest(),
+            {"mutant_multiply_before_zero": parse(text)},
+        )
+        self.assertIn((True, REJECTED_OTHERWISE), decision.negative_controls)
+
     def test_a_control_naming_a_successful_mutant_is_not_rejected(self) -> None:
         """A named mutant that did not fail is not counted as rejected."""
         name = "mutant_ignores_limit"

@@ -10,12 +10,83 @@ here.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
+import tempfile
 import unittest
 from pathlib import Path
 
 from verus_kernel_fixtures import RECORD, ROOT, SCRIPTS, load, load_driver
+
+class WriterTests(unittest.TestCase):
+    """The writer must publish what a reader re-runs, not only what it saw."""
+
+    def setUp(self) -> None:
+        """Load the table, its record writer and the pinned release per test."""
+        self.driver = load_driver()
+        self.table = load('verus_kernel_table', SCRIPTS / 'verus_kernel_table.py')
+        # The release is read from its pin rather than restated here: the
+        # toolchain record names the sites that may carry a pinned version.
+        self.version = (ROOT / 'tools/verus/VERSION').read_text().strip()
+
+    def _entry(self, observations: Path, production: Path | None = None) -> object:
+        """Return the cardinality kernel with its observations redirected.
+
+        ``production`` is overridden only by the failure case, which needs a
+        bound source the digest rule cannot read.
+        """
+        entry = next(
+            kernel
+            for kernel in self.table.KERNELS
+            if kernel.name == self.table.CARDINALITY
+        )
+        return dataclasses.replace(
+            entry,
+            observations=observations,
+            production=production or entry.production,
+        )
+
+    def test_writing_publishes_the_identity_and_bound_sources(self) -> None:
+        """A written record must carry the tuple, digests and the rule files."""
+        record = self.driver.write_record
+        with tempfile.TemporaryDirectory() as directory:
+            observations = Path(directory) / 'observations'
+            entry = self._entry(observations)
+            solver = Path(directory) / 'z3'
+            solver.write_text('solver bytes', encoding='utf-8')
+            record(entry, self.version, solver, [])
+            written = json.loads(
+                (observations / 'provenance.json').read_text(encoding='utf-8')
+            )
+        self.assertIn('identity', written, 'the record must state its identity')
+        self.assertEqual(
+            written['verus'],
+            self.version,
+            'the record must name the verifier release it ran',
+        )
+        digests = written['source_digests']
+        self.assertIn(
+            'scripts/verus_kernel.py',
+            digests,
+            'the record must bind the driver that produced the observations',
+        )
+        for digest in digests.values():
+            self.assertTrue(
+                digest.startswith('ast-sha256:'),
+                'every bound source must carry a structural digest',
+            )
+
+    def test_a_source_without_a_structural_form_is_refused(self) -> None:
+        """A bound source the digest rule cannot read must fail the write."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            solver = root / 'z3'
+            solver.write_text('solver bytes', encoding='utf-8')
+            entry = self._entry(root / 'observations', production=ROOT / 'README')
+            with self.assertRaisesRegex(RuntimeError, 'structural digest'):
+                self.driver.write_record(entry, self.version, solver, [])
+
 
 class RecordTests(unittest.TestCase):
     """Keep the committed record reproducible and free of host paths."""

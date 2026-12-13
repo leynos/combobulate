@@ -231,18 +231,11 @@ jobs:
         run: |
           set -euo pipefail
           start="$(date +%s)"
-          for harness in zero_extent_wins scalar_is_one single_extent_is_identity \
-            overflow_witnesses add_i64_into_cross_check; do
-            cargo-kani kani --only-codegen --harness "verification::${harness}" --exact --verbose \
-              > /dev/null 2>&1
-            uv run --script ../../../scripts/measure_command.py \
-              --record "../../../formal-raw/ac02-${harness}.json" \
-              --log "../../../formal-raw/ac02-${harness}.log" \
-              --timeout 30 \
-              -- cargo-kani kani --harness "verification::${harness}" --exact --verbose || true
-          done
-          end="$(date +%s)"
-          python3 - "$((end - start))" <<'PY'
+          # Record the job time on every exit path. An interrupted job still
+          # transcribes the harnesses it measured, and the per-job budget is
+          # checked against the time the job actually ran.
+          record_job_time() {
+            python3 - "$(( $(date +%s) - start ))" <<'PY'
           import json, sys
           from pathlib import Path
           path = Path('../../../formal-raw/metadata.json')
@@ -250,6 +243,33 @@ jobs:
           metadata['job_seconds'] = int(sys.argv[1])
           path.write_text(json.dumps(metadata, indent=2) + '\n')
           PY
+          }
+          trap record_job_time EXIT
+          for harness in zero_extent_wins scalar_is_one single_extent_is_identity \
+            overflow_witnesses add_i64_into_cross_check; do
+            if ! cargo-kani kani --only-codegen --harness "verification::${harness}" --exact --verbose \
+              > /dev/null 2>&1; then
+              # A failed codegen leaves nothing to measure, so this harness is
+              # recorded as failed rather than silently skipped: the record
+              # then says why it is absent instead of reading as "not run".
+              echo "harness ${harness}: codegen failed before measurement" >&2
+              exit 1
+            fi
+            status=0
+            uv run --script ../../../scripts/measure_command.py \
+              --record "../../../formal-raw/ac02-${harness}.json" \
+              --log "../../../formal-raw/ac02-${harness}.log" \
+              --timeout 30 \
+              -- cargo-kani kani --harness "verification::${harness}" --exact --verbose || status=$?
+            # 125 is the wrapper's "process group could not be confirmed
+            # stopped". Stop before the next harness: a leaked verifier would
+            # contaminate its measurement. Ordinary verification failures
+            # still continue, because the record already says what happened.
+            if [ "$status" -eq 125 ]; then
+              echo "harness ${harness}: process-group cleanup was not confirmed" >&2
+              exit 1
+            fi
+          done
       - name: Transcribe the AC-02 record
         if: always()
         run: |

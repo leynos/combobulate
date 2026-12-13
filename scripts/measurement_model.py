@@ -58,7 +58,18 @@ class Workload:
     command: str
     metric: str
     unit: str
-    samples: list[float]
+    samples: list[float | str]
+
+    def median(self) -> float | str:
+        """Return the sample median, or the one non-numeric observation.
+
+        A record can state that an observation is absent (for example, an
+        interrupted job's wall time) rather than inventing a zero. Such a
+        sample has no median, so it is carried through unchanged.
+        """
+        if all(isinstance(sample, (int, float)) for sample in self.samples):
+            return statistics.median(self.samples)
+        return self.samples[0]
 
     def record(self) -> dict:
         """Render the workload in the schema's shape, with its median."""
@@ -69,7 +80,7 @@ class Workload:
             "metric": self.metric,
             "unit": self.unit,
             "samples": self.samples,
-            "median": statistics.median(self.samples),
+            "median": self.median(),
         }
 
 
@@ -131,15 +142,17 @@ def _inventory(metadata: dict) -> list[str]:
     return sorted(required)
 
 
-def _job_seconds(metadata: dict) -> float:
-    """Return the measured job wall time, refusing an absent observation.
+def _job_seconds(metadata: dict) -> float | None:
+    """Return the measured job wall time, or ``None`` when it was not observed.
 
     A missing job time is not zero: the per-job budget would then pass without
     a measurement, which is the fail-open direction AC-02 exists to prevent.
+    The transcriber turns ``None`` into a failed record rather than aborting,
+    so an interrupted job still leaves the harness observations beside it.
     """
     value = metadata.get("job_seconds")
     if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
-        raise MeasurementInputError("AC-02 has no job time in its metadata")
+        return None
     return float(value)
 
 

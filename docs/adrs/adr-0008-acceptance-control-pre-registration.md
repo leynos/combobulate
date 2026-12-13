@@ -193,11 +193,13 @@ MiB against the unchanged 128 MiB ceiling. The control's calibration remains
 the development-host probe in `spec/calibration/verifier-probe.json`, which
 used the aggregate cgroup quantity.
 
-Owner disposition: this amendment is presented for the owner's decision. It
-changes what the hosted AC-02 record establishes, so the record is not a
-substitute for the registered aggregate metric until the owner accepts the
-estimator substitution or directs a hosted aggregate measurement. The plan
-records this as decision OD-9.
+Owner disposition: the owner accepted the estimator substitution on 2026-12-12,
+recorded in the plan as decision OD-9, with the 128 MiB threshold unchanged.
+The hosted record therefore establishes a maximum-RSS bound. The `AC-02`
+control's metric and `measurement_tool` name that estimator so the registration
+and the record cannot be read as claiming an aggregate cgroup peak. A change
+back to the aggregate metric, or any threshold change after this acceptance
+measurement, is registered as a new control identifier.
 
 What this amendment does not change: `AC-02`'s thresholds, its calibration, its
 environment, its requirement that every harness runs alone with unwinding

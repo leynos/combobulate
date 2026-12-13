@@ -112,8 +112,10 @@ _Table 2: Calibrated measurements and registered thresholds._
 
 The `AC-02` probe used `systemd-run --user`, which reports the process tree's
 aggregate peak. The hosted acceptance job substitutes GNU time's maximum
-resident set; ADR-0008's 2026-12-12 amendment records the difference and the
-plan records the owner gate OD-9.
+resident set; ADR-0008's 2026-12-12 amendment records the difference, and the
+owner accepted the substitution as OD-9 on 2026-12-12 with the 128 MiB
+threshold unchanged. The hosted record therefore establishes a maximum-RSS
+bound rather than an aggregate peak.
 
 ## Findings
 

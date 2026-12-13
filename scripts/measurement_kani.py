@@ -40,6 +40,7 @@ def ac02_record(
     a pass over the subset it happens to hold.
     """
     harnesses = sorted(raw.glob("ac02-*.json"))
+    job = _job_workload(metadata)
     if not harnesses:
         return _record(
             RecordContext(
@@ -49,14 +50,7 @@ def ac02_record(
                 metadata=metadata,
             ),
             "missing",
-            [
-                Workload(
-                    "kani-job",
-                    "Whole cargo kani invocation",
-                    "cargo-kani kani",
-                    "wall time", "s", [_job_seconds(metadata)],
-                ).record()
-            ],
+            [job],
             "No harness record was produced.",
         )
     observed = {path.stem.removeprefix("ac02-") for path in harnesses}
@@ -104,15 +98,7 @@ def ac02_record(
             metadata=metadata,
         ),
         outcome,
-        [
-            *samples,
-            Workload(
-                "kani-job",
-                "Whole cargo kani invocation over every kernel harness",
-                "cargo-kani kani (per-harness)",
-                "wall time", "s", [_job_seconds(metadata)],
-            ).record(),
-        ],
+        [*samples, job],
         conditions=(
             "GitHub-hosted runner; each harness run alone with unwinding "
             "assertions on; every named cover must be satisfied."
@@ -121,20 +107,50 @@ def ac02_record(
 
 
 
+def _job_workload(metadata: dict) -> dict:
+    """Render the whole-job wall time, or the record of an unobserved one.
+
+    An interrupted job has no measured time. That is not a pass and not a
+    silent zero: the workload says the observation is absent, and the outcome
+    is decided by :func:`_ac02_outcome` from that same absence.
+    """
+    seconds = _job_seconds(metadata)
+    if seconds is None:
+        return Workload(
+            "kani-job",
+            "Whole cargo kani invocation: no job time was recorded",
+            "cargo-kani kani (per-harness)",
+            "wall time", "s", ["not-recorded"],
+        ).record()
+    return Workload(
+        "kani-job",
+        "Whole cargo kani invocation over every kernel harness",
+        "cargo-kani kani (per-harness)",
+        "wall time", "s", [seconds],
+    ).record()
+
+
 def _ac02_outcome(metadata: dict, failures: list[str]) -> str:
     """Decide AC-02's outcome from the per-harness failures and job time.
 
     A budget overrun and a wrong verdict are different findings: the first is
     the owner's scope decision (OD-4), the second is a defect. The outcome keeps
-    them apart so a record never turns one into the other.
+    them apart so a record never turns one into the other. An unobserved job
+    time fails the record: the per-job budget cannot pass without a
+    measurement.
     """
+    if any("process group running" in failure for failure in failures):
+        return "resource-exhausted"
     if any("timed out" in failure for failure in failures):
         return "resource-exhausted"
     if any("exceeded" in failure for failure in failures):
         return "budget-exceeded"
     if failures:
         return "fail"
-    if _job_seconds(metadata) > AC02["job_seconds"]:
+    seconds = _job_seconds(metadata)
+    if seconds is None:
+        return "missing"
+    if seconds > AC02["job_seconds"]:
         return "budget-exceeded"
     return "pass"
 
@@ -157,6 +173,10 @@ def _harness_failures(
 def _harness_budget_failures(name: str, wrapper: dict, seconds: float) -> list[str]:
     """Return the AC-02 budget facts one harness record exceeds."""
     failures = []
+    if wrapper.get("cleanup_confirmed") is False:
+        # A verifier that outlived its timeout may still have been writing
+        # while this harness was measured, so no observation here is sound.
+        failures.append(f"{name} left its measured process group running")
     if wrapper.get("timed_out"):
         failures.append(f"{name} timed out")
     elif wrapper.get("exit_code") != 0:
@@ -166,6 +186,10 @@ def _harness_budget_failures(name: str, wrapper: dict, seconds: float) -> list[s
     if wrapper.get("peak_rss_bytes") is None:
         failures.append(f"{name} has no peak memory record")
     elif _mib(wrapper.get("peak_rss_bytes")) > AC02["memory_mib"]:
+        # OD-9: the registered threshold is measured against the GNU time
+        # maximum RSS estimator the owner accepted, not an aggregate cgroup
+        # peak. ADR-0008's 2026-12-12 amendment records the substitution and
+        # the record's own workload names this estimator.
         failures.append(f"{name} exceeded {AC02['memory_mib']} MiB")
     return failures
 

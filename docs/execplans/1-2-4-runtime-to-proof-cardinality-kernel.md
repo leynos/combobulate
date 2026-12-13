@@ -246,6 +246,12 @@ plan-method recount at head `5a5bc67` is files 139, code 8,975, configuration
 documentation remain within their original budgets, and the raised file and
 configuration ceilings are met.
 
+- Recount (2026-12-13): the review repairs add files and configuration, so the
+  figure above is superseded. The plan-method recount against `4ea2256` is
+  files 140, code 9,379, configuration 2,142 and documentation 557, within the
+  authorized ceilings of 150 files and 3,000 configuration lines and the
+  original code and documentation budgets.
+
 - Per-file exception (2026-12-12): `Makefile` is exempt from the 400-line
   per-file limit. It was 576 lines at the comparison base and 598 at this head;
   the Rust gate-order contract copies the single `Makefile` into a private
@@ -754,12 +760,17 @@ and report if a budget fails.
 
 - DL-20. Decision: the Kani mutation fixture's body is derived, not copied.
   `scripts/kani_mutation.py` deletes only the zero-scan pass from
-  `crates/combobulate-kernel/src/cardinality.rs`, the harness reuses the shipped
-  `overflow_witnesses` triple and message, `make kani` regenerates the body
-  and runs the fixture under a 60 s hard timeout, and the sanitized rejection
-  log is committed as one labelled observation. A test compares the committed
-  body with a fresh derivation, so a shipped-body edit cannot leave the control
-  testing stale code. Date/Author: 2026-12-12, implementer.
+  `crates/combobulate-kernel/src/cardinality.rs`, and the derived harness is
+  the shipped `overflow_witnesses` harness in full (all four of its
+  `assert_eq!` witnesses and their messages), with only the call rewritten to
+  the mutated body. Reusing the shipped harness is what makes the control show
+  that the subject's own harness detects the mutation; a re-typed single
+  assertion would test a harness nobody ships. `make kani` regenerates the body
+  and harness and runs the fixture under a 60 s hard timeout, and the sanitized
+  rejection log is committed as one labelled observation. Tests compare the
+  committed body and harness with a fresh derivation, so a shipped-body edit
+  cannot leave the control testing stale code. Date/Author: 2026-12-12,
+  implementer.
 
 - DL-21. Decision: review added T1 and the exact-limit executable witnesses to
   the positive root. `clauses_imply_outcome` proves that C2 and C4 imply
@@ -807,10 +818,11 @@ evidence and owner-disposition items. The owner decided all five on 2026-12-12:
 OD-9 accepted the maximum-RSS estimator substitution; DL-22 accepted the DL-09
 interpretation; the total file and configuration ceilings were raised to 150
 and 3,000; the red-stage substitution was accepted; and B01/B03 stay recorded
-in the ExecPlan with the bets source at `planned-not-run`. The final recount is
-139 files, 8,975 code lines, 2,116 configuration lines and 537 documentation
-lines, within the authorized ceilings. The code findings from the last round
-were repaired before this candidate.
+in the ExecPlan with the bets source at `planned-not-run`. The recount at the
+`5a5bc67` candidate was 139 files, 8,975 code lines, 2,116 configuration lines
+and 537 documentation lines, within the authorized ceilings; the review repairs
+below move it to 140 files, 9,379 code lines, 2,142 configuration lines and 557
+documentation lines, still within them.
 
 Proofs. `make verus-kernel` reports 30 verified, ten mutants rejected at C1 to
 C6 and the body-tier wrap rejected at the loop invariant. The Kani subject's
@@ -838,12 +850,40 @@ while `spec/bets.json` remains `planned-not-run`.
 Differences from the plan. Delivery is one pull request rather than two stacked
 ones (DL-15). AC-01 failed and AC-08 was registered (DL-17, DL-18), and the
 AC-02 measurement tool was amended to the hosted instrumentation (DL-19). The
-Kani mutation control was derived from the shipped body (DL-20), and review
-added T1 and the exact-limit executable witnesses (DL-21), the process-group
-timeout, per-control clause binding, AC-02 inventory, cover and unwinding
-checks, and the measurement metadata's `rust` key and relative command. The
-coverage ratchet required a cfg-selected width bound, a runtime
-outcome-comparison test and direct tests of the inert-node arms.
+Kani mutation control was derived from the shipped body and reuses the shipped
+harness whole (DL-20), and review added T1 and the exact-limit executable
+witnesses (DL-21), the process-group timeout, per-control clause binding, AC-02
+inventory, cover and unwinding checks, and the measurement metadata's `rust`
+key and relative command. The coverage ratchet required a cfg-selected width
+bound, a runtime outcome-comparison test and direct tests of the inert-node
+arms.
+
+Review repairs after the final round. The measurement wrapper now records a
+timeout whose process group could not be confirmed stopped and exits with a
+status of its own, so the AC-02 loop stops instead of measuring beside a leaked
+verifier; the loop records the job time on every exit path, including an
+interrupted run, and the transcriber records an absent job time as `missing`
+rather than aborting. A control's rejection must now be one located
+postcondition diagnostic that carries the manifest's declared clause. `AC-02`'s
+registered metric names the maximum-RSS estimator the owner accepted, and
+ADR-0008 records OD-9 as accepted. The developer guide gains the module rows,
+the `proof_dependencies` check and the `tests/evidence_gate/` and
+`tests/kernel_cardinality/` replay entries the pre-merge check asked for.
+`tests/formal_measurements_workflow.rs` now pins the loop's cleanup-failure
+stop, its continue-on-ordinary-failure rule and its EXIT-trap job time. A
+pre-merge developer-documentation finding also asked for a `src/cardinality.rs`
+row and rows for `crates/combobulate-kernel/src/cardinality.rs`; the same table
+is amended with both.
+
+Not unit-tested, by decision: the `make kani` mutation-control recipe's
+exit-status classification (0, 124/137, expected message). The recipe is a
+shell sequence that needs a Kani installation to reach any branch, so a test
+would either stub the verifier command for all three branches and so never
+exercise the real recipe, or run Kani. `make kani` itself runs the recipe in
+`formal.yml`, and a misclassification fails that job; the derivation and the
+committed harness, which decide what the control proves, are unit-tested by
+`scripts/tests/test_kani_mutation.py`. Recorded here because the pre-merge
+Testing check names this gate.
 
 ## Context and orientation
 

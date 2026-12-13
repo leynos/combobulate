@@ -758,9 +758,16 @@ review.
 | `src/error/`                                       | `Stage`, `Failure`, `ExpressionError`                         | Reporting a rejected expression; no recovery policy                 |
 | `src/polars_backend.rs`                            | Crate-private Polars module, `cfg(feature = "polars")`        | Wiring target for the pinned release; claims no capability          |
 | `crates/combobulate-kernel/src/elementwise_add.rs` | Verified I64 addition; one kernel per file                    | Called only through the facade's crate-private dispatch             |
+| `crates/combobulate-kernel/src/cardinality.rs`     | Verified bounded cardinality; one kernel per file             | Called only through the facade's `cardinality` wrapper              |
+| `src/cardinality.rs`                               | Public `combobulate::cardinality`, bounded by the I64 count   | Maps the kernel's refusal to `Failure::CountTooLarge { rank }`      |
 | `scripts/verus_kernel.py`                          | Pipeline that runs the kernel proof and its mutants           | Runs Verus; verdict rules live in its sibling module                |
 | `scripts/verus_kernel_verdicts.py`                 | Decides a proof verdict from one log                          | Reads a log and nothing else                                        |
+| `scripts/verus_kernel_table.py`                    | The kernel proof inventory and its mutant clauses             | Names kernels and the clauses their mutants must fail               |
+| `scripts/verus_kernel_body.py`                     | Derives the body-tier wrapping mutation and its root          | Builds the whole-root mutant; runs no solver                        |
+| `scripts/verus_kernel_diagnostic.py`               | Pairs an `error:` diagnostic with the `-->` location it names | Read by the rule modules; computes no verdict of its own            |
+| `scripts/verus_kernel_record.py`                   | Writes a kernel's provenance record and source digests        | Publishes the record; runs no verifier and reads no log             |
 | `scripts/verus_kernel_identity.py`                 | The DL-14 executable identity tuple                           | States what a proof record is about; reads no file                  |
+| `scripts/kernel_record.py`                         | Structural and exact digests a record is bound by             | Shared digest round trip; the only source of `ast-sha256:` values   |
 | `scripts/measure_command.py`                       | Wall, memory and timeout wrapper for one measured command     | Streams the log, confirms process-group cleanup, writes one record  |
 | `scripts/measurement_model.py`                     | Acceptance-record shapes and authoritative manifest reads     | Shared by both transcribers; no process or verifier I/O             |
 | `scripts/measurement_verus.py`                     | AC-08 transcription from the wrapper and Verus log            | Reads the record and log only                                       |
@@ -1102,20 +1109,21 @@ is inert with `merman-cli`.
 The sponsor, `leynos`, owns every governance module below; the right-hand
 column says when each is meant to shrink or go.
 
-| Module                                         | Role                                             | Retirement or hand-over                                                                                                                                                      |
-| ---------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/export_roadmap.py`                    | Canonical roadmap to JSON export and drift check | Replaced when leynos/mapsplice#144 ships a native export                                                                                                                     |
-| `scripts/generate_decisions.py`                | Decision register rendering                      | Stays                                                                                                                                                                        |
-| `scripts/check_evidence.py`                    | Command-line evidence admission                  | Stays; its Rust rule replay landed in task 1.2.4                                                                                                                             |
-| `scripts/docs_validation/contracts.py`         | Semantic contract and bet/task validation        | Stays                                                                                                                                                                        |
-| `scripts/docs_validation/decisions.py`         | Register integrity and document consistency      | Stays                                                                                                                                                                        |
-| `scripts/docs_validation/adr_naming.py`        | Canonical ADR filename and title-slug rule       | Stays                                                                                                                                                                        |
-| `scripts/docs_validation/roadmap_status.py`    | Component satisfaction and task closure          | Stays                                                                                                                                                                        |
-| `scripts/docs_validation/freeze.py`            | Base-revision freeze of accepted records         | Stays                                                                                                                                                                        |
-| `scripts/docs_validation/evidence_gate.py`     | The pure admission gate                          | Reference model; the Rust replay landed in task 1.2.4                                                                                                                        |
-| `scripts/docs_validation/contract_examples.py` | Documentation model of the semantic contracts    | Stays: design-time model and seeded-mutation check for `make design-check`; implementation conformance moved to the Rust replay (`tests/semantic_examples.rs`) in task 1.2.3 |
-| `scripts/docs_validation/grammar.py`           | Documentation model of the `comb!` corpus        | Deleted after the `trybuild` replay in task 2.3.1                                                                                                                            |
-| `scripts/docs_validation/preregistration.py`   | Acceptance-control registration and outcomes     | Stays                                                                                                                                                                        |
+| Module                                         | Role                                                                                     | Retirement or hand-over                                                                                                                                                      |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/export_roadmap.py`                    | Canonical roadmap to JSON export and drift check                                         | Replaced when leynos/mapsplice#144 ships a native export                                                                                                                     |
+| `scripts/generate_decisions.py`                | Decision register rendering                                                              | Stays                                                                                                                                                                        |
+| `scripts/check_evidence.py`                    | Command-line evidence admission                                                          | Stays; its Rust rule replay landed in task 1.2.4                                                                                                                             |
+| `scripts/docs_validation/contracts.py`         | Semantic contract and bet/task validation                                                | Stays                                                                                                                                                                        |
+| `scripts/docs_validation/decisions.py`         | Register integrity and document consistency                                              | Stays                                                                                                                                                                        |
+| `scripts/docs_validation/adr_naming.py`        | Canonical ADR filename and title-slug rule                                               | Stays                                                                                                                                                                        |
+| `scripts/docs_validation/roadmap_status.py`    | Component satisfaction and task closure                                                  | Stays                                                                                                                                                                        |
+| `scripts/docs_validation/freeze.py`            | Base-revision freeze of accepted records                                                 | Stays                                                                                                                                                                        |
+| `scripts/docs_validation/evidence_gate.py`     | The pure admission gate; replayed by `tests/evidence_gate.rs` and `tests/evidence_gate/` | Reference model; the Rust replay landed in task 1.2.4                                                                                                                        |
+| `scripts/evidence_gate_digest.py`              | Recomputed structural digests for the replay                                             | Feeds the Rust replay; computes no verdict itself                                                                                                                            |
+| `scripts/docs_validation/contract_examples.py` | Documentation model of the semantic contracts                                            | Stays: design-time model and seeded-mutation check for `make design-check`; implementation conformance moved to the Rust replay (`tests/semantic_examples.rs`) in task 1.2.3 |
+| `scripts/docs_validation/grammar.py`           | Documentation model of the `comb!` corpus                                                | Deleted after the `trybuild` replay in task 2.3.1                                                                                                                            |
+| `scripts/docs_validation/preregistration.py`   | Acceptance-control registration and outcomes                                             | Stays                                                                                                                                                                        |
 
 *Table 2: Governance modules, ownership, and retirement.*
 
@@ -1167,9 +1175,15 @@ Install `scripts/requirements.txt`, then run `make design-check`. The dedicated
 These checks cover specification links, generated reference, bet, and
 decision-register drift, roadmap export drift, decision-register integrity,
 example semantics, schemas, proof-evidence envelopes, and cost-model negative
-controls. They do not execute Kani, Verus, proposed Rust macros, or Polars
-probes. The default checker also verifies the committed validation report
-without changing it. After deliberate design or validator changes, run
+controls. `scripts/docs_validation/proof_dependencies.py` also enforces the
+dependency allowlist: the kernel closure may not name `kani`, `verus`, `vstd` or
+`z3`, the facade may not name them either, and a proof subject may depend only
+on the kernel
+([ADR-0010](adrs/adr-0010-workspace-crate-boundaries-and-build-profiles.md) and
+[ADR-0009](adrs/adr-0009-proof-first-policy-and-evidence-gate.md) record the
+decision). The checks do not execute Kani, Verus, proposed Rust macros, or
+Polars probes. The default checker also verifies the committed validation
+report without changing it. After deliberate design or validator changes, run
 `python3 scripts/check_docs.py --write`, review the report diff, then run
 `make design-check`. Failed source checks leave the existing report untouched.
 
@@ -1760,12 +1774,14 @@ that follows it, so two failures that read alike stay two failures and an
 unlocated one cannot be absorbed by a located twin.
 `scripts/verus_kernel_verdicts.py` owns those rules and reads a log and nothing
 else; `scripts/verus_kernel.py` owns the pipeline, the log capture and the
-record. Keeping the split means the deciding rules can be unit-tested against
-synthetic logs without a solver, which is what
-`scripts/tests/test_verus_kernel.py` does. The record's own reproduction is
-tested separately in `scripts/tests/test_verus_record.py`, and the loader that
-stubs the driver's module-scope imports lives in
-`scripts/tests/verus_kernel_fixtures.py`.
+record. `tests/kernel_cardinality/` replays the kernel's own cases, properties
+and const-versus-runtime agreement at the public boundary, and reuses the same
+generators the property tests draw from so a shape is never hand-copied.
+Keeping the split means the deciding rules can be unit-tested against synthetic
+logs without a solver, which is what `scripts/tests/test_verus_kernel.py` does.
+The record's own reproduction is tested separately in
+`scripts/tests/test_verus_record.py`, and the loader that stubs the driver's
+module-scope imports lives in `scripts/tests/verus_kernel_fixtures.py`.
 
 A bound source digest is only evidence while it still describes the file beside
 it, so `test_verus_record.py` recomputes every entry and fails on any that an

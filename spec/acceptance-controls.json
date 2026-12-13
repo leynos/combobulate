@@ -111,7 +111,7 @@
         "sizes": "Symbolic full-width inputs for structural harnesses without symbolic multiplication.",
         "seeds": "Not applicable.",
         "timed_region": "Per harness: CBMC verification time reported by Kani; per job: the whole cargo kani invocation.",
-        "metric": "Verification time per harness; per-job wall time; process-tree peak memory.",
+        "metric": "Verification time per harness; per-job wall time; peak resident memory of the measured process tree (maximum RSS, the estimator accepted as OD-9).",
         "unit": "seconds; MiB",
         "estimand": "Per-harness and per-job verification cost.",
         "statistic": "Single run per harness.",

@@ -64,3 +64,8 @@ TOOL_FAILURE = (
 
 # The abort summary, which counts the errors above it rather than being one.
 ABORT_SUMMARY = "error: aborting due to"
+
+# The source location a diagnostic points at: ``  --> path:line:column``.
+# A control's rejection must name a location, so the diagnostic can be tied
+# to a function rather than counted as an anonymous failure.
+LOCATION = re.compile(r"(?m)^\s+--> \S+:\d+:\d+\s*$")

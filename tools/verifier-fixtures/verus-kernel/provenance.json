@@ -33,7 +33,7 @@
     "scripts/verus_kernel_identity.py": "ast-sha256:5af957459bab849ae993eec71045184c936616c3e39e29e7f94b34343f91215c",
     "scripts/kernel_record.py": "ast-sha256:bd6ee1ad459573658928caa7797596f9e1dda1fad23c4ce4ef133aae51ef075f",
     "scripts/verus_kernel_table.py": "ast-sha256:293704a9fece03453334385d333cba24919f910937e315f12cd0d435cbeb1d90",
-    "scripts/verus_kernel_record.py": "ast-sha256:7d01eef782e64d865c318609986c328f8c73e5ee238c03ca1cac6e7fed2cd02c"
+    "scripts/verus_kernel_record.py": "ast-sha256:607c28a4126b2e6b3deb4f5611e1ea95b1b70930293961892b8c15e24aea4be8"
   },
   "observations": [
     {

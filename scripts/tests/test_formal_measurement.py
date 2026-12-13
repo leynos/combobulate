@@ -33,7 +33,14 @@ COVER_HARNESS = ("ac02-unsatisfied_cover.json", "ac02-unsatisfied_cover.log")
 
 
 def measurement(manifest: str = "harness-manifest.json"):
-    """Load the transcription script with a fixture harness manifest."""
+    """Load the transcription script with a fixture harness manifest.
+
+    The binding is installed for the test method rather than only until the
+    loader returns: the transcriber reads the manifest lazily, so a binding
+    that ended here would leave the production manifest in force for the calls
+    that matter. ``tearDownModule`` restores the original binding, on success
+    and on failure alike.
+    """
     spec = importlib.util.spec_from_file_location(
         "formal_measurement", SCRIPTS / "formal_measurement.py"
     )
@@ -41,8 +48,19 @@ def measurement(manifest: str = "harness-manifest.json"):
     sys.modules["formal_measurement"] = module
     spec.loader.exec_module(module)
     import measurement_model
+    if not hasattr(measurement, "_original"):
+        measurement._original = measurement_model.HARNESS_MANIFEST
     measurement_model.HARNESS_MANIFEST = FIXTURES / manifest
     return module
+
+
+def tearDownModule() -> None:
+    """Restore the manifest binding each test installed."""
+    original = getattr(measurement, "_original", None)
+    if original is not None:
+        import measurement_model
+
+        measurement_model.HARNESS_MANIFEST = original
 
 
 def metadata() -> dict:
@@ -225,13 +243,26 @@ class Ac02Tests(unittest.TestCase):
             with self.assertRaises(MeasurementInputError):
                 measurement().ac02_record(raw.path, data, DATE)
 
-    def test_a_missing_job_time_is_refused(self) -> None:
-        """A per-job budget without a measured job time cannot pass."""
+    def test_a_missing_job_time_is_recorded_not_refused(self) -> None:
+        """An interrupted job must still transcribe the harnesses it measured.
+
+        Aborting would lose the per-harness observations the raw directory
+        already holds, so the record says the job time is absent and cannot
+        pass the per-job budget.
+        """
         data = metadata()
         data.pop("job_seconds", None)
         with RawDirectory(*PASS_HARNESS) as raw:
-            with self.assertRaises(MeasurementInputError):
-                measurement().ac02_record(raw.path, data, DATE)
+            record = measurement().ac02_record(raw.path, data, DATE)
+        self.assertEqual(record["outcome"], "missing")
+        job = next(
+            workload for workload in record["workloads"] if workload["id"] == "kani-job"
+        )
+        self.assertEqual(
+            job["samples"],
+            ["not-recorded"],
+            "the record must say the job time was not observed, not invent a zero",
+        )
 
     def test_a_manifest_cover_absent_from_the_log_fails(self) -> None:
         """The manifest's declared cover, not the log's own, is enforced."""
@@ -291,6 +322,22 @@ class Ac02Tests(unittest.TestCase):
             over["job_seconds"] = 101
             record = measurement().ac02_record(raw.path, over, DATE)
         self.assertEqual(record["outcome"], "budget-exceeded")
+
+    def test_an_unconfirmed_cleanup_cannot_pass(self) -> None:
+        """A verifier left running contaminates the record it was measured in.
+
+        The wrapper reports ``cleanup_confirmed`` false when its process group
+        outlived the grace period. No observation from that harness is sound,
+        so the record is a resource exhaustion rather than a pass.
+        """
+        with RawDirectory(*PASS_HARNESS) as raw:
+            raw.replace(
+                "ac02-zero_extent_wins.json",
+                timed_out=True,
+                cleanup_confirmed=False,
+            )
+            record = measurement().ac02_record(raw.path, metadata(), DATE)
+        self.assertEqual(record["outcome"], "resource-exhausted")
 
     def test_an_unsuccessful_exit_status_fails(self) -> None:
         """A wrapper that exited non-zero cannot pass on its parsed blocks."""
