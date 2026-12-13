@@ -1,0 +1,6 @@
+---
+source: tests/cardinality/facade.rs
+expression: rendered
+---
+code: CountTooLarge
+a rank-2 shape has more cells than the I64 count can represent

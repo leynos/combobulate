@@ -1,0 +1,9 @@
+{
+  "description": "One harness used to test parsed block identity.",
+  "harnesses": [
+    {
+      "name": "verification::scalar_is_one",
+      "covers": []
+    }
+  ]
+}

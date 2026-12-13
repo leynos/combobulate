@@ -324,3 +324,11 @@ What changes in practice:
 The independence boundary itself, meaning why the oracle must be a separate
 crate and what makes it provably independent, is recorded in
 [ADR-0013](adr-0013-independent-reference-oracle-and-route-identity.md).
+
+2026-12-12: step 5's dependency allowlist is executable.
+`scripts/docs_validation/proof_dependencies.py` checks the kernel, the shipped
+facade and the proof subjects against the rules above and runs in
+`make design-check`. The kernel closure may not name `kani`, `verus`, `vstd` or
+`z3`; the facade may not name them as any dependency kind; and a proof subject
+may depend only on the kernel. The shipped boundary is unchanged; the check
+makes the "never in the kernel" rule fail closed rather than relying on review.

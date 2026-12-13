@@ -8,5 +8,7 @@ dtype: I64
 collect: [11, 22, 33]
 operation: identity
 route: native.sequential [combobulate_kernel::elementwise_add::add_i64_into]
+cardinality: Ok(16777216) const: Ok(16777216)
+cardinality refusal: Err("CountTooLarge")
 stage: preparation failures: ShapeAgreement
 stage: execution failures: IntegerOverflow

@@ -1,0 +1,266 @@
+name: Formal measurements
+
+# AC-08 and AC-02 are measured on the GitHub-hosted runner named in their
+# frozen environment, at a named commit. Dispatch the workflow or add the
+# `measure-formal` label to a pull request; the records are uploaded as
+# artefacts and committed after review.
+'on':
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+# The label name is part of the group, so two measurement labels on one pull
+# request queue independently. A measurement is never cancelled by a push.
+concurrency:
+  group: formal-measurements-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name || 'manual' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  measure-verus:
+    name: Measure AC-08
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'measure-formal'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@12d13f90bc3a5a1971bebad4beb09a4dfa962e91
+      - name: Install Verus and Z3
+        id: prover
+        uses: leynos/shared-actions/.github/actions/install-prover-tools@88ac795de687eda016db24983f87a25d6db49fdb
+        with:
+          tools: verus
+          runner-image: ubuntu2404
+      - name: Record the measurement environment
+        env:
+          VERUS_Z3_PATH: ${{ steps.prover.outputs.z3-path }}
+        run: |
+          set -euo pipefail
+          mkdir -p formal-raw
+          python3 - <<'PY'
+          import json, os, platform, subprocess
+          from pathlib import Path
+
+          def output(*command):
+              done = subprocess.run(command, capture_output=True, text=True, check=False)
+              return done.stdout.strip()
+
+          model = next(
+              line.split(':', 1)[1].strip()
+              for line in Path('/proc/cpuinfo').read_text().splitlines()
+              if line.startswith('model name')
+          )
+          # `lscpu -p=Core` prints comma-separated columns; the first is the
+          # core id. Only the distinct ids answer how many physical cores ran.
+          cores = len({
+              line.split(',')[0].strip()
+              for line in output('lscpu', '-p=Core').splitlines()
+              if line and not line.startswith('#')
+          })
+          version = Path('tools/verus/VERSION').read_text().strip()
+          pins = json.loads(Path('spec/toolchain-profiles.json').read_text())['pins']
+          z3 = pins['verus_z3']['value']
+          metadata = {
+              'image_os': os.environ.get('ImageOS', 'unknown'),
+              'image_version': os.environ.get('ImageVersion', 'unknown'),
+              'cpu_model': model,
+              'cores': cores,
+              'threads': os.cpu_count() or 1,
+              'kernel_major': int(platform.release().split('.')[0]),
+              'expected_verified': 30,
+              'toolchains': {
+                  'rust': next(
+                      line.split('=', 1)[1].strip().strip('"')
+                      for line in Path('rust-toolchain.toml').read_text().splitlines()
+                      if line.strip().startswith('channel')
+                  ),
+                  'codegen_backend': 'LLVM (no Rust dev build in the timed region)',
+                  'linker': 'mold 2.41.0 (repository pin)',
+                  'verus': f'{version} with Z3 {z3}',
+                  'kani': Path('tools/kani/VERSION').read_text().strip(),
+                  'python': platform.python_version(),
+              },
+          }
+          Path('formal-raw/metadata.json').write_text(
+              json.dumps(metadata, indent=2) + '\n', encoding='utf-8'
+          )
+          PY
+      - name: Measure the cardinality proof
+        env:
+          VERUS_Z3_PATH: ${{ steps.prover.outputs.z3-path }}
+        run: |
+          set -euo pipefail
+          version="$(cat tools/verus/VERSION)"
+          # The direct binary needs the Rust toolchain that Verus pins; the
+          # package-runner helper installs it, and this step does so explicitly
+          # outside the measured region. The version comes from the toolchain
+          # profile rather than `verus --version`, which itself needs the
+          # toolchain to be present.
+          rust_version="$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+          components = json.loads(
+              Path('spec/toolchain-profiles.json').read_text()
+          )['toolchains']['verus']['components']
+          print(next(c.removeprefix('Rust ') for c in components if c.startswith('Rust ')))
+          PY
+          )"
+          rustup toolchain install "$rust_version" --profile minimal
+          # Initialise the freshly installed toolchain's metadata outside the
+          # timed region. This is environment provisioning, not a proof run:
+          # the measured invocation still runs the proof exactly once.
+          rustup run "$rust_version" rustc --version
+          # AC-08's timed region is the whole direct Verus invocation,
+          # including process startup. A package-runner helper would measure a
+          # different population and cannot stand in for the pinned binary.
+          uv run --script scripts/measure_command.py \
+            --record formal-raw/ac08.json \
+            --log formal-raw/ac08.log \
+            --timeout 30 \
+            -- "./.verus/${version}/verus/verus" \
+              --crate-type=lib \
+              --edition=2024 \
+              --output-json \
+              --time-expanded \
+              crates/combobulate-kernel/verus/cardinality.rs
+      - name: Transcribe the AC-08 record
+        if: always()
+        run: |
+          set -euo pipefail
+          uv run --script scripts/formal_measurement.py \
+            --raw formal-raw --date "$(date -u +%F)" --output formal-records --write
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: formal-measurements-ac-08
+          path: |
+            formal-raw
+            formal-records
+          if-no-files-found: warn
+
+  measure-kani:
+    name: Measure AC-02
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'measure-formal'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@900f2210b1d28bbbd0bd22d17926b9e224e8f231
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@12d13f90bc3a5a1971bebad4beb09a4dfa962e91
+      - name: Install Kani
+        uses: leynos/shared-actions/.github/actions/install-prover-tools@88ac795de687eda016db24983f87a25d6db49fdb
+        with:
+          tools: kani
+          runner-image: ubuntu2404
+      - name: Record the measurement environment
+        run: |
+          set -euo pipefail
+          mkdir -p formal-raw
+          python3 - <<'PY'
+          import json, os, platform, subprocess
+          from pathlib import Path
+
+          def output(*command):
+              done = subprocess.run(command, capture_output=True, text=True, check=False)
+              return done.stdout.strip()
+
+          model = next(
+              line.split(':', 1)[1].strip()
+              for line in Path('/proc/cpuinfo').read_text().splitlines()
+              if line.startswith('model name')
+          )
+          # `lscpu -p=Core` prints comma-separated columns; the first is the
+          # core id. Only the distinct ids answer how many physical cores ran.
+          cores = len({
+              line.split(',')[0].strip()
+              for line in output('lscpu', '-p=Core').splitlines()
+              if line and not line.startswith('#')
+          })
+          pins = json.loads(Path('spec/toolchain-profiles.json').read_text())['pins']
+          harnesses = json.loads(
+              Path('tools/verifier-fixtures/kani-kernel/harness-manifest.json').read_text()
+          )['harnesses']
+          metadata = {
+              'image_os': os.environ.get('ImageOS', 'unknown'),
+              'image_version': os.environ.get('ImageVersion', 'unknown'),
+              'cpu_model': model,
+              'cores': cores,
+              'threads': os.cpu_count() or 1,
+              'kernel_major': int(platform.release().split('.')[0]),
+              'expected_harnesses': [
+                  harness['name'].removeprefix('verification::') for harness in harnesses
+              ],
+              'expected_covers': {
+                  harness['name'].removeprefix('verification::'): harness['covers']
+                  for harness in harnesses
+              },
+              'unwinding_assertions': True,
+              'toolchains': {
+                  'rust': next(
+                      line.split('=', 1)[1].strip().strip('"')
+                      for line in Path('rust-toolchain.toml').read_text().splitlines()
+                      if line.strip().startswith('channel')
+                  ),
+                  'codegen_backend': 'LLVM (no Rust dev build in the timed region)',
+                  'linker': 'mold 2.41.0 (repository pin)',
+                  'verus': f"{Path('tools/verus/VERSION').read_text().strip()} with Z3 {pins['verus_z3']['value']}",
+                  'kani': Path('tools/kani/VERSION').read_text().strip(),
+                  'python': platform.python_version(),
+              },
+          }
+          Path('formal-raw/metadata.json').write_text(
+              json.dumps(metadata, indent=2) + '\n', encoding='utf-8'
+          )
+          PY
+      - name: Measure each harness alone
+        # AC-02 measures the verification, not the reachability rebuild: codegen
+        # each selection first, outside the measured region, so the recorded
+        # process-tree peak is CBMC and the driver rather than rustc.
+        working-directory: tools/verifier-fixtures/kani-kernel
+        run: |
+          set -euo pipefail
+          start="$(date +%s)"
+          for harness in zero_extent_wins scalar_is_one single_extent_is_identity \
+            overflow_witnesses add_i64_into_cross_check; do
+            cargo-kani kani --only-codegen --harness "verification::${harness}" --exact --verbose \
+              > /dev/null 2>&1
+            uv run --script ../../../scripts/measure_command.py \
+              --record "../../../formal-raw/ac02-${harness}.json" \
+              --log "../../../formal-raw/ac02-${harness}.log" \
+              --timeout 30 \
+              -- cargo-kani kani --harness "verification::${harness}" --exact --verbose || true
+          done
+          end="$(date +%s)"
+          python3 - "$((end - start))" <<'PY'
+          import json, sys
+          from pathlib import Path
+          path = Path('../../../formal-raw/metadata.json')
+          metadata = json.loads(path.read_text())
+          metadata['job_seconds'] = int(sys.argv[1])
+          path.write_text(json.dumps(metadata, indent=2) + '\n')
+          PY
+      - name: Transcribe the AC-02 record
+        if: always()
+        run: |
+          set -euo pipefail
+          uv run --script scripts/formal_measurement.py \
+            --raw formal-raw --date "$(date -u +%F)" --output formal-records --write
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: formal-measurements-ac-02
+          path: |
+            formal-raw
+            formal-records
+          if-no-files-found: warn

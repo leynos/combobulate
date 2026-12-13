@@ -37,6 +37,10 @@ KANI ?= cargo-kani
 KANI_FLAGS ?=
 KANI_PROBE_DIR := tools/calibration/cardinality-probe
 KANI_WORKSPACE_DIR := tools/verifier-fixtures/kani-native-workspace
+KANI_KERNEL_DIR := tools/verifier-fixtures/kani-kernel
+KANI_MUTATION_DIR := tools/verifier-fixtures/kani-mutation
+# The control must be cheap enough that a hung run is a failure, not a wait.
+KANI_MUTATION_TIMEOUT ?= 60
 # The solver Verus is told to use. It matches the shared action's default
 # location, so a local `make install-verus` and a CI install agree.
 VERUS_Z3_DIR ?= $(CURDIR)/.verus/z3
@@ -53,11 +57,29 @@ install-verus: ## Install the checksum-verified Verus release and its Z3
 	$(PROVER_TOOLS) verus install --repo-root .
 	$(PROVER_TOOLS) z3 install --repo-root . --install-dir '$(VERUS_Z3_DIR)' --cache-dir '$(VERUS_Z3_DIR)-cache'
 
-# These harnesses are the cardinality probe's, not the kernel's: the kernel's
-# own harnesses arrive with task 1.2.4 and join this target then.
-kani: ## Run the cardinality probe's and native-workspace Kani harnesses on an installed Kani
+# The kernel's own harnesses live in their own proof subject, which depends on
+# the kernel by path and calls only its public functions (DL-08). The probe and
+# the native-workspace fixture stay as the calibration and target-facts subjects.
+kani: ## Run the cardinality probe's, native-workspace, kernel and mutation-control Kani harnesses
 	cd $(KANI_PROBE_DIR) && $(KANI) kani $(KANI_FLAGS)
 	cd $(KANI_WORKSPACE_DIR)/facade && $(KANI) kani $(KANI_FLAGS)
+	cd $(KANI_KERNEL_DIR) && $(KANI) kani $(KANI_FLAGS)
+	@$(UV) run --script scripts/kani_mutation.py --output $(KANI_MUTATION_DIR)/src/cardinality_mutated.rs \
+		--harness-output $(KANI_MUTATION_DIR)/src/overflow_witnesses.rs
+	@cd $(KANI_MUTATION_DIR) && \
+		out=$$(mktemp) && \
+		status=0; \
+		timeout --kill-after=5s $(KANI_MUTATION_TIMEOUT)s $(KANI) kani $(KANI_FLAGS) >"$$out" 2>&1 || status=$$?; \
+		if [ "$$status" -eq 0 ]; then \
+			cat "$$out"; echo "the Kani mutation control passed unexpectedly" >&2; rm -f "$$out"; exit 1; \
+		fi; \
+		if [ "$$status" -eq 124 ] || [ "$$status" -eq 137 ]; then \
+			cat "$$out"; echo "the Kani mutation control exceeded $(KANI_MUTATION_TIMEOUT)s" >&2; rm -f "$$out"; exit 1; \
+		fi; \
+		if ! grep -F "the zero extent wins over an overflowing prefix" "$$out" >/dev/null; then \
+			cat "$$out"; echo "the Kani mutation control failed without its own message" >&2; rm -f "$$out"; exit 1; \
+		fi; \
+		rm -f "$$out"; echo "Kani mutation control rejected as intended"
 
 # Each run's decision, by the Kani log parser, must equal the one recorded for
 # it; most of these harnesses fail on purpose, so an exit status says little.

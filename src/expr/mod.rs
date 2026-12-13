@@ -343,4 +343,4 @@ mod formatting;
 #[cfg(test)]
 mod small_stack;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

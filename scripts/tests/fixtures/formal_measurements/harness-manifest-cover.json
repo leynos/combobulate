@@ -1,0 +1,17 @@
+{
+  "description": "Two required harnesses, one with an unsatisfied cover.",
+  "harnesses": [
+    {
+      "name": "verification::zero_extent_wins",
+      "covers": [
+        "the boundary below saturation is reachable"
+      ]
+    },
+    {
+      "name": "verification::unsatisfied_cover",
+      "covers": [
+        "this deliberately impossible witness must be rejected"
+      ]
+    }
+  ]
+}

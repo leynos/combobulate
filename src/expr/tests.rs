@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use rstest::rstest;
 
-use super::{AExpr, NodeKind, OperationId, add, identity};
+use super::{AExpr, Node, NodeKind, OperationId, add, identity};
 use crate::array::Array;
 
 /// An expression over `width` values, with the buffer pointer it started from.
@@ -19,6 +19,36 @@ fn expr_and_origin(width: usize) -> (Option<*const i64>, AExpr) {
 
 /// An expression over a buffer of `width` values.
 fn expr_of(width: usize) -> AExpr { expr_and_origin(width).1 }
+
+/// The inert leaf `Drop` substitutes while it releases a node's children.
+///
+/// A live graph never exposes this node; the formatting and scheduling walks
+/// still have arms for it, and these tests exercise them directly.
+#[must_use]
+pub(crate) fn inert_expression() -> AExpr {
+    AExpr {
+        node: Arc::new(Node {
+            kind: NodeKind::Inert,
+            length: None,
+            mismatch_below: false,
+        }),
+    }
+}
+
+#[test]
+fn an_inert_node_is_named_and_renders_as_a_leaf() {
+    let inert = inert_expression();
+    assert_eq!(
+        format!("{inert:?}"),
+        "inert",
+        "the formatting walk must render the inert leaf without operands"
+    );
+    assert_eq!(
+        format!("{:?}", inert.node),
+        "Node { kind: inert, length: None, mismatch_below: false }",
+        "the node debug view must name the inert kind without descending"
+    );
+}
 
 #[rstest]
 #[case::empty(0)]

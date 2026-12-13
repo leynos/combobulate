@@ -34,6 +34,8 @@ name: Formal verification
       - 'scripts/verus_kernel_diagnostic.py'
       - 'scripts/verus_kernel_body.py'
       - 'scripts/verus_kernel_identity.py'
+      - 'scripts/verus_kernel_table.py'
+      - 'scripts/verus_kernel_record.py'
       - 'scripts/kernel_record.py'
       - 'scripts/tests/test_verus_kernel.py'
       - 'scripts/tests/test_verus_kernel_body.py'

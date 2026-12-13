@@ -13,11 +13,14 @@ for a schema-invalid record or a usage error. Exceptions come from
 `spec/exceptions.json` and current bindings from
 `spec/evidence-bindings.json`. Verifier records stay self-reported until a
 registered parser adapter supplies a digest-bound result to the gate; tool
-registration alone cannot admit them (ADR-0009). The Kani adapter is
-integrated: a record citing a committed log, its harness manifest, and that
-manifest's sources is re-derived by `docs_validation.evidence_binding`, so it
-can reach `bounded`. A record whose log, manifest, or audit the adapter cannot
-bind falls back to `self-reported` and is rejected.
+registration alone cannot admit them (ADR-0009). The Kani adapter re-derives a
+record's verdict from its committed log, its harness manifest, and that
+manifest's sources. The Verus adapter binds the record's result manifest,
+checks the record's and the manifest's digests, and re-derives the verdict from
+the manifest's positive log and negative controls. Both are integrated through
+`docs_validation.evidence_binding`, so either can reach `bounded`. A record
+whose log, manifest, or audit an adapter cannot bind falls back to
+`self-reported` and is rejected.
 """
 from __future__ import annotations
 

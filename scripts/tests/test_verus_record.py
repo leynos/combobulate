@@ -98,6 +98,7 @@ class RecordTests(unittest.TestCase):
         self.assertIn('scripts/verus_kernel.py', digests)
         self.assertIn('scripts/verus_kernel_verdicts.py', digests)
         self.assertIn('scripts/verus_kernel_diagnostic.py', digests)
+        self.assertIn('scripts/verus_kernel_table.py', digests)
 
     def test_the_record_binds_the_mutation_it_was_proved_by(self) -> None:
         """The wrap mutant is built by a module, so that module is a rule too.
@@ -186,7 +187,9 @@ class RecordTests(unittest.TestCase):
 
         self.assertEqual(
             self.identity.identity(
-                tuple_['executable']['digest'], tuple_['specification']['digest']
+                self.identity.ADD_IDENTITY,
+                tuple_['executable']['digest'],
+                tuple_['specification']['digest'],
             ),
             tuple_,
         )
@@ -218,5 +221,5 @@ class RecordTests(unittest.TestCase):
 
         self.assertEqual(candidates.count('positive'), 1)
         self.assertEqual(candidates.count('wrap'), 1)
-        for name in self.driver.MUTANTS:
+        for name in self.driver.by_name(self.driver.ADD).mutants:
             self.assertEqual(candidates.count(name), 1, name)

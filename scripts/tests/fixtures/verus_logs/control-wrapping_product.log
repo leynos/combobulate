@@ -1,0 +1,470 @@
+note: verifying root module (selected functions)
+
+error: postcondition not satisfied
+  --> crates/combobulate-kernel/verus/cardinality_mutants.rs:84:9
+   |
+84 |         c1(seq![a, b, c], limit, r),
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+95 |     if acc > limit { Err(CardinalityFailure::ExceedsLimit) } else { Ok(acc) }
+   |     ------------------------------------------------------------------------- at the end of the function body
+
+error: postcondition not satisfied
+  --> crates/combobulate-kernel/verus/cardinality_mutants.rs:85:9
+   |
+85 |         c2(seq![a, b, c], limit, r),
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+95 |     if acc > limit { Err(CardinalityFailure::ExceedsLimit) } else { Ok(acc) }
+   |     ------------------------------------------------------------------------- at the end of the function body
+
+error: postcondition not satisfied
+  --> crates/combobulate-kernel/verus/cardinality_mutants.rs:86:9
+   |
+86 |         c3(seq![a, b, c], limit, r),
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+95 |     if acc > limit { Err(CardinalityFailure::ExceedsLimit) } else { Ok(acc) }
+   |     ------------------------------------------------------------------------- at the end of the function body
+
+error: postcondition not satisfied
+  --> crates/combobulate-kernel/verus/cardinality_mutants.rs:87:9
+   |
+87 |         c4(seq![a, b, c], limit, r),
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+95 |     if acc > limit { Err(CardinalityFailure::ExceedsLimit) } else { Ok(acc) }
+   |     ------------------------------------------------------------------------- at the end of the function body
+
+error: aborting due to 4 previous errors
+
+{
+  "func-details": {
+    "vstd::array::array_len_matches_n": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::function::axiom_fn_mut_call_requires": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality_mutants::contract::c3": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::result::ResultAdditionalSpecFns::arrow_Ok_0": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%2::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality_mutants::mutant_first_extent_only": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::function::axiom_fn_mut_call_ensures": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::push": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq_lib::impl&%0::drop_last": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality_mutants::mutant_empty_zero": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_subrange_len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality_mutants::mutant_wrapping_product": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%0::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::num::impl&%11::wrapping_mul": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality_mutants::mutant_ignores_limit": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality_mutants::mutant_ignore_zero_limit": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality_mutants::contract::product": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::axiom_array_decreases_to_seq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%30::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::lemma_array_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::array_view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%14::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%16::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality_mutants::contract::c5": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_subrange_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%18::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::last": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality_mutants::mutant_saturates": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::impl&%2::spec_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%4::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_two_subranges_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_new_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::ArrayAdditionalSpecFns::spec_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::num::impl&%11::checked_mul": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality_mutants::contract::c6": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::subrange": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::axiom_array_has_resolved": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%6::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality_mutants::mutant_strict_limit": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality_mutants::contract::c2": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality_mutants::contract::c4": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_push_len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality_mutants::contract::c1": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_index_decreases": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_ext_equal_deep": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::axiom_array_ext_equal": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality_mutants::mutant_multiply_before_zero": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::View::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_empty": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_subrange_decreases": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality_mutants::mutant_zero_limit_first": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "cardinality_mutants::mutant_drops_last": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::impl&%2::spec_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_push_index_same": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_ext_equal": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::lemma_array_index_decreases": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::empty": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_push_index_different": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::wrapping::usize_specs::wrapping_mul": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::impl&%0::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::new": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::result::impl&%0::arrow_Ok_0": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_new_len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    }
+  },
+  "verification-results": {
+    "encountered-error": true,
+    "encountered-vir-error": false,
+    "verified": 0,
+    "errors": 1,
+    "is-verifying-entire-crate": false
+  },
+  "times-ms": {
+    "verus-build": {
+      "profile": "release",
+      "version": "0.2026.09.06.8dea4a2"
+    },
+    "num-threads": 1,
+    "total": 1353,
+    "estimated-cpu-time": 1353,
+    "rust": {
+      "total": 440,
+      "init-and-types": 310,
+      "trait-conflicts": 130,
+      "compile": 0
+    },
+    "verification": {
+      "total": 831,
+      "vir": {
+        "total": 581,
+        "hir": 130,
+        "import": 304,
+        "rust-to-vir": 80
+      }
+    },
+    "total-verify": 227,
+    "total-verify-module-times": [
+      {
+        "module": "",
+        "time": 227
+      }
+    ],
+    "air": {
+      "total": 164,
+      "module-times": [
+        {
+          "module": "",
+          "time": 164
+        }
+      ]
+    },
+    "smt": {
+      "total": 19,
+      "smt-init": 1,
+      "rlimit-init": 138,
+      "smt-init-module-times": [
+        {
+          "module": "",
+          "time": 1,
+          "time-micros": 1189,
+          "rlimit": 138
+        }
+      ],
+      "smt-run": 18,
+      "rlimit-run": 15149,
+      "smt-run-module-times": [
+        {
+          "module": "",
+          "time": 18,
+          "time-micros": 18685,
+          "rlimit": 15149,
+          "function-breakdown": [
+            {
+              "function": "cardinality_mutants::mutant_first_extent_only",
+              "mode:": "exec",
+              "time": 0,
+              "time-micros": 0,
+              "rlimit": 0,
+              "success": true
+            },
+            {
+              "function": "cardinality_mutants::mutant_drops_last",
+              "mode:": "exec",
+              "time": 0,
+              "time-micros": 0,
+              "rlimit": 0,
+              "success": true
+            },
+            {
+              "function": "cardinality_mutants::mutant_strict_limit",
+              "mode:": "exec",
+              "time": 0,
+              "time-micros": 0,
+              "rlimit": 0,
+              "success": true
+            },
+            {
+              "function": "cardinality_mutants::mutant_ignores_limit",
+              "mode:": "exec",
+              "time": 0,
+              "time-micros": 0,
+              "rlimit": 0,
+              "success": true
+            },
+            {
+              "function": "cardinality_mutants::mutant_saturates",
+              "mode:": "exec",
+              "time": 0,
+              "time-micros": 0,
+              "rlimit": 0,
+              "success": true
+            },
+            {
+              "function": "cardinality_mutants::mutant_ignore_zero_limit",
+              "mode:": "exec",
+              "time": 0,
+              "time-micros": 0,
+              "rlimit": 0,
+              "success": true
+            },
+            {
+              "function": "cardinality_mutants::mutant_multiply_before_zero",
+              "mode:": "exec",
+              "time": 0,
+              "time-micros": 0,
+              "rlimit": 0,
+              "success": true
+            },
+            {
+              "function": "cardinality_mutants::mutant_empty_zero",
+              "mode:": "exec",
+              "time": 0,
+              "time-micros": 0,
+              "rlimit": 0,
+              "success": true
+            },
+            {
+              "function": "cardinality_mutants::mutant_wrapping_product",
+              "mode:": "exec",
+              "time": 18,
+              "time-micros": 18685,
+              "rlimit": 15149,
+              "success": false
+            },
+            {
+              "function": "cardinality_mutants::mutant_zero_limit_first",
+              "mode:": "exec",
+              "time": 0,
+              "time-micros": 0,
+              "rlimit": 0,
+              "success": true
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "verus": {
+    "profile": "release",
+    "version": "0.2026.09.06.8dea4a2",
+    "platform": {
+      "os": "linux",
+      "arch": "x86_64"
+    },
+    "toolchain": "1.98.0-x86_64-unknown-linux-gnu (overridden by environment variable RUSTUP_TOOLCHAIN)",
+    "commit": "8dea4a2196ebf99449fe2f141a2fb30acae3f17c"
+  }
+}
+Verus proofs failed (exit 1).
+Binary: .verus/0.2026.09.06.8dea4a2/verus/verus
+Proof file: crates/combobulate-kernel/verus/cardinality_mutants.rs
+Toolchain: 1.98.0-x86_64-unknown-linux-gnu

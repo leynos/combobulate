@@ -1,0 +1,17 @@
+[package]
+name = "kani-kernel"
+version = "0.1.0"
+edition = "2024"
+license = "ISC"
+publish = false
+
+# Its own workspace, outside the root one, so `make kani` verifies the shipped
+# kernel through a proof subject without adding the `kani` crate to the
+# kernel's dependency closure (ADR-0010, DL-08).
+[workspace]
+
+[dependencies]
+combobulate-kernel = { path = "../../../crates/combobulate-kernel", version = "0.1.0" }
+
+[lints.rust]
+unexpected_cfgs = { level = "deny", check-cfg = ["cfg(kani)"] }

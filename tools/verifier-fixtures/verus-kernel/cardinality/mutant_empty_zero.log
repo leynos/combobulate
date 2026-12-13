@@ -1,0 +1,36 @@
+verification results:: 0 verified, 1 errors (partial verification with `--verify-*`)
+note: verifying root module (selected functions)
+
+error: postcondition not satisfied
+   --> <repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs:178:9
+    |
+178 |         c2(Seq::<usize>::empty(), limit, r),
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+185 |     Ok(0)
+    |     ----- at the end of the function body
+
+error: postcondition not satisfied
+   --> <repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs:180:9
+    |
+180 |         c4(Seq::<usize>::empty(), limit, r),
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+185 |     Ok(0)
+    |     ----- at the end of the function body
+
+error: postcondition not satisfied
+   --> <repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs:182:9
+    |
+182 |         c6(Seq::<usize>::empty(), limit, r),
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition
+...
+185 |     Ok(0)
+    |     ----- at the end of the function body
+
+error: aborting due to 3 previous errors
+
+Verus proofs failed (exit 1).
+Binary: <repo>/.verus/0.2026.09.06.8dea4a2/verus/verus
+Proof file: <repo>/crates/combobulate-kernel/verus/cardinality_mutants.rs
+Toolchain: 1.98.0-x86_64-unknown-linux-gnu

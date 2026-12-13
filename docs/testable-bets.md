@@ -8,7 +8,7 @@ register records how the proposed mechanisms can be falsified.
 `spec/bets.json` is the machine-readable master. Each bet names a positive
 witness, a deliberate defect, a falsifier and a response. Categorical
 correctness criteria apply now; performance, proof-runtime and build-cost
-thresholds are pre-registered as controls `AC-01` to `AC-07` in
+thresholds are pre-registered as controls `AC-01` to `AC-08` in
 `spec/acceptance-controls.json` before any acceptance measurement. No benchmark
 result or verification success is implied by a completed design document.
 

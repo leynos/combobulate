@@ -87,7 +87,7 @@ class RegistrationCheck(unittest.TestCase):
         """Require an unreadable registration to fail rather than pass silently."""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            self._copy_minimum(root, ['verus'])
+            self._copy_minimum(root, ['proptest'])
             with self.assertRaisesRegex(AssertionError, 'no committed corpus'):
                 check_log_parser_registration(ValidationContext(root))
 

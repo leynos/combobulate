@@ -31,10 +31,11 @@ from .context import ValidationContext, require
 
 REGISTRY = 'spec/evidence-reason-codes.json'
 CORPUS = 'scripts/tests/fixtures/kani_logs'
+VERUS_CORPUS = 'scripts/tests/fixtures/verus_logs'
 # The corpus family each registered name is proved by. A name with no family
 # has no committed evidence this checker can read, which is a registration it
 # cannot confirm rather than a corpus that happens to be elsewhere.
-CORPORA = {'kani': CORPUS}
+CORPORA = {'kani': CORPUS, 'verus': VERUS_CORPUS}
 # Outcomes VO-13 requires. The undetermined class is a disjunction because two
 # tools may report "could not decide" differently, and the requirement is that
 # the parser distinguishes it from both success and disproof.
