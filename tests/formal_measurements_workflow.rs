@@ -93,7 +93,10 @@ fn the_kani_loop_stops_when_cleanup_is_unconfirmed() -> Result<(), String> {
                  {CLEANUP_FAILURE_STATUS}"
             )
         })?;
-    if !lines[guard..].iter().any(|line| line.starts_with("exit 1")) {
+    let after_guard = lines
+        .get(guard..)
+        .ok_or("the guard line must be inside the script")?;
+    if !after_guard.iter().any(|line| line.starts_with("exit 1")) {
         return Err(
             "an unconfirmed cleanup must exit the step rather than measure the next harness"
                 .to_owned(),
@@ -109,14 +112,13 @@ fn an_ordinary_failure_does_not_stop_the_loop() -> Result<(), String> {
         .map_err(|error| format!("formal-measurements.yml must parse: {error}"))?;
     let script = measure_script(&workflow)?;
     let lines = executed_lines(script);
-    let invocation = lines
+    let measured = lines
         .iter()
-        .find(|line| line.contains("measure_command.py"));
-    let invocation = invocation.ok_or("the loop must invoke the measurement wrapper")?;
-    if !invocation.ends_with("|| status=$?") {
+        .find(|line| line.contains("measure_command.py"))
+        .ok_or("the loop must invoke the measurement wrapper")?;
+    if !measured.ends_with("|| status=$?") {
         return Err(format!(
-            "the measured call must capture its status without aborting the step, got \
-             {invocation:?}"
+            "the measured call must capture its status without aborting the step, got {measured:?}"
         ));
     }
     Ok(())
