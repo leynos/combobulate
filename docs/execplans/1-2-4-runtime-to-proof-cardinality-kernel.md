@@ -875,15 +875,18 @@ pre-merge developer-documentation finding also asked for a `src/cardinality.rs`
 row and rows for `crates/combobulate-kernel/src/cardinality.rs`; the same table
 is amended with both.
 
-Not unit-tested, by decision: the `make kani` mutation-control recipe's
-exit-status classification (0, 124/137, expected message). The recipe is a
-shell sequence that needs a Kani installation to reach any branch, so a test
-would either stub the verifier command for all three branches and so never
-exercise the real recipe, or run Kani. `make kani` itself runs the recipe in
-`formal.yml`, and a misclassification fails that job; the derivation and the
-committed harness, which decide what the control proves, are unit-tested by
-`scripts/tests/test_kani_mutation.py`. Recorded here because the pre-merge
-Testing check names this gate.
+Execution-boundary tests. The `make kani` mutation-control recipe and the AC-02
+measurement loop are now exercised by running them, not by reading their shell
+text. `tests/kani_mutation_control.rs` runs the real recipe with `KANI` and
+`UV` replaced by substitutes and every fixture directory redirected to scratch,
+and requires each branch to decide correctly: an unintended success fails, the
+intended rejection passes with its own message, a failure for another reason
+fails, and both timeout statuses (124 and 137) fail as budget overruns.
+`tests/formal_measurements_loop.rs` runs the workflow step's own script with
+`cargo-kani`, `uv` and `python3` substituted, and requires a clean job to
+measure all five harnesses, an ordinary failure to continue, a 125 to stop
+before the next harness, and a codegen failure to exit while the EXIT trap
+still records the job time. Neither test invokes Kani or writes a tracked file.
 
 ## Context and orientation
 

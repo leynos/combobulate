@@ -32,6 +32,7 @@ from __future__ import annotations
 import json
 import os
 import resource
+import shutil
 import signal
 import subprocess
 import sys
@@ -105,6 +106,18 @@ def cgroup_peak(path: Path = CGROUP_PEAK) -> int | None:
         return None
 
 
+def resolve_time() -> str | None:
+    """Return the timing tool to run, or ``None`` when it is not installed.
+
+    ``TIME`` is module-scoped so a test can substitute a stand-in. An absolute
+    path is used when it exists, whether or not it is executable on the host,
+    so a deliberately absent tool is refused here rather than at the spawn.
+    """
+    if os.path.isabs(TIME) and os.path.exists(TIME):
+        return TIME
+    return shutil.which(TIME)
+
+
 def limit_memory(limit_bytes: int | None):
     """Return a pre-exec hook applying an address-space limit, or None."""
     if limit_bytes is None:
@@ -150,7 +163,7 @@ def terminate(process: subprocess.Popen, grace_seconds: float = 5.0) -> bool:
     return False
 
 
-def run(request: RunRequest) -> dict:
+def run(request: RunRequest, *, time_command: str | None = None) -> dict:
     """Run ``request.command`` and write the record, even when it is killed.
 
     A timeout whose process group cannot be confirmed stopped still writes its
@@ -165,10 +178,13 @@ def run(request: RunRequest) -> dict:
         When the command cannot be started; the error is recorded before it is
         re-raised so a missing tool is not mistaken for a failed run.
     """
+    # ``time_command`` is a parameter rather than a default bound here, so a
+    # caller that substitutes the tool after import is honoured.
+    time_command = time_command or resolve_time()
     time_path = request.record_path.with_suffix(".time")
     time_path.parent.mkdir(parents=True, exist_ok=True)
     request.log_path.parent.mkdir(parents=True, exist_ok=True)
-    argv = [TIME, "-v", "-o", str(time_path), *request.command]
+    argv = [time_command, "-v", "-o", str(time_path), *request.command]
     started = time.monotonic()
     timed_out = False
     cleanup_confirmed = True
@@ -250,6 +266,20 @@ def measure(
     the next workload beside a leaked one.
     """
     log_path = log or record.with_suffix(".log")
+    # The wrapper starts `time`, not the command. A launch failure therefore
+    # means the timing tool is missing, while a command that cannot start is
+    # `time` reporting status 127. Both have to leave a readable record.
+    # ``TIME`` is module-scoped so a test can substitute a stand-in tool. An
+    # absolute path is used as given when it exists, whether or not it is
+    # executable, so a deliberately absent tool is refused here.
+    installed = resolve_time()
+    if installed is None:
+        failure = startup_failure(
+            command, log_path, memory_limit, FileNotFoundError(TIME)
+        )
+        record.write_text(json.dumps(failure, indent=2) + "\n", encoding="utf-8")
+        print(f"could not start {TIME!r}: it is not installed", file=sys.stderr)
+        return 127
     try:
         result = run(
             RunRequest(
@@ -258,12 +288,13 @@ def measure(
                 log_path=log_path,
                 timeout_seconds=timeout,
                 memory_limit_bytes=memory_limit,
-            )
+            ),
+            time_command=installed,
         )
     except OSError as error:
         failure = startup_failure(command, log_path, memory_limit, error)
         record.write_text(json.dumps(failure, indent=2) + "\n", encoding="utf-8")
-        print(f"could not start {command[0]!r}: {error}", file=sys.stderr)
+        print(f"could not start {installed!r}: {error}", file=sys.stderr)
         return 127
     print(json.dumps(result, indent=2))
     if not result["cleanup_confirmed"]:

@@ -35,10 +35,20 @@ def measurement():
     return module
 
 
-def stand_in_time(directory: Path) -> Path:
-    """Write a tiny stand-in for ``/usr/bin/time`` that execs its command."""
+def stand_in_time(directory: Path, report: str = "") -> Path:
+    """Write a tiny stand-in for ``/usr/bin/time`` that execs its command.
+
+    ``report`` is written to the ``-o`` path before the command runs, so a
+    test can exercise the parser without depending on GNU time being installed.
+    """
     path = directory / "time"
-    path.write_text("#!/bin/sh\nshift 3\nexec \"$@\"\n", encoding="utf-8")
+    lines = ["#!/bin/sh"]
+    if report:
+        payload = directory / "time.report"
+        payload.write_text(report, encoding="utf-8")
+        lines.append('cat "' + str(payload) + '" > "$3"')
+    lines.extend(['shift 3', 'exec "$@"'])
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     path.chmod(0o755)
     return path
 
@@ -300,30 +310,59 @@ class CgroupTests(unittest.TestCase):
 class StartupTests(unittest.TestCase):
     """A command that cannot start leaves a record the transcription can read."""
 
-    def test_a_start_failure_records_the_shape_ac02_reads(self) -> None:
-        """The failure record must carry the wall and exit facts, not only an error."""
+    def test_a_missing_time_tool_records_the_shape_ac02_reads(self) -> None:
+        """Without the timing tool the record must still carry the facts AC-02 reads.
+
+        The wrapper launches ``time``, not the command, so an absent tool is a
+        launch failure; the record must say so with the shape the transcriber
+        reads rather than inventing a measurement.
+        """
         module = measurement()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             module.TIME = str(root / "missing-time")
             record_path = root / "record.json"
-            with self.assertRaises(SystemExit) as raised:
-                module.app(
-                    [
-                        "--record",
-                        str(record_path),
-                        "--timeout",
-                        "5",
-                        "--",
-                        "/bin/true",
-                    ]
-                )
+            status = module.measure(
+                ["/bin/true"],
+                record=record_path,
+                timeout=5,
+                log=root / "run.log",
+                memory_limit=None,
+            )
             record = json.loads(record_path.read_text(encoding="utf-8"))
-        self.assertEqual(raised.exception.code, 127, "a start failure must exit 127")
+        self.assertEqual(status, 127, "a start failure must exit 127")
         self.assertEqual(record["exit_code"], 127, "the record must carry the status")
         self.assertEqual(record["wall_seconds"], 0.0, "no time was observed")
         self.assertIsNone(record["peak_rss_bytes"], "no memory was observed")
         self.assertFalse(record["timed_out"], "a start failure is not a timeout")
+        self.assertIn("error", record, "the launch failure must be recorded")
+
+    def test_a_command_that_cannot_start_is_measured_not_a_launch_failure(self) -> None:
+        """A missing command is `time` reporting 127, not a missing tool.
+
+        ``time`` starts, so the wrapper has observations: a wall time and the
+        report's exit status. The record must not take the launch-failure shape,
+        whose zero wall time would read as "never ran".
+        """
+        module = measurement()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            module.TIME = str(stand_in_time(root, report="\tExit status: 127\n"))
+            record_path = root / "record.json"
+            status = module.measure(
+                ["/bin/definitely-not-a-command"],
+                record=record_path,
+                timeout=5,
+                log=root / "run.log",
+                memory_limit=None,
+            )
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+        self.assertEqual(status, 127, "the child's status must be returned")
+        self.assertNotIn("error", record, "the tool did start; this is a measurement")
+        self.assertEqual(record["exit_code"], 127, "the report's status is recorded")
+        self.assertGreater(
+            record["wall_seconds"], 0.0, "a started run has a measured wall time"
+        )
 
 
 if __name__ == "__main__":

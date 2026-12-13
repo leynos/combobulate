@@ -169,4 +169,41 @@ def _metadata(root: Path, manifest: str) -> dict:
         raise AssertionError(
             f"cargo metadata failed for {manifest}: {completed.output.strip()}"
         )
-    return json.loads(completed.output)
+    # Cargo writes its JSON document to standard output and any warning or
+    # progress line to standard error. The captured result interleaves them, so
+    # the document is decoded from the first JSON object rather than assuming
+    # the stream starts at byte zero.
+    return _json_document(completed.output, manifest)
+
+
+def _json_document(output: str, manifest: str) -> dict:
+    """Decode the JSON object in ``output``, ignoring surrounding text.
+
+    Cargo's progress and warnings are written to standard error and the capture
+    concatenates both streams, so a warning may precede the object. A document
+    that cannot be found is a failed check, not an empty dependency set.
+
+    Raises
+    ------
+    AssertionError
+        When ``output`` carries no JSON object.
+
+    Examples
+    --------
+    A leading warning does not hide the document::
+
+        >>> _json_document('warning: x\n{"packages": []}', 'Cargo.toml')
+        {'packages': []}
+    """
+    decoder = json.JSONDecoder()
+    start = output.find("{")
+    while start != -1:
+        try:
+            document, _ = decoder.raw_decode(output[start:])
+        except json.JSONDecodeError:
+            start = output.find("{", start + 1)
+            continue
+        if isinstance(document, dict):
+            return document
+        start = output.find("{", start + 1)
+    raise AssertionError(f"cargo metadata for {manifest} returned no JSON document")

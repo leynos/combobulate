@@ -20,6 +20,7 @@ if str(SCRIPTS) not in sys.path:
 from docs_validation.context import ValidationContext  # noqa: E402
 from docs_validation.proof_dependencies import (  # noqa: E402
     Dependency,
+    _json_document,
     check_proof_dependencies,
     problems,
 )
@@ -60,6 +61,26 @@ class ProblemsTests(unittest.TestCase):
                     problems([Dependency(name, "normal")], (), []),
                     f"{name} must be refused in the kernel's closure",
                 )
+
+
+class MetadataDecodingTests(unittest.TestCase):
+    """Cargo's warnings must not hide or fake the metadata document."""
+
+    def test_a_leading_warning_does_not_hide_the_document(self) -> None:
+        """The captured streams interleave, so the object is found, not assumed."""
+        document = _json_document(
+            'warning: unused manifest key\n{"packages": [{"name": "x"}]}', "Cargo.toml"
+        )
+        self.assertEqual(
+            [package["name"] for package in document["packages"]],
+            ["x"],
+            "the document after a warning must be decoded in full",
+        )
+
+    def test_output_without_a_document_is_refused(self) -> None:
+        """No document is a failed check, not an empty dependency set."""
+        with self.assertRaisesRegex(AssertionError, "no JSON document"):
+            _json_document("error: could not read manifest", "Cargo.toml")
 
 
 class ComposedCheckTests(unittest.TestCase):
