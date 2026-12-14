@@ -236,7 +236,7 @@ def _canonical_driver(root: Path, driver: str) -> str:
     ``resolve_repository_path`` walks the components in order and refuses a
     symlink or an escape, so a caller's spelling cannot borrow the root's
     prefix or alias a real file through a link. Only after that check is the
-    spelling normalized: ``native_separators`` folds a Windows separator, and
+    spelling normalized: ``native_relative`` folds a Windows separator, and
     ``normpath`` collapses ``.`` and ``..`` so two spellings of one file share
     one key. A POSIX backslash is left alone, because there it is part of the
     name rather than a separator.

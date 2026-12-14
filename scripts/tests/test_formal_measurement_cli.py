@@ -24,7 +24,6 @@ from formal_measurement_fixtures import (
     ManifestBinding,
     RawDirectory,
     measurement,
-    metadata,
 )
 
 SCRIPTS = Path(__file__).resolve().parents[1]
