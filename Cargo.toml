@@ -12,8 +12,6 @@ resolver = "3"
 [workspace.package]
 edition = "2024"
 repository = "https://github.com/leynos/combobulate"
-homepage = "https://github.com/leynos/combobulate"
-
 [package]
 name = "combobulate"
 version = "0.1.0"
@@ -24,7 +22,6 @@ license = "ISC"
 # sponsor approves release: decision D05, docs/adrs/adr-0004-licence-and-publication.md.
 publish = false
 repository.workspace = true
-homepage.workspace = true
 readme = "README.md"
 keywords = ["arrays", "algebra", "polars", "verification"]
 categories = ["mathematics", "data-structures"]

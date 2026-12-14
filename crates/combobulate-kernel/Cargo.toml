@@ -6,8 +6,6 @@ description = "Target facts and allocation-free primitives for Combobulate"
 license = "ISC"
 publish = false
 repository.workspace = true
-homepage.workspace = true
-
 [dependencies]
 
 [lints]
