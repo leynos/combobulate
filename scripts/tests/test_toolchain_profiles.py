@@ -154,6 +154,20 @@ class SourcedPins(ScratchTree):
         ref.write_text(text.replace(original, 'f' * 40), encoding='utf-8')
         self.assert_fails('prover_tools_ref')
 
+    def test_a_workflow_naming_another_prover_tools_ref_is_caught(self):
+        """A workflow pin the record does not list is a drift the sweep catches.
+
+        The workflows pass `prover-tools-sha` explicitly, so the record lists
+        each as a site. A workflow left on an older revision names a value the
+        record does not list, and the sweep must fail rather than let CI keep
+        the stale installer.
+        """
+        workflow = self.root / '.github/workflows/formal.yml'
+        text = workflow.read_text(encoding='utf-8')
+        original = record_at(self.root)['pins']['prover_tools_ref']['value']
+        workflow.write_text(text.replace(original, 'e' * 40), encoding='utf-8')
+        self.assert_fails('cites a site that does not contain')
+
     def test_polars_requirement_drift_is_caught(self):
         """Change the facade's Polars requirement alone and require the disagreement."""
         manifest = (self.root / 'Cargo.toml').read_text(encoding='utf-8')

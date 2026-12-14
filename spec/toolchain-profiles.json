@@ -55,7 +55,9 @@
         "scripts/tests/test_preregistration.py",
         "scripts/tests/test_toolchain_profiles.py",
         "scripts/tests/test_validation_report.py",
-        "spec/measurements/ac-04-profile-build-budgets-2026-11-11.json"
+        "spec/measurements/ac-04-profile-build-budgets-2026-11-11.json",
+        "spec/calibration/verus-hosted-direct.json",
+        "spec/measurements/ac-08-verus-2026-12-12.json"
       ]
     },
     "repository_rustc_commit": {
@@ -81,7 +83,11 @@
         "spec/measurements/ac-04-profile-build-budgets-2026-11-09.json",
         "spec/measurements/ac-04-profile-build-budgets-2026-11-11.json",
         "tools/kani/VERSION",
-        "tools/verifier-fixtures/kani-corpus/kani-list.json"
+        "tools/verifier-fixtures/kani-corpus/kani-list.json",
+        "spec/measurements/ac-01-verus-2026-12-12.json",
+        "spec/measurements/ac-02-kani-2026-12-12.json",
+        "spec/calibration/verus-hosted-direct.json",
+        "spec/measurements/ac-08-verus-2026-12-12.json"
       ]
     },
     "kani_cbmc": {
@@ -115,7 +121,13 @@
         "spec/measurements/ac-04-profile-build-budgets-2026-11-11.json",
         "scripts/tests/test_preregistration.py",
         "scripts/tests/test_preregistration_measurements.py",
-        "scripts/tests/test_validation_report.py"
+        "scripts/tests/test_validation_report.py",
+        "scripts/docs_validation/verus_log/syntax.py",
+        "spec/measurements/ac-01-verus-2026-12-12.json",
+        "spec/measurements/ac-02-kani-2026-12-12.json",
+        "spec/calibration/verus-hosted-direct.json",
+        "spec/measurements/ac-08-verus-2026-12-12.json",
+        "spec/evidence/EV-0002.json"
       ]
     },
     "verus_rust": {
@@ -138,7 +150,13 @@
         "spec/measurements/ac-04-profile-build-budgets-2026-11-11.json",
         "scripts/tests/test_preregistration.py",
         "scripts/tests/test_preregistration_measurements.py",
-        "scripts/tests/test_validation_report.py"
+        "scripts/tests/test_validation_report.py",
+        "scripts/tests/test_verus_evidence_binding.py",
+        "spec/measurements/ac-01-verus-2026-12-12.json",
+        "spec/measurements/ac-02-kani-2026-12-12.json",
+        "spec/calibration/verus-hosted-direct.json",
+        "spec/measurements/ac-08-verus-2026-12-12.json",
+        "spec/evidence/EV-0002.json"
       ]
     },
     "verus_vstd": {
@@ -171,9 +189,12 @@
       ]
     },
     "prover_tools_ref": {
-      "value": "592558f7183b554fc749696246984c5d7300d029",
+      "value": "0576ff63a35f702c727a9db9598b4bddb9926434",
       "sites": [
-        "tools/rust-prover-tools/REF"
+        "tools/rust-prover-tools/REF",
+        ".github/workflows/formal.yml",
+        ".github/workflows/formal-measurements.yml",
+        ".github/workflows/profile-measurements.yml"
       ]
     }
   },
@@ -338,7 +359,7 @@
       "verified": true
     },
     {
-      "tool": "rust-prover-tools at 592558f7183b554fc749696246984c5d7300d029",
+      "tool": "rust-prover-tools at 0576ff63a35f702c727a9db9598b4bddb9926434",
       "role": "Installs and version-checks Kani, Verus and Z3 through one pinned interface, directly or through the shared install-prover-tools action.",
       "trust_basis": "Pinned by commit in tools/rust-prover-tools/REF and fetched by uv from the pinned Git source; the commit is the check.",
       "verified": true

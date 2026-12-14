@@ -3,20 +3,23 @@
 //! The `comb!` notation is not implemented yet, but this release carries the
 //! minimal ordinary application path: materialized [`Array`] values, deferred
 //! [`AExpr`] handles, and the [`identity`] and [`add`] operations that a first
-//! consumer can apply to I64 vectors. The workspace also publishes its build
-//! profiles, a `#![no_std]` kernel that owns target facts and the verified
-//! addition, a procedural-macro crate waiting for the notation, and an
-//! optional Polars backend.
+//! consumer can apply to I64 vectors. It also publishes [`cardinality`], the
+//! checked cell count of a shape. The workspace also publishes its build
+//! profiles, a `#![no_std]` kernel that owns target facts, the verified
+//! addition and the verified cardinality, a procedural-macro crate waiting for
+//! the notation, and an optional Polars backend.
 
 #![forbid(unsafe_code)]
 
 mod array;
+mod cardinality;
 mod error;
 mod expr;
 mod plan;
 mod profile;
 
 pub use array::{Array, Dtype};
+pub use cardinality::cardinality;
 pub use error::{ExpressionError, Failure, Stage};
 pub use expr::{AExpr, Binary, OperationId, Unary, add, identity};
 pub use plan::{ExecutorId, KernelId, NativeExecutor, PreparedPlan, Route};

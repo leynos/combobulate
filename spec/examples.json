@@ -1172,6 +1172,18 @@
         ]
       ],
       "expected_error": "ShapeAgreement"
+    },
+    {
+      "id": "EX96",
+      "contract": "SC-08",
+      "operation": "batch_axis",
+      "cell": "DVec3",
+      "shape": [
+        9223372036854775808,
+        2
+      ],
+      "axis": 0,
+      "expected_error": "CountTooLarge"
     }
   ],
   "semantic_changes_from_0_1": "none"

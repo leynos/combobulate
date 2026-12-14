@@ -1,0 +1,11 @@
+{
+  "description": "A required harness whose declared cover the fixture log does not reach.",
+  "harnesses": [
+    {
+      "name": "verification::zero_extent_wins",
+      "covers": [
+        "a cover no run reached"
+      ]
+    }
+  ]
+}

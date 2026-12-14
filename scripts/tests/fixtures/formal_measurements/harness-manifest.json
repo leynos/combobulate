@@ -1,0 +1,11 @@
+{
+  "description": "The one-harness fixture inventory the AC-02 transcription tests use.",
+  "harnesses": [
+    {
+      "name": "verification::zero_extent_wins",
+      "covers": [
+        "the boundary below saturation is reachable"
+      ]
+    }
+  ]
+}

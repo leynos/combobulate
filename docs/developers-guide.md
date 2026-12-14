@@ -744,27 +744,41 @@ dependencies of the root package and are not on the facade's path.
 independence rules, so a new edge fails a test rather than being noticed at
 review.
 
-| Path                                               | Role                                                         | Re-use boundary                                                     |
-| -------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------- |
-| `crates/combobulate-kernel/`                       | `#![no_std]` without `alloc`; owns `TargetFacts`             | Target facts only; see the first policy below                       |
-| `crates/combobulate-macros/`                       | `proc-macro` crate; exports nothing until task 2.3.1         | Expansion boundary only; must not build `TargetFacts`               |
-| `crates/combobulate-test-macros/`                  | Test-only attributes that suppress macro-expansion lints     | Test code only; not re-exported and never a shipped dependency      |
-| `crates/combobulate-reference/`                    | Test-only independent evaluator of the semantic contracts    | Dev-dependency of the root package only; never a shipped dependency |
-| `src/lib.rs`                                       | Facade crate root                                            | Re-exports behind features; owns nothing below the facade           |
-| `src/profile.rs`                                   | `BuildProfile`                                               | Reports features and target facts only                              |
-| `src/array.rs`                                     | `Array`, `Dtype`, and shared I64 storage                     | Values and their construction; no operation knowledge               |
-| `src/expr/`                                        | `AExpr`, `Unary`, `Binary`, `OperationId`, `identity`, `add` | Graphs and their static facts; runs no kernel                       |
-| `src/plan/`                                        | `NativeExecutor`, `PreparedPlan`, the schedule walk          | Prepared execution; the only caller of the kernel dispatch          |
-| `src/error/`                                       | `Stage`, `Failure`, `ExpressionError`                        | Reporting a rejected expression; no recovery policy                 |
-| `src/polars_backend.rs`                            | Crate-private Polars module, `cfg(feature = "polars")`       | Wiring target for the pinned release; claims no capability          |
-| `crates/combobulate-kernel/src/elementwise_add.rs` | Verified I64 addition; one kernel per file                   | Called only through the facade's crate-private dispatch             |
-| `scripts/verus_kernel.py`                          | Pipeline that runs the kernel proof and its mutants          | Runs Verus; verdict rules live in its sibling module                |
-| `scripts/verus_kernel_verdicts.py`                 | Decides a proof verdict from one log                         | Reads a log and nothing else                                        |
-| `scripts/verus_kernel_identity.py`                 | The DL-14 executable identity tuple                          | States what a proof record is about; reads no file                  |
-| `scripts/docs_validation/trust_audit/`             | Trusted-item scanner behind the evidence gate                | The gate and the design check only                                  |
-| `scripts/docs_validation/kani_log/`                | Kani log parser behind the evidence gate                     | The gate's I/O shell only; the decision function is pure            |
-| `scripts/docs_validation/toolchain_profiles.py`    | Pin checker for `spec/toolchain-profiles.json`               | Derives pins; other checks read the record instead of the pin       |
-| `scripts/docs_validation/candidate_deferral.py`    | Guard against a tick outrunning a deferred candidate         | Reads the roadmap export and D07's dispositions only                |
+| Path                                               | Role                                                          | Re-use boundary                                                     |
+| -------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `crates/combobulate-kernel/`                       | `#![no_std]` without `alloc`; owns `TargetFacts`              | Target facts only; see the first policy below                       |
+| `crates/combobulate-macros/`                       | `proc-macro` crate; exports nothing until task 2.3.1          | Expansion boundary only; must not build `TargetFacts`               |
+| `crates/combobulate-test-macros/`                  | Test-only attributes that suppress macro-expansion lints      | Test code only; not re-exported and never a shipped dependency      |
+| `crates/combobulate-reference/`                    | Test-only independent evaluator of the semantic contracts     | Dev-dependency of the root package only; never a shipped dependency |
+| `src/lib.rs`                                       | Facade crate root                                             | Re-exports behind features; owns nothing below the facade           |
+| `src/profile.rs`                                   | `BuildProfile`                                                | Reports features and target facts only                              |
+| `src/array.rs`                                     | `Array`, `Dtype`, and shared I64 storage                      | Values and their construction; no operation knowledge               |
+| `src/expr/`                                        | `AExpr`, `Unary`, `Binary`, `OperationId`, `identity`, `add`  | Graphs and their static facts; runs no kernel                       |
+| `src/plan/`                                        | `NativeExecutor`, `PreparedPlan`, the schedule walk           | Prepared execution; the only caller of the kernel dispatch          |
+| `src/error/`                                       | `Stage`, `Failure`, `ExpressionError`                         | Reporting a rejected expression; no recovery policy                 |
+| `src/polars_backend.rs`                            | Crate-private Polars module, `cfg(feature = "polars")`        | Wiring target for the pinned release; claims no capability          |
+| `crates/combobulate-kernel/src/elementwise_add.rs` | Verified I64 addition; one kernel per file                    | Called only through the facade's crate-private dispatch             |
+| `crates/combobulate-kernel/src/cardinality.rs`     | Verified bounded cardinality; one kernel per file             | Called only through the facade's `cardinality` wrapper              |
+| `src/cardinality.rs`                               | Public `combobulate::cardinality`, bounded by the I64 count   | Maps the kernel's refusal to `Failure::CountTooLarge { rank }`      |
+| `scripts/verus_kernel.py`                          | Pipeline that runs the kernel proof and its mutants           | Runs Verus; verdict rules live in its sibling module                |
+| `scripts/verus_kernel_verdicts.py`                 | Decides a proof verdict from one log                          | Reads a log and nothing else                                        |
+| `scripts/verus_kernel_table.py`                    | The kernel proof inventory and its mutant clauses             | Names kernels and the clauses their mutants must fail               |
+| `scripts/verus_kernel_body.py`                     | Derives the body-tier wrapping mutation and its root          | Builds the whole-root mutant; runs no solver                        |
+| `scripts/verus_kernel_diagnostic.py`               | Pairs an `error:` diagnostic with the `-->` location it names | Read by the rule modules; computes no verdict of its own            |
+| `scripts/verus_kernel_record.py`                   | Writes a kernel's provenance record and source digests        | Publishes the record; runs no verifier and reads no log             |
+| `scripts/verus_kernel_identity.py`                 | The DL-14 executable identity tuple                           | States what a proof record is about; reads no file                  |
+| `scripts/kernel_record.py`                         | Structural and exact digests a record is bound by             | Shared digest round trip; the only source of `ast-sha256:` values   |
+| `scripts/measure_command.py`                       | Wall, memory and timeout wrapper for one measured command     | Streams the log, confirms process-group cleanup, writes one record  |
+| `scripts/measurement_model.py`                     | Acceptance-record shapes and authoritative manifest reads     | Shared by both transcribers; no process or verifier I/O             |
+| `scripts/measurement_verus.py`                     | AC-08 transcription from the wrapper and Verus log            | Reads the record and log only                                       |
+| `scripts/measurement_kani.py`                      | AC-02 transcription from the wrapper, Kani logs and manifest  | Reads the records, logs and manifest only                           |
+| `scripts/formal_measurement.py`                    | CLI that validates and writes both acceptance records         | Orchestrates the transcribers; performs no measurement              |
+| `scripts/kani_mutation.py`                         | Derives the Kani mutation body and shipped harness            | Writes the fixture's generated files only                           |
+| `scripts/docs_validation/trust_audit/`             | Trusted-item scanner behind the evidence gate                 | The gate and the design check only                                  |
+| `scripts/docs_validation/kani_log/`                | Kani log parser behind the evidence gate                      | The gate's I/O shell only; the decision function is pure            |
+| `scripts/docs_validation/verus_log/`               | Verus log and result-manifest parser behind the evidence gate | The gate's I/O shell only; the decision function is pure            |
+| `scripts/docs_validation/toolchain_profiles.py`    | Pin checker for `spec/toolchain-profiles.json`                | Derives pins; other checks read the record instead of the pin       |
+| `scripts/docs_validation/candidate_deferral.py`    | Guard against a tick outrunning a deferred candidate          | Reads the roadmap export and D07's dispositions only                |
 
 *Table 1: Workspace modules, roles, and re-use boundaries.*
 
@@ -815,16 +829,25 @@ lives only in a review comment is not a boundary.
 - `toolchain_profiles` validates pins. Other checks read pins from
   `spec/toolchain-profiles.json` rather than duplicating them, so a pin bump
   edits one record and the sites it names, not every consumer.
-- `elementwise_add` is reached only through the facade's single crate-private
-  dispatch function. No other module calls the kernel, and the kernel does not
-  reach back: its only input is the borrowed slices the dispatch supplies, so
-  the facade's storage, error and plan types never appear in a kernel
-  signature. Each new kernel gets its own file, its own `verus_spec`, its own
-  contract file, its own mutant root and its own `verus_kernel.py` entry rather
-  than joining a shared multi-operation proof, because a proof root that
-  verified two bodies at once would leave a reader unable to tell which body a
-  rejection belonged to. Reusing `elementwise_add` for a second operation is
-  therefore not a re-use of the kernel but a second kernel.
+- `elementwise_add` is reached only through the facade's crate-private dispatch
+  function. No other module calls the kernel, and the kernel does not reach
+  back: its only input is the borrowed slices the dispatch supplies, so the
+  facade's storage, error and plan types never appear in a kernel signature.
+- `cardinality` is the second shipped kernel and is reached only by the facade's
+  `cardinality` query, which is its one call site. `checked_cardinality_within`
+  is the only place in the shipped crates where extents are multiplied; later
+  shape, reshape, view and cost code calls it, or `checked_cardinality`, rather
+  than opening its own product, and a new bound is a new `limit` argument
+  rather than a new body. The query is not a `PreparedPlan` operation: it gains
+  no `KernelId` or `Route`, and its failure carries no `Stage`.
+- The rule is one call site **per kernel**, not one for the whole crate. Each
+  kernel gets its own file, its own `verus_spec`, its own contract file, its
+  own mutant root, its own body-tier mutation, its own record directory and its
+  own `verus_kernel_table.py` entry rather than joining a shared
+  multi-operation proof, because a proof root that verified two bodies at once
+  would leave a reader unable to tell which body a rejection belonged to.
+  Reusing a kernel for a second operation is therefore not a re-use of the
+  kernel but a second kernel.
 
 ## Spelling policy
 
@@ -1086,20 +1109,21 @@ is inert with `merman-cli`.
 The sponsor, `leynos`, owns every governance module below; the right-hand
 column says when each is meant to shrink or go.
 
-| Module                                         | Role                                             | Retirement or hand-over                                                                                                                                                      |
-| ---------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/export_roadmap.py`                    | Canonical roadmap to JSON export and drift check | Replaced when leynos/mapsplice#144 ships a native export                                                                                                                     |
-| `scripts/generate_decisions.py`                | Decision register rendering                      | Stays                                                                                                                                                                        |
-| `scripts/check_evidence.py`                    | Command-line evidence admission                  | Stays; Rust replay of its rules in task 1.2.4                                                                                                                                |
-| `scripts/docs_validation/contracts.py`         | Semantic contract and bet/task validation        | Stays                                                                                                                                                                        |
-| `scripts/docs_validation/decisions.py`         | Register integrity and document consistency      | Stays                                                                                                                                                                        |
-| `scripts/docs_validation/adr_naming.py`        | Canonical ADR filename and title-slug rule       | Stays                                                                                                                                                                        |
-| `scripts/docs_validation/roadmap_status.py`    | Component satisfaction and task closure          | Stays                                                                                                                                                                        |
-| `scripts/docs_validation/freeze.py`            | Base-revision freeze of accepted records         | Stays                                                                                                                                                                        |
-| `scripts/docs_validation/evidence_gate.py`     | The pure admission gate                          | Reference model until the Rust replay in task 1.2.4                                                                                                                          |
-| `scripts/docs_validation/contract_examples.py` | Documentation model of the semantic contracts    | Stays: design-time model and seeded-mutation check for `make design-check`; implementation conformance moved to the Rust replay (`tests/semantic_examples.rs`) in task 1.2.3 |
-| `scripts/docs_validation/grammar.py`           | Documentation model of the `comb!` corpus        | Deleted after the `trybuild` replay in task 2.3.1                                                                                                                            |
-| `scripts/docs_validation/preregistration.py`   | Acceptance-control registration and outcomes     | Stays                                                                                                                                                                        |
+| Module                                         | Role                                                                                     | Retirement or hand-over                                                                                                                                                      |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/export_roadmap.py`                    | Canonical roadmap to JSON export and drift check                                         | Replaced when leynos/mapsplice#144 ships a native export                                                                                                                     |
+| `scripts/generate_decisions.py`                | Decision register rendering                                                              | Stays                                                                                                                                                                        |
+| `scripts/check_evidence.py`                    | Command-line evidence admission                                                          | Stays; its Rust rule replay landed in task 1.2.4                                                                                                                             |
+| `scripts/docs_validation/contracts.py`         | Semantic contract and bet/task validation                                                | Stays                                                                                                                                                                        |
+| `scripts/docs_validation/decisions.py`         | Register integrity and document consistency                                              | Stays                                                                                                                                                                        |
+| `scripts/docs_validation/adr_naming.py`        | Canonical ADR filename and title-slug rule                                               | Stays                                                                                                                                                                        |
+| `scripts/docs_validation/roadmap_status.py`    | Component satisfaction and task closure                                                  | Stays                                                                                                                                                                        |
+| `scripts/docs_validation/freeze.py`            | Base-revision freeze of accepted records                                                 | Stays                                                                                                                                                                        |
+| `scripts/docs_validation/evidence_gate.py`     | The pure admission gate; replayed by `tests/evidence_gate.rs` and `tests/evidence_gate/` | Reference model; the Rust replay landed in task 1.2.4                                                                                                                        |
+| `scripts/evidence_gate_digest.py`              | Recomputed structural digests for the replay                                             | Feeds the Rust replay; computes no verdict itself                                                                                                                            |
+| `scripts/docs_validation/contract_examples.py` | Documentation model of the semantic contracts                                            | Stays: design-time model and seeded-mutation check for `make design-check`; implementation conformance moved to the Rust replay (`tests/semantic_examples.rs`) in task 1.2.3 |
+| `scripts/docs_validation/grammar.py`           | Documentation model of the `comb!` corpus                                                | Deleted after the `trybuild` replay in task 2.3.1                                                                                                                            |
+| `scripts/docs_validation/preregistration.py`   | Acceptance-control registration and outcomes                                             | Stays                                                                                                                                                                        |
 
 *Table 2: Governance modules, ownership, and retirement.*
 
@@ -1151,9 +1175,15 @@ Install `scripts/requirements.txt`, then run `make design-check`. The dedicated
 These checks cover specification links, generated reference, bet, and
 decision-register drift, roadmap export drift, decision-register integrity,
 example semantics, schemas, proof-evidence envelopes, and cost-model negative
-controls. They do not execute Kani, Verus, proposed Rust macros, or Polars
-probes. The default checker also verifies the committed validation report
-without changing it. After deliberate design or validator changes, run
+controls. `scripts/docs_validation/proof_dependencies.py` also enforces the
+dependency allowlist: the kernel closure may not name `kani`, `verus`, `vstd` or
+`z3`, the facade may not name them either, and a proof subject may depend only
+on the kernel
+([ADR-0010](adrs/adr-0010-workspace-crate-boundaries-and-build-profiles.md) and
+[ADR-0009](adrs/adr-0009-proof-first-policy-and-evidence-gate.md) record the
+decision). The checks do not execute Kani, Verus, proposed Rust macros, or
+Polars probes. The default checker also verifies the committed validation
+report without changing it. After deliberate design or validator changes, run
 `python3 scripts/check_docs.py --write`, review the report diff, then run
 `make design-check`. Failed source checks leave the existing report untouched.
 
@@ -1279,11 +1309,11 @@ Proof evidence for a record-sourced component goes in `spec/evidence/` as a
 schema version 2 record; run `scripts/check_evidence.py --as-of <date>` on it
 before committing, and see
 [evidence and decision records](evidence-and-decision-records.md) for the
-fields, levels, reason codes, and log-parser obligations. `kani` is registered
-and has an adapter, so a Kani record citing a committed log, its harness
-manifest, and that manifest's sources is decided from those artefacts. A
-verifier with no registered adapter, such as Verus, remains self-reported and
-cannot satisfy a `proof` or `bounded` component.
+fields, levels, reason codes, and log-parser obligations. Both `kani` and
+`verus` are registered and have adapters, so a record for either tool that
+cites the artefacts its adapter reads is decided from those artefacts rather
+than from the record's own fields. A verifier with no registered adapter
+remains self-reported and cannot satisfy a `proof` or `bounded` component.
 
 ### Compose the evidence-admission boundary
 
@@ -1293,25 +1323,28 @@ and verified adapter results. The evidence-record and CLI adapters validate
 each record against the schema and assemble this context. A parser adapter may
 provide `VerifiedLogResult` only after reading the cited log, validating its
 digest, and deriving the admission-relevant facts. Tool registration alone is
-insufficient. The CLI has one verifier adapter, `evidence_binding`: it reads a
-Kani record's committed log, its harness manifest, and that manifest's sources,
-binds them, and passes a `VerifiedLogResult` and `VerifiedTrustAudit` into the
-gate. The manifest's `sources` list must bind the `Cargo.toml` of every crate
-that owns one of those sources, because the trust scan reads it to decide
-whether the crate's literals are code; `audit_bound_tree` refuses a source
-whose owning manifest is absent from the bound set rather than reading it from
-the working tree. Both values carry the manifest identity as well as the log's,
-because a verdict is decided against a manifest: a result is matched to a
-record only when the tool, the log path and digest, and the manifest path and
-digest all agree, so two records citing one capture against different manifests
-are two verdicts and neither can answer for the other. A record whose log,
-manifest, or audit it cannot bind falls back to `self-reported` and is
-rejected; Verus has no adapter yet and is always self-reported.
-`abstract_record(record, context)` maps a schema-valid record to the ten-field
-model; `admit` applies the pure MS-0 to MS-2 rules and returns an admission
-level with reason codes. Neither function reads files, the clock, the
-environment, or the network. Add producers at the adapter boundary and pass
-explicit inputs into the gate.
+insufficient. The CLI's binding module, `evidence_binding`, has one adapter per
+registered tool. The Kani adapter reads a record's committed log, its harness
+manifest, and that manifest's sources, binds them, and passes a
+`VerifiedLogResult` and `VerifiedTrustAudit` into the gate. The Verus adapter
+reads the record's single result manifest, checks the record's and the
+manifest's digests against Git-tracked files, parses the manifest's positive
+log and each negative-control log, and decides the verdict from the manifest's
+witness list and negative-control requirements. The manifest's `sources` list
+must bind the `Cargo.toml` of every crate that owns one of those sources,
+because the trust scan reads it to decide whether the crate's literals are code;
+`audit_bound_tree` refuses a source whose owning manifest is absent from the
+bound set rather than reading it from the working tree. Both values carry the
+manifest identity as well as the log's, because a verdict is decided against a
+manifest: a result is matched to a record only when the tool, the log path and
+digest, and the manifest path and digest all agree, so two records citing one
+capture against different manifests are two verdicts and neither can answer for
+the other. A record whose log, manifest, or audit an adapter cannot bind falls
+back to `self-reported` and is rejected. `abstract_record(record, context)`
+maps a schema-valid record to the ten-field model; `admit` applies the pure
+MS-0 to MS-2 rules and returns an admission level with reason codes. Neither
+function reads files, the clock, the environment, or the network. Add producers
+at the adapter boundary and pass explicit inputs into the gate.
 
 The `scripts/check_docs.py` composition root resolves the checked-out source
 revision through the Git adapter and places it in
@@ -1530,17 +1563,21 @@ one redundant.
 ## Formal verification
 
 The proofs fall in two groups. The calibration probes and fixtures came first;
-the kernel's own proof is `make verus-kernel`, and its Kani harnesses arrive
-with task 1.2.4 and join `make kani` then. What runs, and where:
+the kernel's own proofs are `make verus-kernel` and the proof subject in
+`tools/verifier-fixtures/kani-kernel`, which `make kani` runs. What runs, and
+where:
 
-| Proof                                                          | Target              | What it must show                                               |
-| -------------------------------------------------------------- | ------------------- | --------------------------------------------------------------- |
-| `tools/calibration/cardinality-probe` (2 Kani harnesses)       | `make kani`         | Both verify                                                     |
-| `tools/verifier-fixtures/kani-native-workspace` (1 harness)    | `make kani`         | The facade's target-facts harness verifies, cover satisfied     |
-| `tools/verifier-fixtures/kani-corpus` (9 mixed Kani harnesses) | `make kani-corpus`  | Each run decides as `kani_logs/expected.json` records           |
-| `tools/calibration/cardinality-probe/verus/cardinality.rs`     | `make verus`        | 8 functions verified, 0 errors                                  |
-| `tools/verifier-fixtures/verus-wiring-probe` (4 Verus wirings) | `make verus`        | Macro, attributes and single-root qualify; companion is refused |
-| `crates/combobulate-kernel/verus/elementwise_add.rs`           | `make verus-kernel` | 20 verified, 0 errors; five mutants and `wrap` rejected         |
+| Proof                                                          | Target              | What it must show                                                   |
+| -------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------- |
+| `tools/calibration/cardinality-probe` (2 Kani harnesses)       | `make kani`         | Both verify                                                         |
+| `tools/verifier-fixtures/kani-native-workspace` (1 harness)    | `make kani`         | The facade's target-facts harness verifies, cover satisfied         |
+| `tools/verifier-fixtures/kani-corpus` (9 mixed Kani harnesses) | `make kani-corpus`  | Each run decides as `kani_logs/expected.json` records               |
+| `tools/verifier-fixtures/kani-kernel` (5 harnesses)            | `make kani`         | Structural, boundary and add cross-check harnesses verify           |
+| `tools/verifier-fixtures/kani-mutation` (1 control harness)    | `make kani`         | The derived zero-scan deletion fails the shipped triple within 60 s |
+| `tools/calibration/cardinality-probe/verus/cardinality.rs`     | `make verus`        | 8 functions verified, 0 errors                                      |
+| `tools/verifier-fixtures/verus-wiring-probe` (4 Verus wirings) | `make verus`        | Macro, attributes and single-root qualify; companion is refused     |
+| `crates/combobulate-kernel/verus/elementwise_add.rs`           | `make verus-kernel` | 20 verified, 0 errors; five mutants and `wrap` rejected             |
+| `crates/combobulate-kernel/verus/cardinality.rs`               | `make verus-kernel` | 30 verified, 0 errors; ten mutants and `wrap` rejected              |
 
 `.github/workflows/formal.yml` runs all of them on a pull request that touches
 them and weekly. The ordinary commit gates do not install or execute a
@@ -1562,14 +1599,56 @@ output, which is worth knowing before installing the verifier in each one.
 `.verus/` is Git-ignored and listed in the Markdown lint ignores, so a local
 installation cannot enter a commit, a Markdown scan, or a spelling scan.
 
+### Hosted acceptance measurements
+
+`.github/workflows/formal-measurements.yml` measures the hosted controls. It
+runs on `workflow_dispatch` or when a pull request carries the `measure-formal`
+label. Its two jobs are independent:
+
+- **Measure AC-08** installs the pinned Verus and Z3, installs Verus's Rust
+  1.98.0 toolchain outside the timed region, and runs the pinned binary
+  directly on `crates/combobulate-kernel/verus/cardinality.rs`. The wrapper
+  writes `formal-raw/ac08.json` and `ac08.log`; the transcription writes
+  `formal-records/ac-08-verus-<date>.json`; the artefact is
+  `formal-measurements-ac-08`.
+- **Measure AC-02** runs each harness alone with `cargo-kani kani`, selecting
+  it with `--harness verification::<name> --exact --verbose`; it writes one
+  `ac02-<name>.json` and log per harness and records the subject's harness
+  inventory, declared covers and unwinding requirement in `metadata.json`; the
+  artefact is `formal-measurements-ac-02`. Per-harness peak memory is GNU time's
+  `Maximum resident set size` for the process it waited on, recorded beside
+  the cgroup `memory.peak`. Those are different quantities: the registered
+  ceiling is decided against the maximum-RSS estimator, which the owner
+  accepted as OD-9, and the record does not claim an aggregate process-tree
+  peak. ADR-0008's 2026-12-12 amendment records the substitution and why the
+  hosted job uses that tool.
+
+`scripts/formal_measurement.py` validates each record against
+`spec/measurement-record.schema.json` and decides the outcome against the
+frozen thresholds. Both transcription steps run with `if: always()`, so a
+timed-out run still leaves a record. A record may only claim the registered
+runner class it observed: the transcription refuses metadata whose observed
+thread count is not 4, rather than rendering the fixed class constants for a
+machine the run did not measure. When the timing tool never started, the
+wrapper's record carries the launch error and the transcription records an
+absent sample and a failed outcome instead of publishing a zero-second run or
+raising on the missing log. Committed acceptance records live in
+`spec/measurements/`; calibration records, including
+`spec/calibration/verus-hosted-direct.json` for AC-08, live in
+`spec/calibration/`. AC-01 is retained as the historical control and AC-08 is
+the current budget for the direct Verus invocation.
+
 ### Bumping a verifier pin
 
-A prover-tools change edits `tools/rust-prover-tools/REF` and the
-`prover_tools_ref` pin in `spec/toolchain-profiles.json`. The Makefile reads
-the revision from `REF` for the local targets; the workflows pass no revision,
-so the shared `install-prover-tools` action's default (the estate revision)
-applies and a Dependabot bump of that action moves CI. Keep the two in step
-when the estate revision moves.
+A prover-tools change edits `tools/rust-prover-tools/REF`, the
+`prover_tools_ref` pin in `spec/toolchain-profiles.json`, and the
+`prover-tools-sha` input of every `install-prover-tools` step in
+`.github/workflows/`. The Makefile reads the revision from `REF` for the local
+targets; each workflow step now passes the same revision explicitly, because
+the action's default is the estate revision and can lag a fix this repository
+needs (the 2026-12-14 Kani re-pin is one). Passing the input also means a
+Dependabot bump of the action no longer moves the installer on its own: change
+the input in the same commit as `REF`. Keep all three in step.
 
 The Kani and Verus `VERSION` files each hold one release, and
 `tools/verus/SHA256SUMS` holds one `sha256sum` row whose archive name is
@@ -1610,17 +1689,23 @@ before Kani selects the one it bundles.
 
 Kani harness inventory (all subjects are deliberately separate fixture bodies):
 
-| Harness                  | Inputs and bounds                                   | Observation                                |
-| ------------------------ | --------------------------------------------------- | ------------------------------------------ |
-| `verified`               | Every `u8`                                          | Saturation property and a reachable cover  |
-| `counterexample`         | Every `u8`                                          | Deliberately false upper bound             |
-| `unsatisfied_cover`      | Every `u8`                                          | Passing assertion with an impossible cover |
-| `multiplication_timeout` | Two `u128` values restricted to `2..=u64::MAX`; 5 s | Solver timeout                             |
-| `insufficient_unwind`    | Count `0..=4`; unwind 2                             | Failed unwinding check                     |
-| `vacuous_assumption`     | Contradictory assumption                            | Unsatisfied witness                        |
-| `unsupported`            | Empty inline assembly                               | Unsupported operation                      |
-| `expected_panic`         | No symbolic inputs                                  | Expected-panic output semantics            |
-| `seeded_wrapping_mutant` | Every `u8`                                          | Failed wrapping arithmetic mutant          |
+| Harness                          | Inputs and bounds                                                       | Observation                                                           |
+| -------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `verified`                       | Every `u8`                                                              | Saturation property and a reachable cover                             |
+| `counterexample`                 | Every `u8`                                                              | Deliberately false upper bound                                        |
+| `unsatisfied_cover`              | Every `u8`                                                              | Passing assertion with an impossible cover                            |
+| `multiplication_timeout`         | Two `u128` values restricted to `2..=u64::MAX`; 5 s                     | Solver timeout                                                        |
+| `insufficient_unwind`            | Count `0..=4`; unwind 2                                                 | Failed unwinding check                                                |
+| `vacuous_assumption`             | Contradictory assumption                                                | Unsatisfied witness                                                   |
+| `unsupported`                    | Empty inline assembly                                                   | Unsupported operation                                                 |
+| `expected_panic`                 | No symbolic inputs                                                      | Expected-panic output semantics                                       |
+| `seeded_wrapping_mutant`         | Every `u8`                                                              | Failed wrapping arithmetic mutant                                     |
+| `zero_extent_wins`               | Three symbolic `usize` extents, symbolic zero index and limit; unwind 4 | Zero wins; covers per position, neighbour at `usize::MAX`, zero limit |
+| `scalar_is_one`                  | Empty slice, symbolic limit; unwind 1                                   | The scalar rule and both arms covered                                 |
+| `single_extent_is_identity`      | One symbolic extent and limit; unwind 2                                 | Identity within the limit; four covers                                |
+| `overflow_witnesses`             | Concrete pairs and one triple at the target width; unwind 4             | Refusals, the exact accepted value, zero-wins                         |
+| `add_i64_into_cross_check`       | Two symbolic `i64` operands; unwind 3                                   | OD-7 `checked_add` cross-check, failure writes nothing                |
+| `zero_scan_deletion_is_rejected` | Concrete `[usize::MAX, usize::MAX, 0]` triple; unwind 4                 | The copied body has no zero scan; must fail with its own message      |
 
 Run definitions are in `harnesses.json`, and the committed logs of the same
 runs sit in `scripts/tests/fixtures/kani_logs/` with the command and exit
@@ -1644,14 +1729,17 @@ adopt; the request is <https://github.com/leynos/rust-prover-tools/issues/250>.
 
 ## Product Verus proofs
 
-`make verus-kernel` is the first proof about shipped product code rather than
-about a probe fixture. It verifies `add_i64_into` in
-`crates/combobulate-kernel/src/elementwise_add.rs` against SC-12 and rejects
-the seeded mutants that would otherwise pass for a proof. The proofs are ADR
-evidence for a claim this repository makes about its own kernel, and they are
-committed as observations rather than admitted as evidence: DL-1 hands
-admission to `PF05.proof@2.3.5`, which re-runs the roots instead of adopting
-these logs.
+`make verus-kernel` proves shipped product code rather than a probe fixture. It
+verifies two kernels: `add_i64_into` in
+`crates/combobulate-kernel/src/elementwise_add.rs` against SC-12, and
+`checked_cardinality_within`/`checked_cardinality` in
+`crates/combobulate-kernel/src/cardinality.rs` against clauses C1 to C6 of the
+cardinality contract. Each proof also rejects the seeded mutants that would
+otherwise pass for a proof. The proofs are ADR evidence for claims this
+repository makes about its own kernels. The add kernel's observations are
+committed for `PF05.proof@2.3.5`, which re-runs the roots rather than adopting
+these logs; the cardinality observations are the development artefact behind the
+`PF01.proof@1.2.4` record (ADR-0014).
 
 Two roots run. `verus/elementwise_add.rs` includes the production file by
 `#[path]`, so the proof is about the bytes Cargo compiles, and it must report
@@ -1667,6 +1755,25 @@ shows the shipped body's own annotation catches a wrong body rather than only a
 wrong wrapper: without it, a mutant suite could be satisfied entirely by the
 wrapper's postcondition.
 
+The cardinality entry in `scripts/verus_kernel_table.py` runs the same three
+tiers. `verus/cardinality.rs` includes `src/cardinality.rs` by `#[path]` and
+must report exactly its pinned `30 verified, 0 errors`;
+`verus/cardinality_mutants.rs` states C1 to C6 for ten loop-free wrong bodies,
+each run alone with `--verify-root --verify-function=<name>`; and a body-tier
+`wrap` mutant replaces the checked product with a wrapping one and must fail
+the product loop's invariant. A cardinality mutant states six conjuncts, and
+Verus reports only one failure per exit at its default bound, so the table
+gives that root `--multiple-errors=12`; the add kernel keeps its default so its
+committed logs do not move. The clause alphabet travels with the table entry
+(`k1` to `k5` for addition, `c1` to `c6` for cardinality), because a rule that
+guessed the alphabet from the file name would misattribute one kernel's line to
+another.
+
+What the cardinality proof does not show: the facade's I64 mapping, constant
+evaluation, the real `usize::checked_mul` (assumption A1), or the 32-bit
+target. Kani checks the compiled body at the target width for shapes of at most
+three extents; the tests run the public boundary. None replaces another.
+
 A mutant counts as rejected only when its diagnostic is a postcondition failure
 located inside its own declaration, at a clause it owes — the clause line is
 resolved from the file rather than hard-coded, so moving a clause keeps the
@@ -1679,12 +1786,14 @@ that follows it, so two failures that read alike stay two failures and an
 unlocated one cannot be absorbed by a located twin.
 `scripts/verus_kernel_verdicts.py` owns those rules and reads a log and nothing
 else; `scripts/verus_kernel.py` owns the pipeline, the log capture and the
-record. Keeping the split means the deciding rules can be unit-tested against
-synthetic logs without a solver, which is what
-`scripts/tests/test_verus_kernel.py` does. The record's own reproduction is
-tested separately in `scripts/tests/test_verus_record.py`, and the loader that
-stubs the driver's module-scope imports lives in
-`scripts/tests/verus_kernel_fixtures.py`.
+record. `tests/kernel_cardinality/` replays the kernel's own cases, properties
+and const-versus-runtime agreement at the public boundary, and reuses the same
+generators the property tests draw from so a shape is never hand-copied.
+Keeping the split means the deciding rules can be unit-tested against synthetic
+logs without a solver, which is what `scripts/tests/test_verus_kernel.py` does.
+The record's own reproduction is tested separately in
+`scripts/tests/test_verus_record.py`, and the loader that stubs the driver's
+module-scope imports lives in `scripts/tests/verus_kernel_fixtures.py`.
 
 A bound source digest is only evidence while it still describes the file beside
 it, so `test_verus_record.py` recomputes every entry and fails on any that an
@@ -1710,30 +1819,34 @@ both differ between checkouts and cache states, so keeping either would make
 the record irreproducible. `scripts/kernel_record.py` owns both rewrites, in
 `portable_argument` and `portable_log`.
 
-The record lives at `tools/verifier-fixtures/verus-kernel/provenance.json`
-beside one log per candidate. It binds the tool identities, a structural digest
-of every input, and the DL-14 identity tuple — catalogue id `V001`, the
-operation `add`, dtype `I64`, the symbol, and the executable and specification
-digests — so a later release cannot read these observations as evidence for a
-different body. The tuple is composed by `scripts/verus_kernel_identity.py` and
-checked against the shipped Rust declarations, so a catalogue id or symbol that
-drifts from the code fails a test rather than leaving a record about an
-operation that no longer exists. Re-run `make verus-kernel` after any edit to
-the kernel, the contract, the mutants, or any of the scripts the record binds:
-the record is fully regenerated, and a committed digest that disagrees with its
-source fails a test. The bound set is the driver, the verdict rules, the
-diagnostic reader, the body mutation, the identity statement and the record
-writer, so splitting one of them does not leave a deciding rule outside the
-record.
+The add kernel's record lives at
+`tools/verifier-fixtures/verus-kernel/provenance.json` beside one log per
+candidate; the cardinality record lives at
+`tools/verifier-fixtures/verus-kernel/cardinality/provenance.json`. Each binds
+the tool identities, a structural digest of every input, and the DL-14 identity
+tuple — catalogue id, operation, dtype, symbol, and the executable and
+specification digests — so a later release cannot read these observations as
+evidence for a different body. The add tuple is `V001`/`add`/`I64`; the
+cardinality tuple is `V034`/`size`/`USIZE` with policy `checked-cardinality`.
+The tuple is composed by `scripts/verus_kernel_identity.py` and checked against
+the shipped Rust declarations, so a catalogue id or symbol that drifts from the
+code fails a test rather than leaving a record about an operation that no
+longer exists. Re-run `make verus-kernel` after any edit to the kernel, the
+contract, the mutants, or any of the scripts the record binds: the record is
+fully regenerated, and for both the add-kernel and the cardinality records a
+committed digest that disagrees with its source fails a test
+(`test_verus_record.py` checks each record's bound set separately). The bound
+set is the driver, the verdict rules, the diagnostic reader, the body mutation,
+the identity statement, the kernel table and the record writer, so splitting
+one of them does not leave a deciding rule outside the record.
 
 `.github/workflows/formal.yml` runs `make verus-kernel` in its Verus job after
 the shared install-prover-tools action has installed Verus and Z3, and uploads
 the log unconditionally so a failed proof still names the clause or mutant that
 failed. The target is not part of `make test`, `make lint` or `make all`,
 because it needs an installed Verus release that most checkouts do not have. It
-is the only Make target that verifies product code; `make kani` runs the
-cardinality probe's and the native-workspace fixture's harnesses, and the
-kernel's own Kani harnesses arrive with task 1.2.4.
+is the Make target that verifies product code; `make kani` runs the cardinality
+probe's, the native-workspace fixture's and the kernel subject's harnesses.
 
 ## YAML lint
 

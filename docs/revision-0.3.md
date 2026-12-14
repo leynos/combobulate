@@ -141,7 +141,37 @@ tool, log path and digest, and manifest path and digest all agree with the
 record's own. Two records citing one capture against different manifests are
 two verdicts, and neither can answer for the other.
 
-Verus has no adapter yet, so its records remain self-reported.
+A Verus record binds its result manifest — the positive log plus its negative
+controls — and is decided from those artefacts. A log, manifest, or source it
+cannot bind falls back to `self-reported` in the same way.
+
+## The checked cardinality kernel
+
+`combobulate::cardinality` reports the number of cells in a shape as
+`Result<usize, Failure>`. It is a `const fn`, so the same body answers in a
+constant and at run time:
+
+```rust
+use combobulate::{Failure, cardinality};
+
+fn main() -> Result<(), Failure> {
+    let cells = cardinality(&[2, 3, 4])?;
+    assert_eq!(cells, 24, "the count is the product of the extents");
+    Ok(())
+}
+```
+
+The count is the product of the extents, not a cap or a running total. A zero
+extent takes precedence over every later multiplication, so
+`[usize::MAX, 2, 0]` has zero cells rather than an overflow. A prefix that
+exceeds the I64 count bound — `usize::MAX >> 1` on a 64-bit target — is refused
+with `Failure::CountTooLarge { rank }`, which names the shape's rank.
+
+`Failure` is `#[non_exhaustive]`, and `CountTooLarge` is a new variant with code
+`CountTooLarge` and the message "a rank-{rank} shape has more cells than the
+I64 count can represent". The kernel body,
+`combobulate_kernel::cardinality::checked_cardinality_within`, is the same
+checked body verified by Verus and model-checked by Kani.
 
 ## Migration checklist
 
@@ -154,6 +184,9 @@ Verus has no adapter yet, so its records remain self-reported.
   `sources`, alongside the sources it owns. A Kani record without a manifest
   is not decided from its log, and a manifest that leaves the owning manifest
   unbound refuses its own audit.
+- Match `Failure::CountTooLarge` by reading its `rank` field and rendering it
+  through the existing error surface. Exhaustive matching of `Failure` was
+  already prevented by `#[non_exhaustive]`, and no existing behaviour changes.
 - Run `make check-fmt`, `make lint`, and `make test` before committing; all
   three now iterate the profiles rather than building one.
 

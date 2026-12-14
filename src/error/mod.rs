@@ -1,11 +1,15 @@
 //! The failures an ordinary application path can report.
 //!
-//! A failure is described where it is decided, not where it is printed. The
-//! shape disagreement is decided while the graph is prepared and an overflow
-//! while it executes, so each carries the stage it belongs to and the
-//! operation that produced it. Preparation may find several independent
-//! disagreements at once; execution stops at the first failure, so it always
-//! reports exactly one.
+//! A failure is described where it is decided, not where it is printed. An
+//! expression's shape disagreement is decided while the graph is prepared and
+//! an overflow while it executes, so each of those carries the stage it
+//! belongs to and the operation that produced it. Preparation may find several
+//! independent disagreements at once; execution stops at the first failure, so
+//! it always reports exactly one.
+//!
+//! [`Failure::CountTooLarge`] is not stage-bound. It is returned directly by
+//! [`crate::cardinality`], which asks a question about a shape rather than
+//! running an expression; it never travels inside an [`ExpressionError`].
 //!
 //! Codes are the closed names of `spec/semantic-contracts.json`'s
 //! `error_codes`, so a consumer can match on a stable string without reading a
@@ -51,12 +55,13 @@ impl Display for Stage {
     }
 }
 
-/// One reason an expression did not produce a value.
+/// One reason an expression or a shape query did not produce a value.
 ///
-/// A failure names the operation and the facts that made it fail, so a caller
-/// can report the problem without re-deriving it. The variants are
-/// `#[non_exhaustive]`: a later release may distinguish more shapes, and a
-/// caller matching on them must say what it does with an unknown one.
+/// A failure names the facts that made it fail, so a caller can report the
+/// problem without re-deriving it. An expression failure also names its
+/// operation; a shape-count refusal names the rank instead. The variants are
+/// `#[non_exhaustive]`: a later release may add one, and a caller matching on
+/// them must say what it does with an unknown one.
 ///
 /// The variants cannot be constructed from outside the crate, so a caller
 /// meets them by running an expression and reading what it reported:
@@ -96,6 +101,15 @@ pub enum Failure {
         /// The least position whose sum leaves the I64 range.
         position: usize,
     },
+    /// A shape's cell count does not fit the language's I64 count bound.
+    ///
+    /// Returned by [`crate::cardinality`] rather than through an expression,
+    /// so it carries no [`Stage`] and never appears in an [`ExpressionError`].
+    #[non_exhaustive]
+    CountTooLarge {
+        /// The rank of the shape whose count was refused.
+        rank: usize,
+    },
 }
 
 impl Failure {
@@ -108,6 +122,7 @@ impl Failure {
         match self {
             Self::ShapeAgreement { .. } => "ShapeAgreement",
             Self::IntegerOverflow { .. } => "IntegerOverflow",
+            Self::CountTooLarge { .. } => "CountTooLarge",
         }
     }
 }
@@ -130,6 +145,10 @@ impl Display for Failure {
             } => write!(
                 formatter,
                 "{operation} overflows I64 at position {position}"
+            ),
+            Self::CountTooLarge { rank } => write!(
+                formatter,
+                "a rank-{rank} shape has more cells than the I64 count can represent"
             ),
         }
     }

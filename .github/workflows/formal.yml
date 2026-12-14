@@ -34,6 +34,8 @@ name: Formal verification
       - 'scripts/verus_kernel_diagnostic.py'
       - 'scripts/verus_kernel_body.py'
       - 'scripts/verus_kernel_identity.py'
+      - 'scripts/verus_kernel_table.py'
+      - 'scripts/verus_kernel_record.py'
       - 'scripts/kernel_record.py'
       - 'scripts/tests/test_verus_kernel.py'
       - 'scripts/tests/test_verus_kernel_body.py'
@@ -85,6 +87,10 @@ jobs:
         with:
           tools: kani
           runner-image: ubuntu2404
+          # The re-pinned 0.67.0 frontend digest. The action's default is the
+          # older estate revision, whose digest the republished archive fails;
+          # the local `tools/rust-prover-tools/REF` names the same commit.
+          prover-tools-sha: 0576ff63a35f702c727a9db9598b4bddb9926434
       - name: Run the cardinality probe's Kani harnesses
         run: make kani
       - name: Check the Kani corpus against its recorded decisions
@@ -111,6 +117,7 @@ jobs:
         with:
           tools: verus
           runner-image: ubuntu2404
+          prover-tools-sha: 0576ff63a35f702c727a9db9598b4bddb9926434
       - name: Run the Verus proofs and wiring candidates
         env:
           VERUS_Z3_PATH: ${{ steps.prover.outputs.z3-path }}

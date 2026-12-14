@@ -1,6 +1,6 @@
 //! The independent semantic-example runner.
 //!
-//! Combobulate records 75 golden cases in `spec/examples.json` and, until this
+//! Combobulate records 76 golden cases in `spec/examples.json` and, until this
 //! binary, only a Python documentation model evaluated them. Nothing showed that
 //! the Rust library met those expectations. This suite closes that gap without
 //! letting the library judge itself: it decodes each case into

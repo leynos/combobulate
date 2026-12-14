@@ -26,6 +26,7 @@ Examples
 """
 from __future__ import annotations
 
+import os
 import sys
 import tempfile
 import unittest
@@ -46,23 +47,23 @@ def write(root: Path, relative: str, text: str) -> None:
 class DriverSeparators(unittest.TestCase):
     """Require a Windows-style driver to name the same file as a POSIX one."""
 
-    def test_a_backslash_driver_reaches_the_file_it_names(self):
-        """Require both separator replacements, since a driver may arrive
-        either way.
+    def test_a_literal_backslash_driver_names_that_file(self):
+        """On POSIX `\\` is an ordinary name character, not a separator.
 
-        A driver written with ``\\`` is what a caller on Windows passes. The
-        walk normalises it to ``/`` before resolving, so both spellings reach
-        the one file. A mutation that stops replacing the separator -- or
-        replaces it with a padding string -- leaves the backslash in the path,
-        ``resolve_repository_path`` cannot find the file, and the audit refuses
-        a crate it should have read.
+        Folding the seed there would look for `src/lib.rs` and miss the file the
+        caller named. On a host where `\\` is the separator, the same helper
+        folds it, which the path-ownership tests cover directly.
         """
+        if os.name == "nt":
+            self.skipTest("POSIX filename rule")
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            write(root, 'src/lib.rs', 'fn f() { kani::assume(a); }\n')
-            self.assertEqual([entry.path for entry in audit_tree(root, ['src\\lib.rs'])],
-                             ['src/lib.rs'],
-                             'a backslash-separated driver must name the same file')
+            write(root, 'src\\lib.rs', 'fn f() { kani::assume(a); }\n')
+            self.assertEqual(
+                [entry.path for entry in audit_tree(root, ['src\\lib.rs'])],
+                ['src\\lib.rs'],
+                "a literal backslash names its own file on POSIX",
+            )
 
 
 class LiteralScanningDefault(unittest.TestCase):

@@ -26,9 +26,11 @@ from pathlib import Path
 
 from verus_kernel_diagnostic import Diagnostic, diagnostics, texts
 
-# The pinned positive count. It is recorded, not predicted: a change to the
-# shipped body or its specification moves it, and the run then fails until the
-# new figure has been reviewed and written here.
+# The pinned positive count for the elementwise-add kernel. It is recorded,
+# not predicted: a change to the shipped body or its specification moves it,
+# and the run then fails until the new figure has been reviewed and written
+# here. Another kernel supplies its own count through the driver's table, so
+# this default stays the add kernel's pin rather than a global maximum.
 POSITIVE_VERIFIED = 20
 
 _SUMMARY = re.compile(
@@ -77,22 +79,19 @@ class MutantRequest:
     name: str
     clauses: list[str]
     source: Path
+    # The clause alphabet the mutant root states. It travels with the request
+    # because two kernels name their clauses differently, and a pattern chosen
+    # by file name would attribute one kernel's line to another's clause.
+    clause_pattern: re.Pattern[str] = _CLAUSE
 
 
-def _qualify_positive(log: str, exit_code: int) -> dict:
-    """Check the positive run against the pinned count.
+def _qualify_positive(
+    log: str, exit_code: int, expected: int = POSITIVE_VERIFIED
+) -> dict:
+    """Check the positive run against the kernel's pinned count.
 
-    Parameters
-    ----------
-    log
-        The captured Verus output.
-    exit_code
-        The helper's exit status.
-
-    Returns
-    -------
-    dict
-        The verdict, naming the pinned count it admitted.
+    ``expected`` is the whole-crate count that kernel's entry pins, so two
+    kernels with different roots cannot share one stale figure.
 
     Raises
     ------
@@ -104,8 +103,8 @@ def _qualify_positive(log: str, exit_code: int) -> dict:
     if match is None:
         raise RuntimeError("the positive run reported no verification summary")
     _require_whole_crate(match)
-    _require_verified(match, exit_code)
-    return {"kind": "positive", "verified": POSITIVE_VERIFIED}
+    _require_verified(match, exit_code, expected)
+    return {"kind": "positive", "verified": expected}
 
 
 def _require_whole_crate(match: re.Match) -> None:
@@ -123,7 +122,7 @@ def _require_whole_crate(match: re.Match) -> None:
         )
 
 
-def _require_verified(match: re.Match, exit_code: int) -> None:
+def _require_verified(match: re.Match, exit_code: int, expected: int) -> None:
     """Reject a run that did not verify the pinned number of obligations.
 
     Raises
@@ -133,10 +132,10 @@ def _require_verified(match: re.Match, exit_code: int) -> None:
     """
     if exit_code != 0 or match["errors"] != "0":
         raise RuntimeError(f"the positive run did not verify: exit {exit_code}")
-    if int(match["verified"]) != POSITIVE_VERIFIED:
+    if int(match["verified"]) != expected:
         raise RuntimeError(
             f"the positive root verified {match['verified']}, not the pinned "
-            f"{POSITIVE_VERIFIED}; review the change and update the pin"
+            f"{expected}; review the change and update the pin"
         )
 
 
@@ -312,7 +311,7 @@ def _located_clauses(items: list[Diagnostic], request: MutantRequest) -> dict[in
                 f"{request.name}: {item.text!r} at line {line} is outside its own "
                 f"region ({first}-{last}), so it belongs to another wrapper"
             )
-        clause = _CLAUSE.match(text[line - 1])
+        clause = request.clause_pattern.match(text[line - 1])
         if clause is not None:
             located[line] = clause["clause"]
     return located

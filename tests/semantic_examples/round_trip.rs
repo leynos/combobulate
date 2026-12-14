@@ -71,8 +71,8 @@ fn every_case_decodes() {
     let cases = read_examples().expect("the golden-case document must decode");
     assert_eq!(
         cases.len(),
-        75,
-        "spec/examples.json records 75 contract cases, and every one must decode"
+        76,
+        "spec/examples.json records 76 contract cases, and every one must decode"
     );
 }
 
@@ -128,7 +128,7 @@ fn recorded_errors_name_registered_codes() {
             );
             if let Some(index) = *position {
                 assert!(
-                    index <= 75,
+                    index <= 76,
                     "{} names position {index}, which no case of this size could reach",
                     case.case.id()
                 );

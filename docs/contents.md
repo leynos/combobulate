@@ -45,6 +45,7 @@ implemented API or completed verification.
 - [ADR-0010: workspace crate boundaries and build profiles][adr-0010].
 - [ADR-0012: minimal value and expression representation][adr-0012].
 - [ADR-0013: independent reference oracle and route identity][adr-0013].
+- [ADR-0014: one checked cardinality kernel under four readers][adr-0014].
 
 ## Execution plans
 
@@ -58,11 +59,15 @@ implemented API or completed verification.
 - [Roadmap 1.2.2: minimal ordinary application path][roadmap-1-2-2]: ExecPlan
   for the materialized values, deferred expression handles, and the verified
   elementwise `add` kernel.
+- [Roadmap 1.2.4: checked cardinality kernel][roadmap-1-2-4]: approved
+  ExecPlan for one checked cardinality kernel shared by runtime, constant
+  evaluation, Kani, and Verus.
 
 [roadmap-1-1]: execplans/1-1-resolve-acceptance-control-decisions.md
 [roadmap-1-2-1]: execplans/1-2-1-establish-workspace-and-profiles.md
 [roadmap-1-2-1-continuation]: execplans/1-2-1-ep-m3-and-ep-m4.md
 [roadmap-1-2-2]: execplans/1-2-2-minimal-ordinary-application-path.md
+[roadmap-1-2-4]: execplans/1-2-4-runtime-to-proof-cardinality-kernel.md
 [adr-0005]: adrs/adr-0005-pre-1-0-api-and-proof-interface-policy.md
 [adr-0006]: adrs/adr-0006-numeric-validity-and-reduction-contracts.md
 [adr-0007]: adrs/adr-0007-comb-macro-grammar-and-staging.md
@@ -71,6 +76,7 @@ implemented API or completed verification.
 [adr-0010]: adrs/adr-0010-workspace-crate-boundaries-and-build-profiles.md
 [adr-0012]: adrs/adr-0012-minimal-value-and-expression-representation.md
 [adr-0013]: adrs/adr-0013-independent-reference-oracle-and-route-identity.md
+[adr-0014]: adrs/adr-0014-one-checked-cardinality-kernel-under-four-readers.md
 
 ## Project guides
 

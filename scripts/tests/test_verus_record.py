@@ -10,12 +10,94 @@ here.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
+import tempfile
 import unittest
 from pathlib import Path
 
-from verus_kernel_fixtures import RECORD, ROOT, SCRIPTS, load, load_driver
+from verus_kernel_fixtures import (
+    CARDINALITY_RECORD,
+    RECORD,
+    ROOT,
+    SCRIPTS,
+    load,
+    load_driver,
+    load_table,
+)
+
+class WriterTests(unittest.TestCase):
+    """The writer must publish what a reader re-runs, not only what it saw."""
+
+    def setUp(self) -> None:
+        """Load the table, its record writer and the pinned release per test."""
+        self.driver = load_driver()
+        # ``load_table`` registers the identity module the table imports by
+        # bare name; a direct ``load`` would raise ModuleNotFoundError when
+        # ``scripts/`` is not already on ``sys.path``.
+        self.table = load_table()
+        # The release is read from its pin rather than restated here: the
+        # toolchain record names the sites that may carry a pinned version.
+        self.version = (ROOT / 'tools/verus/VERSION').read_text().strip()
+
+    def _entry(self, observations: Path, production: Path | None = None) -> object:
+        """Return the cardinality kernel with its observations redirected.
+
+        ``production`` is overridden only by the failure case, which needs a
+        bound source the digest rule cannot read.
+        """
+        entry = next(
+            kernel
+            for kernel in self.table.KERNELS
+            if kernel.name == self.table.CARDINALITY
+        )
+        return dataclasses.replace(
+            entry,
+            observations=observations,
+            production=production or entry.production,
+        )
+
+    def test_writing_publishes_the_identity_and_bound_sources(self) -> None:
+        """A written record must carry the tuple, digests and the rule files."""
+        record = self.driver.write_record
+        with tempfile.TemporaryDirectory() as directory:
+            observations = Path(directory) / 'observations'
+            entry = self._entry(observations)
+            solver = Path(directory) / 'z3'
+            solver.write_text('solver bytes', encoding='utf-8')
+            record(entry, self.version, solver, [])
+            written = json.loads(
+                (observations / 'provenance.json').read_text(encoding='utf-8')
+            )
+        self.assertIn('identity', written, 'the record must state its identity')
+        self.assertEqual(
+            written['verus'],
+            self.version,
+            'the record must name the verifier release it ran',
+        )
+        digests = written['source_digests']
+        self.assertIn(
+            'scripts/verus_kernel.py',
+            digests,
+            'the record must bind the driver that produced the observations',
+        )
+        for digest in digests.values():
+            self.assertTrue(
+                digest.startswith('ast-sha256:'),
+                'every bound source must carry a structural digest',
+            )
+
+    def test_a_source_without_a_structural_form_is_refused(self) -> None:
+        """A bound source the digest rule cannot read must fail the write."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            solver = root / 'z3'
+            solver.write_text('solver bytes', encoding='utf-8')
+            entry = self._entry(root / 'observations', production=ROOT / 'README')
+            with self.assertRaisesRegex(RuntimeError, 'structural digest'):
+                self.driver.write_record(entry, self.version, solver, [])
+
 
 class RecordTests(unittest.TestCase):
     """Keep the committed record reproducible and free of host paths."""
@@ -98,6 +180,7 @@ class RecordTests(unittest.TestCase):
         self.assertIn('scripts/verus_kernel.py', digests)
         self.assertIn('scripts/verus_kernel_verdicts.py', digests)
         self.assertIn('scripts/verus_kernel_diagnostic.py', digests)
+        self.assertIn('scripts/verus_kernel_table.py', digests)
 
     def test_the_record_binds_the_mutation_it_was_proved_by(self) -> None:
         """The wrap mutant is built by a module, so that module is a rule too.
@@ -121,17 +204,35 @@ class RecordTests(unittest.TestCase):
         nothing else in the record would show the difference. A driver edit
         that is not followed by ``make verus-kernel`` fails here.
         """
-        stale = {
-            relative: recorded
-            for relative, recorded in self._record()['source_digests'].items()
-            if self.record.structural_digest(ROOT / relative) != recorded
-        }
+        self.assertEqual(
+            self._stale_digests(self._record()),
+            {},
+            'run `make verus-kernel` to rebind edited sources',
+        )
+
+    def test_every_cardinality_source_digest_still_describes_its_file(self) -> None:
+        """The cardinality record binds its own sources, not the add kernel's.
+
+        The add-kernel record does not list the cardinality sources, so its
+        digest check cannot cover them. A driver edit that is not followed by
+        ``make verus-kernel`` leaves this record stale, and nothing else in it
+        would show the difference.
+        """
+        record = json.loads(CARDINALITY_RECORD.read_text(encoding='utf-8'))
 
         self.assertEqual(
-            stale,
+            self._stale_digests(record),
             {},
-            f'run `make verus-kernel` to rebind edited sources: {sorted(stale)}',
+            'run `make verus-kernel` to rebind the cardinality sources',
         )
+
+    def _stale_digests(self, record: dict) -> dict:
+        """Return each bound source whose stored digest no longer matches it."""
+        return {
+            relative: recorded
+            for relative, recorded in record['source_digests'].items()
+            if self.record.structural_digest(ROOT / relative) != recorded
+        }
 
     def test_the_record_hands_admission_to_the_proof_profile(self) -> None:
         """The observations must name PF05 as the admitting component."""
@@ -186,7 +287,9 @@ class RecordTests(unittest.TestCase):
 
         self.assertEqual(
             self.identity.identity(
-                tuple_['executable']['digest'], tuple_['specification']['digest']
+                self.identity.ADD_IDENTITY,
+                tuple_['executable']['digest'],
+                tuple_['specification']['digest'],
             ),
             tuple_,
         )
@@ -218,5 +321,5 @@ class RecordTests(unittest.TestCase):
 
         self.assertEqual(candidates.count('positive'), 1)
         self.assertEqual(candidates.count('wrap'), 1)
-        for name in self.driver.MUTANTS:
+        for name in self.driver.by_name(self.driver.ADD).mutants:
             self.assertEqual(candidates.count(name), 1, name)

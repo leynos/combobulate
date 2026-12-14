@@ -9,7 +9,10 @@ a linear schedule built from an iterative, memoized traversal; and each
 verified kernel binds its executable identity to a structural digest. Records
 the representation choices DL-2, DL-3, DL-7, DL-9, DL-12 and DL-14 of the
 [1.2.2 ExecPlan](../execplans/1-2-2-minimal-ordinary-application-path.md),
-which was approved before implementation began.
+which was approved before implementation began. Amended on 2026-12-11 to state
+that a shape query may be a direct facade query rather than an expression node,
+and that the verified-kernel identity extends to the cardinality kernel: see
+[Amendments](#amendments).
 
 ## Date
 
@@ -160,6 +163,31 @@ the executor a destination it owns.
   invariant, that the borrowed root outlives it so no node is freed and no
   address is reused, is what makes the address sound, and it is stated where
   the walk is written.
+
+## Amendments
+
+2026-12-11: a shape query may be a direct facade query rather than an
+expression node, and the verified-kernel identity extends to a non-elementwise
+kernel.
+
+- `combobulate::cardinality` answers a question about a shape. It is not a
+  `PreparedPlan` operation, gains no `KernelId` or `Route`, and its failure
+  carries no `Stage`. "A static failure is reported at its root-cause node"
+  continues to hold for expressions; it does not require every public query to
+  be one.
+- The DL-14 identity tuple is stated per kernel. The cardinality record names
+  catalogue entry V034, the `size` operation, dtype `USIZE`, the kernel symbol,
+  policy `checked-cardinality`, and its own executable and specification
+  digests. The tuple's shape does not change; the kernel it describes is not
+  elementwise.
+- The developers' guide's "single call site" rule becomes "one call site per
+  kernel", because two kernels now each have one facade entry.
+
+Why an amendment rather than a new record: the representation choices above are
+not reversed. What the original text did not anticipate is a second kind of
+verified kernel and a public query that is not an expression. The new decision
+record is
+[ADR-0014](adr-0014-one-checked-cardinality-kernel-under-four-readers.md).
 
 ## References
 

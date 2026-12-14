@@ -1,0 +1,8 @@
+{
+  "revision": "0.1",
+  "rules": "scripts/tests/fixtures/evidence_gate_rules.json",
+  "rules_sha256": "2e22b620af8cdaaffc686ee9ec630ca51fe611e046eb3e01ad995de65c46a7cf",
+  "states": 345600,
+  "valid": 86400,
+  "sha256": "061e4b6c2e0ec1957eccf9147411c9f855e66214f141e6c1968a3b1337bcad01"
+}

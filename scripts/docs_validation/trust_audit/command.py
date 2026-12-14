@@ -33,14 +33,22 @@ from .manifest import (
     owning_manifest,
     tracked_manifests,
 )
-from .matcher import InlineModule, ModuleReference, ScanResult, TrustItem, scan
+from .matcher import ModuleReference, ScanResult, TrustItem, scan
 
-RUST_SUFFIX = '.rs'
-# The file a bare `mod x;` resolves to inside a `src/`-style module.
-MODULE_FILE_CANDIDATES = ('{directory}/{name}{suffix}', '{directory}/{name}/mod{suffix}')
-# The stems that own their directory's children directly rather than a
-# subdirectory named after themselves.
-ROOT_MODULE_STEMS = frozenset({'lib', 'main', 'mod'})
+class UnresolvedModule(TrustAuditError):
+    """A module declaration no file satisfies yet; the walk retries, then refuses."""
+
+from .paths import (
+    MODULE_FILE_CANDIDATES,
+    ROOT_MODULE_STEMS,
+    RUST_SUFFIX,
+    _inside,
+    _path_candidates,
+    _search_candidates,
+    native_relative,
+    native_separators,
+    resolve_repository_path,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,19 +138,70 @@ def _walk(root: Path, drivers: Iterable[str],
 
     ``bound`` of None is the unconstrained walk over a checkout. A mapping is
     the bound walk: every file visited must appear in it.
+
+    A file's children are resolved under the *inclusion context* it was reached
+    with: a file loaded through ``#[path]`` owns its directory's children, while
+    the same bytes loaded by a bare ``mod`` own a directory named after the
+    module. One file can be reached under both, and each context can compile a
+    different child, so the walk expands every ``(path, context)`` pair rather
+    than assuming one context per path.
     """
     # One index query per walk: every file is asked the same question, and a
     # shell-out per source would be paid for every module in the tree.
     tracked = None if bound is None else tracked_manifests(root)
     scanned: dict[str, tuple[TrustItem, ...]] = {}
-    pending = list(dict.fromkeys(drivers))
+    expanded: set[tuple[str, bool]] = set()
+    # The contexts a real `mod` declaration reached. A driver is only a seed:
+    # a manifest names a file whether or not the compiler loads it as a root,
+    # so a failure there is not necessarily a compile error.
+    reached_by_mod: set[tuple[str, bool]] = set()
+    failures: dict[tuple[str, bool], str] = {}
+    # A seed is canonicalised to the one repository key equivalent spellings
+    # share: ``src/lib.rs`` and ``./src/lib.rs`` name the same file, and keying
+    # ``scanned`` by the raw spelling would report that file twice. Containment
+    # is validated first, so a symlink or escape is refused rather than
+    # collapsed into a real path.
+    pending = [
+        (_canonical_driver(root, driver), False)
+        for driver in drivers
+    ]
+    pending = list(dict.fromkeys(pending))
     while pending:
-        relative = PurePosixPath(pending.pop().replace('\\', '/')).as_posix()
-        if relative in scanned:
+        relative, sibling = pending.pop()
+        key = (relative, sibling)
+        if key in expanded:
             continue
-        result = _scan_source(root, relative, bound, tracked)
-        scanned[relative] = result.items
-        pending.extend(_module_targets(root, relative, result.modules))
+        if relative not in scanned:
+            result = _scan_source(root, relative, bound, tracked)
+            scanned[relative] = result.items
+            modules = result.modules
+        else:
+            modules = scan(_source_text(root, relative, bound)).modules
+        expanded.add(key)
+        targets, unresolved = _module_targets(root, relative, modules, sibling=sibling)
+        if unresolved is None:
+            failures.pop(key, None)
+        else:
+            failures[key] = unresolved
+        reached_by_mod.update(targets)
+        pending.extend(targets)
+    if failures:
+        # A driver is only a seed: the manifest may name a file the compiler
+        # loads through `#[path]` rather than as a root. A failure is fatal
+        # when a real `mod` declaration reached that context, or when no
+        # reachable context resolved the file at all. A declaration that
+        # resolves still contributes its targets, so a later unresolved one
+        # never discards code the compiler compiles.
+        settled = {
+            path for path, sibling in reached_by_mod if (path, sibling) not in failures
+        }
+        fatal = [
+            reason
+            for (path, sibling), reason in failures.items()
+            if (path, sibling) in reached_by_mod or path not in settled
+        ]
+        if fatal:
+            raise TrustAuditError(fatal[0])
     return tuple(AuditedFile(path, scanned[path])
                  for path in sorted(scanned) if scanned[path])
 
@@ -169,6 +228,21 @@ def items_of(files: Iterable[AuditedFile]) -> tuple[Mapping[str, str | None], ..
     return tuple({'item': item.item, 'location': f'{file.path}:{item.line}:{item.column}',
                   'covered_by': None}
                  for file in files for item in file.items)
+
+
+def _canonical_driver(root: Path, driver: str) -> str:
+    """Return the repository key a driver names, after validating containment.
+
+    ``resolve_repository_path`` walks the components in order and refuses a
+    symlink or an escape, so a caller's spelling cannot borrow the root's
+    prefix or alias a real file through a link. Only after that check is the
+    spelling normalized: ``native_relative`` folds a Windows separator, and
+    ``normpath`` collapses ``.`` and ``..`` so two spellings of one file share
+    one key. A POSIX backslash is left alone, because there it is part of the
+    name rather than a separator.
+    """
+    resolve_repository_path(root, driver)
+    return native_relative(driver)
 
 
 def scan_tree(root: Path, relative: str, procedural_macro: bool = False) -> ScanResult:
@@ -204,43 +278,6 @@ def scan_tree(root: Path, relative: str, procedural_macro: bool = False) -> Scan
     except (OSError, UnicodeDecodeError) as error:
         raise TrustAuditError(f'{relative} cannot be read: {error}') from error
     return scan(text, procedural_macro=procedural_macro)
-
-
-def resolve_repository_path(root: Path, relative: str) -> Path:
-    """Resolve a repository-relative path, refusing anything outside the root.
-
-    Containment is checked on the resolved path, so ``a/../../b`` cannot borrow
-    the root's prefix to escape it.
-
-    Parameters
-    ----------
-    root
-        Repository root.
-    relative
-        Repository-relative path.
-
-    Returns
-    -------
-    Path
-        The resolved absolute path.
-
-    Raises
-    ------
-    TrustAuditError
-        If ``relative`` is absolute or resolves outside ``root``.
-
-    Examples
-    --------
-    resolve_repository_path(root, 'src/lib.rs') returns root/src/lib.rs;
-    resolve_repository_path(root, '../elsewhere.rs') is refused.
-    """
-    if PurePosixPath(relative).is_absolute():
-        raise TrustAuditError(f'{relative} is absolute; the audit reads only repository files')
-    resolved = (root / relative).resolve()
-    root_resolved = root.resolve()
-    if resolved != root_resolved and root_resolved not in resolved.parents:
-        raise TrustAuditError(f'{relative} resolves outside the repository')
-    return resolved
 
 
 def _is_procedural(root: Path, relative: str, bound: Mapping[str, bytes] | None,
@@ -287,20 +324,35 @@ def _scan_source(root: Path, relative: str, bound: Mapping[str, bytes] | None,
     return scan(text, procedural_macro=_is_procedural(root, relative, bound, tracked))
 
 
+def _source_text(root: Path, relative: str,
+                 bound: Mapping[str, bytes] | None) -> str:
+    """Return a source's text from the verified bytes, or from the checkout."""
+    if bound is None:
+        return (root / relative).read_text(encoding='utf-8')
+    try:
+        return bound[relative].decode('utf-8')
+    except (KeyError, UnicodeDecodeError) as error:
+        raise TrustAuditError(f'{relative} cannot be read: {error}') from error
+
+
 def _module_targets(root: Path, relative: str,
-                    modules: Iterable[ModuleReference]) -> tuple[str, ...]:
+                    modules: Iterable[ModuleReference],
+                    sibling: bool = False) -> tuple[tuple[tuple[str, bool], ...], str | None]:
     """Resolve every module declaration a file makes to a repository path.
 
     A ``#[path]`` target is relative to the naming file, as Rust resolves it;
     otherwise the module is searched for beside the file and in its own
-    directory. A module that resolves to no file is a structural failure: the
-    crate would not compile, and the audit would report a clean scan of code it
-    never read.
+    directory. A file loaded through ``#[path]`` owns its directory's children,
+    so ``sibling`` tells the search to look beside it. A module that resolves
+    to no file is a structural failure: the crate would not compile, and the
+    audit would report a clean scan of code it never read.
     """
-    targets = []
+    targets: list[tuple[str, bool]] = []
+    unresolved: str | None = None
     for module in modules:
-        candidates = (_path_candidates(relative, module) if module.path is not None
-                      else _search_candidates(relative, module))
+        candidates = (_path_candidates(relative, module, sibling)
+                      if module.path is not None
+                      else _search_candidates(relative, module, sibling))
         # Containment is checked before existence so an escaping `#[path]` is
         # refused for what it is. Reporting only that the file is absent would
         # invite someone to create it outside the repository and call the audit
@@ -310,106 +362,20 @@ def _module_targets(root: Path, relative: str,
                 f'{relative}:{module.line}:{module.column} declares module {module.name!r}, '
                 f'which resolves outside the repository: {list(candidates)}'
             )
-        found = next((candidate for candidate in candidates if (root / candidate).is_file()), None)
-        if found is None:
-            raise TrustAuditError(
+        selected = next((candidate for candidate in candidates if (root / candidate).is_file()), None)
+        if selected is None:
+            # The declarations resolved so far are still real: rustc reaches
+            # them before it fails here, so they are returned with the reason.
+            unresolved = unresolved or (
                 f'{relative}:{module.line}:{module.column} declares module {module.name!r}, '
                 f'which resolves to none of {list(candidates)}'
             )
-        targets.append(found)
-    return tuple(targets)
-
-
-def _inside(root: Path, relative: str) -> bool:
-    """Report whether a repository-relative path stays beneath ``root``."""
-    try:
-        resolve_repository_path(root, relative)
-    except TrustAuditError:
-        return False
-    return True
-
-
-def _path_candidates(relative: str, module: ModuleReference) -> tuple[str, ...]:
-    """Return the single path a ``#[path]`` attribute names.
-
-    At file scope the target is relative to the declaring file's own directory —
-    ``src/a/b.rs`` writing ``#[path = "foo.rs"]`` means ``src/a/foo.rs``, not
-    ``src/a/b/foo.rs`` — so :func:`_module_directory` plays no part.
-
-    Inside ``mod inline { … }`` the target is relative to that inline module's
-    directory: the mod-rs file's directory plus the inline names, preceded by
-    the file's own module directory when it is not a mod-rs file. That is
-    exactly :func:`_module_directory` followed by the enclosing chain, the rule
-    :func:`_search_candidates` already applies to a bare ``mod name;`` — with
-    each inline module's own ``#[path]`` substituted for its name.
-
-    Ignoring the chain is not a refusal a caller can notice: the declaration
-    resolves to some file either way, so where the shallow path exists as a
-    decoy the audit reports a clean scan of code the crate never compiles while
-    the real module goes unread.
-    """
-    if not module.enclosing:
-        return ((PurePosixPath(relative).parent / str(module.path)).as_posix(),)
-    directory = _enclosing_directory(relative, module.enclosing)
-    return ((directory / str(module.path)).as_posix(),)
-
-
-def _search_candidates(relative: str, module: ModuleReference) -> tuple[str, ...]:
-    """Return the paths Rust searches for a bare ``mod name;``.
-
-    The directory is not simply the declaring file's own. Two rules apply.
-
-    The file's own contribution: Rust puts a child of a *non-root* module in a
-    directory named after that module, so ``src/lib.rs`` declaring ``mod foo;``
-    searches ``src/foo.rs`` while ``src/foo.rs`` declaring ``mod bar;`` searches
-    ``src/foo/bar.rs``. Reading the declaring file's own directory for the
-    second case would find an unrelated ``src/bar.rs`` — a decoy, or a sibling
-    module of another name — and audit it as though it were compiled into the
-    module that declared it.
-
-    The inline modules' contribution: a ``mod x;`` written inside
-    ``mod nested { … }`` is looked for under ``nested/``, because the inline
-    module is a module in its own right. An inline module carrying
-    ``#[path = "…"]`` contributes that value instead of its name, because the
-    attribute replaces the directory component: a bare ``mod x;`` inside
-    ``#[path = "thread_files"] mod thread { … }`` compiles
-    ``thread_files/x.rs``, not ``thread/x.rs``. Both rules compose, and the
-    inline chain comes after the file's own directory so the nearer scope is
-    tried first.
-    """
-    directory = _enclosing_directory(relative, module.enclosing).as_posix()
-    return tuple(template.format(directory=directory, name=module.name, suffix=RUST_SUFFIX)
-                 for template in MODULE_FILE_CANDIDATES)
-
-
-def _enclosing_directory(relative: str, enclosing: Iterable[InlineModule]) -> PurePosixPath:
-    """Return the directory an inline chain contributes beneath the declaring file.
-
-    Each entry contributes one component: the inline module's own ``#[path]``
-    value when it has one, otherwise its name. Rust's rule is that the attribute
-    *replaces* the directory the inline module would have occupied, which is why
-    the value is substituted rather than appended — appending would search
-    ``thread/thread_files/x.rs`` for a file the crate loads from
-    ``thread_files/x.rs``. A ``#[path]`` with more than one component is applied
-    as written, matching Rust, which treats the value as a relative path.
-    """
-    components: list[str] = [_module_directory(relative)]
-    for inline in enclosing:
-        components.extend(PurePosixPath(inline.path).parts if inline.path is not None
-                          else (inline.name,))
-    return PurePosixPath(*components)
-
-
-def _module_directory(relative: str) -> str:
-    """Return the directory Rust searches for a module declared in ``relative``.
-
-    A crate root (``lib.rs`` or ``main.rs``, and an ``mod.rs``) owns its
-    directory's children directly. Any other file is a module whose children
-    live in a directory named after it, so ``src/foo.rs`` contributes
-    ``src/foo`` and ``src/foo/bar.rs`` contributes ``src/foo/bar``.
-    """
-    path = PurePosixPath(relative)
-    stem = path.stem
-    if stem in ROOT_MODULE_STEMS:
-        return path.parent.as_posix()
-    return (path.parent / stem).as_posix()
+            continue
+        # A `#[path]` target may use `..` (`verus/cardinality.rs` including
+        # `../src/cardinality.rs`), and a bound source is keyed by its
+        # repository path, so the resolved spelling is normalized rather than
+        # compared literally. The containment check above already ran on the
+        # unnormalized candidate, so an escaping path was refused for what it
+        # is before this line.
+        targets.append((native_relative(selected), module.path is not None))
+    return tuple(dict.fromkeys(targets)), unresolved

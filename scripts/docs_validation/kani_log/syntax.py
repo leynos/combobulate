@@ -39,7 +39,11 @@ SUPPORTED_VERSIONS: frozenset[str] = frozenset({'0.67.0'})
 HARNESS_START = re.compile(r'^Checking harness (?P<name>[A-Za-z0-9_:.<>]+)\.\.\.$')
 VERIFICATION = re.compile(r'^VERIFICATION:- (?P<verdict>SUCCESSFUL|FAILED)(?: (?P<note>\(.*\)))?$')
 VERIFICATION_TIME = re.compile(r'^Verification Time: \d+(?:\.\d+)?s$')
-CHECK = re.compile(r'^Check (?P<number>\d+): (?P<identifier>\S+)$')
+# `\S+` refused every check Kani attributes to a generic item: an
+# identifier such as `<Result<T, E> as PartialEq>::eq.unreachable.1`
+# contains spaces and angle brackets, which are part of the name Kani
+# prints. The identifier is therefore the rest of the line.
+CHECK = re.compile(r'^Check (?P<number>\d+): (?P<identifier>.+)$')
 FIELD = re.compile(r'^\t - (?P<key>Status|Description|Location): (?P<value>.*)$')
 TOTAL = re.compile(r'^ \*\* (?P<failed>\d+) of (?P<total>\d+) failed'
                    r'(?: \((?P<other>\d+) (?P<other_kind>[a-z]+)\))?$')

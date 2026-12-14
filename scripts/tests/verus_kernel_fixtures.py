@@ -22,6 +22,9 @@ from unittest.mock import patch
 SCRIPTS = Path(__file__).resolve().parents[1]
 ROOT = SCRIPTS.parent
 RECORD = ROOT / 'tools/verifier-fixtures/verus-kernel/provenance.json'
+# The cardinality proof's own record. It binds a different source set from the
+# add-kernel record, so a digest check over one does not cover the other.
+CARDINALITY_RECORD = ROOT / 'tools/verifier-fixtures/verus-kernel/cardinality/provenance.json'
 
 # The exact summary the pinned positive root must print. It is one line, and
 # the pattern that reads it is anchored to the end of the log, so a test that
@@ -69,7 +72,26 @@ def load_driver() -> ModuleType:
         stubs['verus_kernel_identity'] = load(
             'verus_kernel_identity', SCRIPTS / 'verus_kernel_identity.py'
         )
+        # The body mutation imports nothing local, so the table it does not
+        # yet need is registered first; the driver's own import of the body
+        # module then resolves from this same registration.
+        stubs['verus_kernel_body'] = load(
+            'verus_kernel_body', SCRIPTS / 'verus_kernel_body.py'
+        )
+        stubs['verus_kernel_table'] = load_table()
         return load('verus_kernel', SCRIPTS / 'verus_kernel.py')
+
+
+def load_table() -> ModuleType:
+    """Load the kernel proof table with its identity module available.
+
+    The table states each kernel's identity, so it imports the identity module
+    by bare name as the driver imports its siblings. Loading it directly is
+    what lets a test read the pinned counts without loading the driver's
+    pipeline.
+    """
+    load('verus_kernel_identity', SCRIPTS / 'verus_kernel_identity.py')
+    return load('verus_kernel_table', SCRIPTS / 'verus_kernel_table.py')
 
 
 def load_verdicts() -> ModuleType:
