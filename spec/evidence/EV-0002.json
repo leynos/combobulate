@@ -129,7 +129,7 @@
   "result_artefacts": [
     {
       "path": "scripts/tests/fixtures/verus_logs/manifest.json",
-      "sha256": "98cfebb5bb4b3b6e8bc504014aec86d648cbd7f40c982f178069249f02f3a0da"
+      "sha256": "0075b203803c132dbee5d25692f65014cf88165f13e754d8ab3a19e946c22a84"
     }
   ]
 }

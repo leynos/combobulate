@@ -130,7 +130,7 @@
     },
     {
       "path": "crates/combobulate-kernel/Cargo.toml",
-      "sha256": "70e95a1ae0f6cfdb64326a152dc49c394e9a05c1042253a9311177bc16a19866"
+      "sha256": "ecddd89a84c1a1345e218c2f564873273ccdf002252ddaed788db1ffd910f575"
     }
   ]
 }
