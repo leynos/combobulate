@@ -32,15 +32,18 @@ PASS_HARNESS = ("ac02-zero_extent_wins.json", "ac02-zero_extent_wins.log")
 COVER_HARNESS = ("ac02-unsatisfied_cover.json", "ac02-unsatisfied_cover.log")
 
 
-def measurement(manifest: str = "harness-manifest.json"):
-    """Load the transcription script with a fixture harness manifest.
+# The production manifest path, captured once before any test overrides it.
+_ORIGINAL_MANIFEST = None
 
-    The binding is installed for the test method rather than only until the
-    loader returns: the transcriber reads the manifest lazily, so a binding
-    that ended here would leave the production manifest in force for the calls
-    that matter. ``tearDownModule`` restores the original binding, on success
-    and on failure alike.
+
+def measurement(manifest: str = "harness-manifest.json"):
+    """Load the transcription script and bind a fixture harness manifest.
+
+    The binder records the production path the first time it runs so the
+    per-test ``tearDown`` can restore it; every test that loads the transcriber
+    also runs inside a ``ManifestBinding`` that restores the path afterwards.
     """
+    global _ORIGINAL_MANIFEST
     spec = importlib.util.spec_from_file_location(
         "formal_measurement", SCRIPTS / "formal_measurement.py"
     )
@@ -48,19 +51,26 @@ def measurement(manifest: str = "harness-manifest.json"):
     sys.modules["formal_measurement"] = module
     spec.loader.exec_module(module)
     import measurement_model
-    if not hasattr(measurement, "_original"):
-        measurement._original = measurement_model.HARNESS_MANIFEST
+    if _ORIGINAL_MANIFEST is None:
+        _ORIGINAL_MANIFEST = measurement_model.HARNESS_MANIFEST
     measurement_model.HARNESS_MANIFEST = FIXTURES / manifest
     return module
 
 
-def tearDownModule() -> None:
-    """Restore the manifest binding each test installed."""
-    original = getattr(measurement, "_original", None)
-    if original is not None:
-        import measurement_model
+class ManifestBinding:
+    """Restore the production harness manifest after each test.
 
-        measurement_model.HARNESS_MANIFEST = original
+    A module-level ``tearDownModule`` runs once for the whole module, so a failed
+    test could leave the fixture binding in force for the next one. This mixin
+    restores it in ``tearDown`` on success and failure alike.
+    """
+
+    def tearDown(self) -> None:
+        """Restore the manifest binding the test installed."""
+        if _ORIGINAL_MANIFEST is not None:
+            import measurement_model
+            measurement_model.HARNESS_MANIFEST = _ORIGINAL_MANIFEST
+        super().tearDown()
 
 
 def metadata() -> dict:
@@ -94,7 +104,7 @@ class RawDirectory:
         self._directory.cleanup()
 
 
-class Ac08Tests(unittest.TestCase):
+class Ac08Tests(ManifestBinding, unittest.TestCase):
     """AC-08's outcome follows the wall, rlimit and memory budgets."""
 
     def test_a_within_budget_run_passes_and_validates(self) -> None:
@@ -193,7 +203,7 @@ class Ac08Tests(unittest.TestCase):
         self.assertEqual(record["outcome"], "fail")
 
 
-class Ac02Tests(unittest.TestCase):
+class Ac02Tests(ManifestBinding, unittest.TestCase):
     """AC-02's outcome follows the harness and job budgets and the covers."""
 
     def test_a_verified_harness_passes(self) -> None:
@@ -345,6 +355,32 @@ class Ac02Tests(unittest.TestCase):
             raw.replace("ac02-zero_extent_wins.json", exit_code=2)
             record = measurement().ac02_record(raw.path, metadata(), DATE)
         self.assertEqual(record["outcome"], "fail")
+
+    def test_a_startup_failure_is_not_a_zero_second_sample(self) -> None:
+        """A wrapper that never started its tool must not publish 0.0 seconds.
+
+        The launch record carries no timing tool's observation, so its
+        ``wall_seconds`` is zero. Transcribing that as a harness-time sample
+        would invent a measurement; it must be recorded as absent and fail.
+        """
+        with RawDirectory(*PASS_HARNESS) as raw:
+            raw.replace(
+                "ac02-zero_extent_wins.json",
+                error="No such file or directory: '/usr/bin/time'",
+                wall_seconds=0.0,
+            )
+            record = measurement().ac02_record(raw.path, metadata(), DATE)
+            workload = next(
+                sample
+                for sample in record["workloads"]
+                if sample["id"] == "kani-zero_extent_wins"
+            )
+        self.assertEqual(record["outcome"], "fail")
+        self.assertEqual(
+            workload["samples"],
+            ["not-recorded"],
+            "the launch failure must be recorded as an absent sample",
+        )
 
     def test_the_block_must_name_the_required_harness(self) -> None:
         """A log copied under another harness's name is not that harness's run."""

@@ -63,6 +63,14 @@ def ac02_record(
     for path in harnesses:
         wrapper = json.loads(path.read_text(encoding="utf-8"))
         name = path.stem.removeprefix("ac02-")
+        if "error" in wrapper:
+            # A wrapper that could not start its timing tool made no
+            # observation; publishing its zero wall time as a harness-time
+            # sample would invent a measurement. Record the launch failure
+            # instead and fail the harness.
+            samples.extend(_startup_workloads(name, wrapper))
+            failures.append(f"{name} could not start: {wrapper['error']}")
+            continue
         seconds = _kani_seconds(_log(raw / f"{path.stem}.log"), wrapper)
         samples.extend(_harness_workloads(name, wrapper, seconds))
         failures.extend(
@@ -247,6 +255,25 @@ def _harness_block_failures(
 def _block_names(candidate: str, name: str) -> bool:
     """Match a harness name with or without its ``verification::`` qualifier."""
     return candidate == name or candidate.endswith(f"::{name}")
+
+
+def _startup_workloads(name: str, wrapper: dict) -> list[dict]:
+    """Render a harness whose timing tool never started as an absent sample.
+
+    No time was observed, so the workload carries the launch error rather than
+    a zero. The record then says why the harness is unmeasured instead of
+    publishing an invented zero-second sample.
+    """
+    return [
+        Workload(
+            f"kani-{name}",
+            f"CBMC verification time of harness {name}: launch failed",
+            " ".join(wrapper.get("command", [])),
+            "harness time",
+            "s",
+            ["not-recorded"],
+        ).record()
+    ]
 
 
 def _harness_workloads(name: str, wrapper: dict, seconds: float) -> list[dict]:
