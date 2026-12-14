@@ -105,7 +105,15 @@ fn the_kani_loop_stops_when_cleanup_is_unconfirmed() -> Result<(), String> {
     let after_guard = lines
         .get(guard..)
         .ok_or("the guard line must be inside the script")?;
-    if !after_guard.iter().any(|line| line.starts_with("exit 1")) {
+    // The branch runs from the guard to the loop's `fi`, so an unrelated
+    // `exit 1` later in the step cannot satisfy the rule. The guard is the
+    // `if [ ... -eq 125 ]`, so the body ends at its `fi`.
+    let branch = after_guard
+        .iter()
+        .take_while(|line| *line != "fi")
+        .cloned()
+        .collect::<Vec<_>>();
+    if !branch.iter().any(|line| line.starts_with("exit 1")) {
         return Err(
             "an unconfirmed cleanup must exit the step rather than measure the next harness"
                 .to_owned(),

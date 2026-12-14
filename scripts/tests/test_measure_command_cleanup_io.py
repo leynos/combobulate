@@ -10,36 +10,12 @@ in :mod:`test_measure_command`.
 
 from __future__ import annotations
 
-import importlib.util
-import json
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-
-def measurement():
-    """Load the measurement wrapper by path, as the uv script it is."""
-    spec = importlib.util.spec_from_file_location(
-        "measure_command", SCRIPTS / "measure_command.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["measure_command"] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-def stand_in_time(directory: Path) -> Path:
-    """Write a stand-in timing tool that runs its command and exits with it."""
-    tool = directory / "time"
-    tool.write_text('#!/bin/sh\nshift 3\nexec "$@"\n', encoding="utf-8")
-    tool.chmod(0o755)
-    return tool
+from measure_command_fixtures import measurement, stand_in_time
 
 
 class RecordWriteFailureTests(unittest.TestCase):

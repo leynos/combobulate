@@ -28,6 +28,12 @@ use cap_std::{
 /// The assertion the mutation control must fail on.
 const EXPECTED_MESSAGE: &str = "the zero extent wins over an overflowing prefix";
 
+/// The system path the child keeps so `make` finds its own shell and tools.
+///
+/// The substitutes are named by absolute path through `KANI=` and `UV=`, so
+/// this path is not where they are found.
+const SYSTEM_PATH: &str = "/usr/local/bin:/usr/bin:/bin";
+
 /// Supplies unique fixture names when tests run concurrently.
 static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
 
@@ -146,7 +152,15 @@ impl Fixture {
     /// Every path is therefore passed on the command line, so the recipe
     /// cannot read or write the tracked fixture.
     fn run(&self, verdict: Verdict) -> io::Result<Output> {
-        Command::new("make")
+        // An inherited environment can change what `make` does: `MAKEFLAGS=-n`
+        // would print the recipe instead of running the substitute it must
+        // exercise. The child starts from an empty environment and gets only
+        // what the recipe needs: `PATH` to find `make`'s shell and the
+        // scenario values below.
+        let mut command = Command::new("make");
+        command
+            .env_clear()
+            .env("PATH", SYSTEM_PATH)
             .args(["-C", env!("CARGO_MANIFEST_DIR"), "kani"])
             .arg(format!("KANI={}", self.path.join("kani")))
             .arg(format!("UV={}", self.path.join("uv")))
@@ -159,8 +173,8 @@ impl Fixture {
             .arg(format!("KANI_MUTATION_DIR={}", self.path.join("mutation")))
             .arg("KANI_MUTATION_TIMEOUT=60")
             .env("KANI_STATUS", verdict.status().to_string())
-            .env("KANI_MESSAGE", verdict.message())
-            .output()
+            .env("KANI_MESSAGE", verdict.message());
+        command.output()
     }
 }
 

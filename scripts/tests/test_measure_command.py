@@ -10,57 +10,15 @@ without depending on GNU time being installed.
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import shlex
 import subprocess
-import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[1]
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
-
-
-def measurement():
-    """Load the measurement wrapper by path, as the uv script it is."""
-    spec = importlib.util.spec_from_file_location(
-        "measure_command", SCRIPTS / "measure_command.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["measure_command"] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-def stand_in_time(directory: Path, report: str = "") -> Path:
-    """Write a tiny stand-in for ``/usr/bin/time`` that execs its command.
-
-    ``report`` is written to the ``-o`` path before the command runs, so a
-    test can exercise the parser without depending on GNU time being installed.
-    """
-    path = directory / "time"
-    lines = ["#!/bin/sh"]
-    if report:
-        payload = directory / "time.report"
-        payload.write_text(report, encoding="utf-8")
-        lines.append('cat "' + str(payload) + '" > "$3"')
-    lines.extend(['shift 3', 'exec "$@"'])
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    path.chmod(0o755)
-    return path
-
-
-def is_running(pid: int) -> bool:
-    """Report whether ``pid`` is a live process rather than a zombie."""
-    try:
-        state = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8").split()[2]
-    except (FileNotFoundError, IndexError, ProcessLookupError):
-        return False
-    return state != "Z"
+from measure_command_fixtures import is_running, measurement, stand_in_time
 
 
 class TimeoutTests(unittest.TestCase):

@@ -24,6 +24,7 @@ from verus_kernel_fixtures import (
     SCRIPTS,
     load,
     load_driver,
+    load_table,
 )
 
 class WriterTests(unittest.TestCase):
@@ -32,7 +33,10 @@ class WriterTests(unittest.TestCase):
     def setUp(self) -> None:
         """Load the table, its record writer and the pinned release per test."""
         self.driver = load_driver()
-        self.table = load('verus_kernel_table', SCRIPTS / 'verus_kernel_table.py')
+        # ``load_table`` registers the identity module the table imports by
+        # bare name; a direct ``load`` would raise ModuleNotFoundError when
+        # ``scripts/`` is not already on ``sys.path``.
+        self.table = load_table()
         # The release is read from its pin rather than restated here: the
         # toolchain record names the sites that may carry a pinned version.
         self.version = (ROOT / 'tools/verus/VERSION').read_text().strip()
