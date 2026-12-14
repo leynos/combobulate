@@ -70,6 +70,10 @@ ABORT_SUMMARY = "error: aborting due to"
 # to a function rather than counted as an anonymous failure.
 LOCATION = re.compile(r"(?m)^\s+--> \S+:\d+:\d+\s*$")
 
+# The path and line inside one location line, so a diagnostic can be bound to
+# the function whose source span contains it: ``--> path/to.rs:46:9``.
+SOURCE_POSITION = re.compile(r"(?P<path>\S+):(?P<line>\d+):\d+")
+
 # The caret row of a diagnostic excerpt: ``   |         ^^^^ failed this
 # postcondition``. The carets underline exactly the clause the compiler marked
 # as failed, so the marked source span can be read from the line above them.

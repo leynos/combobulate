@@ -92,5 +92,33 @@ class Ac08StartupTests(ManifestBinding):
         )
 
 
+class Ac02LaunchErrorTests(ManifestBinding):
+    """A launch error's text must not decide a budget or resource outcome."""
+
+    def _record(self, error: str) -> dict:
+        """Transcribe a run whose only harness failed to start with `error`."""
+        with RawDirectory("ac02-zero_extent_wins.json", "ac02-zero_extent_wins.log") as raw:
+            raw.replace("ac02-zero_extent_wins.json", error=error, wall_seconds=0.0)
+            return measurement().ac02_record(raw.path, metadata(), DATE)
+
+    def test_an_error_mentioning_timed_out_is_not_resource_exhausted(self) -> None:
+        """`timed out` in a launch message is text, not an observed timeout."""
+        record = self._record("could not spawn /usr/bin/time: timed out")
+        self.assertEqual(
+            record["outcome"],
+            "fail",
+            "a launch error's wording must not produce a resource outcome",
+        )
+
+    def test_an_error_mentioning_exceeded_is_not_budget_exceeded(self) -> None:
+        """`exceeded` in a launch message is text, not an observed overrun."""
+        record = self._record("argument list exceeded the kernel limit")
+        self.assertEqual(
+            record["outcome"],
+            "fail",
+            "a launch error's wording must not produce a budget outcome",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -60,6 +60,11 @@ def ac02_record(
     missing = sorted(set(required) - observed)
     samples = []
     failures = []
+    # A launch failure is kept apart from the measured failures. Its text is an
+    # arbitrary error message, so scanning it for "timed out" or "exceeded"
+    # would let an error string decide a resource or budget outcome it never
+    # observed. The launch failures force a `fail` on their own.
+    launch_failures = []
     for path in harnesses:
         wrapper = json.loads(path.read_text(encoding="utf-8"))
         name = path.stem.removeprefix("ac02-")
@@ -69,7 +74,7 @@ def ac02_record(
             # sample would invent a measurement. Record the launch failure
             # instead and fail the harness.
             samples.extend(_startup_workloads(name, wrapper))
-            failures.append(f"{name} could not start: {wrapper['error']}")
+            launch_failures.append(f"{name} could not start: {wrapper['error']}")
             continue
         seconds = _kani_seconds(_log(raw / f"{path.stem}.log"), wrapper)
         samples.extend(_harness_workloads(name, wrapper, seconds))
@@ -83,7 +88,7 @@ def ac02_record(
                 require_unwinding=True,
             )
         )
-    outcome = _ac02_outcome(metadata, failures)
+    outcome = _ac02_outcome(metadata, failures, launch_failures)
     if missing:
         # A missing harness does not erase what the others measured: a timeout
         # or budget overrun among the records that do exist is the more
@@ -138,14 +143,17 @@ def _job_workload(metadata: dict) -> dict:
     ).record()
 
 
-def _ac02_outcome(metadata: dict, failures: list[str]) -> str:
+def _ac02_outcome(
+    metadata: dict, failures: list[str], launch_failures: list[str] | None = None
+) -> str:
     """Decide AC-02's outcome from the per-harness failures and job time.
 
     A budget overrun and a wrong verdict are different findings: the first is
     the owner's scope decision (OD-4), the second is a defect. The outcome keeps
     them apart so a record never turns one into the other. An unobserved job
     time fails the record: the per-job budget cannot pass without a
-    measurement.
+    measurement. A launch failure is a plain failure: its error text is not
+    scanned, so an arbitrary message cannot decide a budget outcome.
     """
     if any("process group running" in failure for failure in failures):
         return "resource-exhausted"
@@ -153,7 +161,7 @@ def _ac02_outcome(metadata: dict, failures: list[str]) -> str:
         return "resource-exhausted"
     if any("exceeded" in failure for failure in failures):
         return "budget-exceeded"
-    if failures:
+    if failures or launch_failures:
         return "fail"
     seconds = _job_seconds(metadata)
     if seconds is None:

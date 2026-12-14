@@ -13,9 +13,10 @@ corpus reaches the skipped class and an unsatisfied witness.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
-from . import syntax
+from . import spans, syntax
 from .model import FunctionResult, Summary, VerusLog
 from .manifest import Control, Manifest
 
@@ -59,7 +60,10 @@ class Decision:
 
 
 def decide(
-    log: VerusLog, manifest: Manifest, control_logs: dict[str, VerusLog]
+    log: VerusLog,
+    manifest: Manifest,
+    control_logs: dict[str, VerusLog],
+    sources: Mapping[str, str] | None = None,
 ) -> Decision:
     """Decide one Verus claim.
 
@@ -72,6 +76,13 @@ def decide(
     control_logs
         Each control's parsed log, keyed by its function name. An absent entry
         is an unrun control, never an assumed rejection.
+    sources
+        The manifest's source texts, keyed by repository-relative path. When
+        supplied, a control's diagnostic location must fall inside the named
+        function's span in one of them; without it the location can only be
+        required to exist, which a mixed log could satisfy from another
+        function. The checker passes the bound sources so the stronger rule is
+        the one the gate uses.
 
     Returns
     -------
@@ -92,7 +103,7 @@ def decide(
         _witness(log, witness.function) for witness in manifest.witnesses
     )
     controls = tuple(
-        _control(manifest_control, control_logs)
+        _control(manifest_control, control_logs, sources)
         for manifest_control in manifest.controls
     )
     run_mode = _run_mode(log)
@@ -164,7 +175,11 @@ def _partial_witness(log: VerusLog, result: FunctionResult) -> bool:
     return result.rlimit == 0
 
 
-def _control(control: Control, control_logs: dict[str, VerusLog]) -> tuple[bool, str]:
+def _control(
+    control: Control,
+    control_logs: dict[str, VerusLog],
+    sources: Mapping[str, str] | None = None,
+) -> tuple[bool, str]:
     """A required control is rejected only by its own diagnostic.
 
     A control log that failed for a budget or tool reason is
@@ -172,7 +187,10 @@ def _control(control: Control, control_logs: dict[str, VerusLog]) -> tuple[bool,
     so the record cannot count it. A counterexample log must name this
     control's function as failed and carry the control's declared diagnostic
     for it; a counterexample from another function, or a different failure of
-    this one, is not the rejection the manifest describes.
+    this one, is not the rejection the manifest describes. When ``sources`` is
+    supplied, the diagnostic's location must fall inside the named function's
+    span, so a mixed log cannot pair one function's failed result with
+    another's whose clause happens to match.
     """
     name = control.function
     log = control_logs.get(name)
@@ -182,7 +200,7 @@ def _control(control: Control, control_logs: dict[str, VerusLog]) -> tuple[bool,
     if (
         outcome == COUNTEREXAMPLE
         and _control_failed(log, name)
-        and _control_diagnostic(log, control)
+        and _control_diagnostic(log, control, sources)
     ):
         return (True, REJECTED_AS_INTENDED)
     if outcome == VERIFIED:
@@ -206,7 +224,9 @@ def _control_failed(log: VerusLog, name: str) -> bool:
     )
 
 
-def _control_diagnostic(log: VerusLog, control: Control) -> bool:
+def _control_diagnostic(
+    log: VerusLog, control: Control, sources: Mapping[str, str] | None = None
+) -> bool:
     """Return whether one diagnostic is the declared failure at its own clause.
 
     The declared text is the clause source line, so a control that fails a
@@ -226,51 +246,22 @@ def _control_diagnostic(log: VerusLog, control: Control) -> bool:
     control; when one does carry a location, :func:`_control_failed` has
     already established that this control was the run's only measured
     function, so a diagnostic the run emitted belongs to it.
+
+    When ``sources`` is supplied, the location must also fall inside the named
+    function's span. Two controls can declare the same clause (C1 for both
+    ``mutant_multiply_before_zero`` and ``mutant_first_extent_only``), so
+    without this a mixed log could pair one function's failed result with the
+    other function's matching diagnostic.
     """
     return any(
         error.startswith(syntax.POSTCONDITION)
-        and syntax.LOCATION.search(error) is not None
+        and spans.location_within(error, control.function, sources)
         and any(
             control.expected_failure in clause
-            for clause in _marked_clauses(error)
+            for clause in spans.marked_clauses(error)
         )
         for error in log.errors
     )
-
-
-def _marked_clauses(block: str) -> list[str]:
-    """Return the source spans a diagnostic's caret rows underline.
-
-    Each caret row underlines the clause directly above it. The span is
-    sliced out of that line by column, so C1 quoted in a trailing comment of
-    a C2 failure is not counted: only the underlined clause is.
-    """
-    clauses: list[str] = []
-    lines = block.splitlines()
-    for index, line in enumerate(lines):
-        match = syntax.MARKED.match(line)
-        if match is None or index == 0:
-            continue
-        carets = match["carets"]
-        start = len(carets) - len(carets.lstrip())
-        end = start + len(carets.strip())
-        clauses.append(_span(lines[index - 1], start, end))
-    return clauses
-
-
-def _span(source: str, start: int, end: int) -> str:
-    """Return the source text a caret row underlines, aligned on the gutter.
-
-    The caret margin and the source line share the ``|`` gutter, so the
-    columns are counted after the gutter on both. A source line without the
-    gutter is malformed: the caret columns cannot be aligned to it, and
-    returning the whole line would let a clause quoted in a trailing comment
-    match. It yields no clause, so the control fails closed.
-    """
-    gutter = source.find("|")
-    if gutter < 0:
-        return ""
-    return source[gutter + 1:][start:end].strip()
 
 
 def _named_result(log: VerusLog, name: str) -> FunctionResult | None:

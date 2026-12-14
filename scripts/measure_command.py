@@ -54,6 +54,21 @@ CLEANUP_FAILURE_STATUS = 125
 CGROUP_PEAK = Path("/sys/fs/cgroup/memory.peak")
 
 
+class RecordWriteError(OSError):
+    """The run finished but its record could not be written.
+
+    A start failure raises ``OSError`` before the process exists; this one is
+    raised after it has exited and carries the facts that could not be stored,
+    so the caller can still tell an unconfirmed cleanup from a confirmed one.
+    """
+
+    def __init__(self, record: dict, error: OSError) -> None:
+        """Retain the record whose write failed and the underlying error."""
+        super().__init__(str(error))
+        self.record = record
+        self.error = error
+
+
 @dataclass(frozen=True, slots=True)
 class RunRequest:
     """One command and the wrapper settings it runs under."""
@@ -220,9 +235,15 @@ def run(request: RunRequest, *, time_command: str | None = None) -> dict:
         "cgroup_peak_bytes": cgroup_peak(),
         "log": str(request.log_path),
     }
-    request.record_path.write_text(
-        json.dumps(record, indent=2) + "\n", encoding="utf-8"
-    )
+    try:
+        request.record_path.write_text(
+            json.dumps(record, indent=2) + "\n", encoding="utf-8"
+        )
+    except OSError as error:
+        # The run happened; only its record is missing. Distinguishing this from
+        # a start failure keeps the caller from treating an unconfirmed cleanup
+        # as a launch problem and continuing beside a leaked process group.
+        raise RecordWriteError(record, error) from error
     return record
 
 
@@ -297,6 +318,24 @@ def measure(
             ),
             time_command=installed,
         )
+    except RecordWriteError as error:
+        # The run finished but its record could not be stored. The cleanup
+        # status is the fact the caller acts on: an unconfirmed cleanup must
+        # still stop the loop, and a confirmed one must not be read as a start
+        # failure (127) whose zero wall time would look like "never ran".
+        if not error.record.get("cleanup_confirmed", True):
+            print(
+                f"the measured process group did not stop and its record could "
+                f"not be written to {record}: {error.error}",
+                file=sys.stderr,
+            )
+            return CLEANUP_FAILURE_STATUS
+        print(
+            f"the run finished but its record could not be written to {record}: "
+            f"{error.error}",
+            file=sys.stderr,
+        )
+        return 1
     except OSError as error:
         failure = startup_failure(command, log_path, memory_limit, error)
         record.write_text(json.dumps(failure, indent=2) + "\n", encoding="utf-8")

@@ -105,6 +105,66 @@ class MarkedClauseTests(unittest.TestCase):
         )
 
 
+class FunctionSpanTests(unittest.TestCase):
+    """A diagnostic's location must fall in the named control's own function."""
+
+    def test_a_diagnostic_from_another_function_is_not_the_named_control(self) -> None:
+        """Two controls can share a clause; the location must still be theirs.
+
+        ``mutant_multiply_before_zero`` and ``mutant_first_extent_only`` both
+        declare C1. A mixed log could report the first as measured and failed
+        while its C1 diagnostic is located in the second function. With the
+        sources supplied, the location falls outside the named function's span,
+        so the control is `rejected-otherwise`.
+        """
+        name = "mutant_multiply_before_zero"
+        base = json.loads((CORPUS / "manifest.json").read_text())
+        declared = dict(base["controls"][0], function=name)
+        # Line 103 is `mutant_first_extent_only` in the mutants source, not the
+        # named control (39-76), so the location belongs to another function.
+        failure = (
+            "error: postcondition not satisfied\n"
+            "  --> crates/combobulate-kernel/verus/cardinality_mutants.rs:106:9\n"
+            "   |\n"
+            "106 |         c1(seq![a, b, c], limit, r),\n"
+            "   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition\n"
+        )
+        times = {
+            "times-ms": {
+                "smt": {
+                    "smt-run-module-times": [
+                        {"function-breakdown": [{"function": name, "success": False, "rlimit": 1000}]}
+                    ]
+                }
+            },
+            "verification-results": {"verified": 0, "errors": 1},
+        }
+        log = (
+            "note: verifying root module (selected functions)\n\n"
+            + failure
+            + "\nerror: aborting due to 1 previous error\n\n"
+            + json.dumps(times)
+        )
+        sources = {
+            "crates/combobulate-kernel/verus/cardinality_mutants.rs": (
+                SCRIPTS.parent / "crates/combobulate-kernel/verus/cardinality_mutants.rs"
+            ).read_text(encoding="utf-8"),
+        }
+        document = dict(base)
+        document["controls"] = [declared, *base["controls"][1:]]
+        decision = decide(
+            parse((CORPUS / "verified.log").read_text(encoding="utf-8")),
+            manifest_from_document(document),
+            {name: parse(log)},
+            sources,
+        )
+        self.assertIn(
+            (True, REJECTED_OTHERWISE),
+            decision.negative_controls,
+            "a diagnostic outside the named function must not count as its rejection",
+        )
+
+
 class MalformedExcerptTests(unittest.TestCase):
     """A source line without the gutter names no span, so it cannot match."""
 

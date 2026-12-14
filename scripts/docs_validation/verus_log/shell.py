@@ -109,12 +109,15 @@ def bind_verdict(
     control_logs = _control_logs(root, manifest)
     if isinstance(control_logs, MissingEvidence):
         return control_logs
+    sources = _source_texts(root, manifest)
+    if isinstance(sources, MissingEvidence):
+        return sources
     try:
         log = parse(log_data.decode("utf-8", errors="replace"))
     except VerusLogError as error:
         decision = _refused(manifest, str(error))
     else:
-        decision = decide(log, manifest, control_logs)
+        decision = decide(log, manifest, control_logs, sources)
     return _result(
         ResultIdentity(
             decision, log_path, log_sha256, manifest_path, manifest_sha256
@@ -204,6 +207,23 @@ def _control_logs(
         except VerusLogError as error:
             return MissingEvidence("control log", control.log.path, str(error))
     return parsed
+
+
+def _source_texts(root: Path, manifest: Manifest) -> dict[str, str] | MissingEvidence:
+    """Read the manifest's sources as text, keyed by repository-relative path.
+
+    The decision binds a control's diagnostic location to the named function's
+    span, which needs the source text. The digests were already checked by
+    ``bound_sources`` on the trust-audit path; reading them here repeats the
+    check so a verdict never rests on bytes this call did not verify.
+    """
+    texts: dict[str, str] = {}
+    for source in manifest.sources:
+        data = read_artefact(root, source.path, source.sha256, "source")
+        if isinstance(data, MissingEvidence):
+            return data
+        texts[source.path] = data.decode("utf-8", errors="replace")
+    return texts
 
 
 def _first_mismatch(record: Mapping[str, object]) -> str | None:
