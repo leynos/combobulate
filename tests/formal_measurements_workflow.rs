@@ -113,7 +113,7 @@ fn the_kani_loop_stops_when_cleanup_is_unconfirmed() -> Result<(), String> {
         .take_while(|line| *line != "fi")
         .cloned()
         .collect::<Vec<_>>();
-    if !branch.iter().any(|line| line.starts_with("exit 1")) {
+    if !branch.iter().any(|line| line == "exit 1") {
         return Err(
             "an unconfirmed cleanup must exit the step rather than measure the next harness"
                 .to_owned(),
