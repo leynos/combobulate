@@ -81,15 +81,26 @@ struct Fixture {
 
 impl Fixture {
     /// Create the substitutes and an empty raw directory.
-    fn new() -> std::io::Result<Self> {
+    fn new() -> Self {
         let root = std::env::temp_dir().join(format!(
             "combobulate-ac02-loop-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|elapsed| elapsed.as_nanos())
-                .unwrap_or_default()
+                .map_or(0, |elapsed| elapsed.as_nanos())
         ));
+        let fixture = Self { root };
+        let prepared = fixture.prepare();
+        assert!(
+            prepared.is_ok(),
+            "the scratch fixture must be created: {prepared:?}"
+        );
+        fixture
+    }
+
+    /// Populate the scratch tree, returning any setup error.
+    fn prepare(&self) -> std::io::Result<()> {
+        let root = &self.root;
         // The step runs from the Kani fixture directory, three levels below the
         // repository root, and names the raw directory as `../../../formal-raw`.
         // The scratch working directory has to have the same depth.
@@ -121,19 +132,17 @@ impl Fixture {
         )?;
         // The step's job-time recorder relies on python3; the real interpreter
         // is used directly so the substitute directory cannot shadow it.
-        let python = which_python()?;
         write_script(
             &root.join("bin/python3"),
-            &format!("#!/bin/sh\nexec {python} \"$@\"\n"),
+            &format!("#!/bin/sh\nexec {} \"$@\"\n", which_python()),
         )?;
-        Ok(Self { root })
+        Ok(())
     }
 
     /// Run the step script with the plan's statuses and a fresh call log.
-    fn run(&self, plan: Plan) -> std::io::Result<Output> {
-        let script = measure_script().map_err(|error| {
-            std::io::Error::other(format!("the measurement step is unreadable: {error}"))
-        })?;
+    fn run(&self, plan: Plan) -> Output {
+        let script = measure_script()
+            .unwrap_or_else(|error| panic!("the measurement step is unreadable: {error}"));
         let statuses = plan
             .statuses()
             .iter()
@@ -141,15 +150,22 @@ impl Fixture {
             .collect::<Vec<_>>()
             .join("\n");
         let status_file = self.root.join("status");
-        fs::write(&status_file, format!("{statuses}\n"))?;
+        let prepared = fs::write(&status_file, format!("{statuses}\n"))
+            .and_then(|()| fs::write(self.root.join("calls"), ""));
+        assert!(
+            prepared.is_ok(),
+            "the fixture must be writable: {prepared:?}"
+        );
         let calls = self.root.join("calls");
-        fs::write(&calls, "")?;
         let codegen = matches!(plan, Plan::CodegenFails);
         Command::new("bash")
             .arg("-c")
             .arg(&script)
             .current_dir(self.root.join("work/a/b"))
-            .env("PATH", format!("{}/bin:{}", self.root.display(), path()))
+            .env(
+                "PATH",
+                format!("{}/bin:{}", self.root.display(), SYSTEM_PATH),
+            )
             .env("CALLS", &calls)
             .env("STATUS_FILE", &status_file)
             .env("CARGOKANI_STATUS", if codegen { "1" } else { "0" })
@@ -157,39 +173,57 @@ impl Fixture {
     }
 
     /// Return the number of measured calls the step made.
-    fn calls(&self) -> std::io::Result<usize> {
-        Ok(fs::read_to_string(self.root.join("calls"))?.lines().count())
+    fn calls(&self) -> usize {
+        let text = fs::read_to_string(self.root.join("calls"));
+        assert!(text.is_ok(), "the call log must be readable: {text:?}");
+        text.map_or(0, |log| log.lines().count())
     }
 
-    /// Return the recorded job time field, if the step wrote one.
-    fn job_seconds(&self) -> std::io::Result<Option<i64>> {
-        let text = fs::read_to_string(self.root.join("formal-raw/metadata.json"))?;
-        Ok(serde_json::from_str::<serde_json::Value>(&text)
-            .ok()
-            .and_then(|document| {
-                document
-                    .get("job_seconds")
-                    .and_then(serde_json::Value::as_i64)
-            }))
+    /// Return whether the step recorded a job time.
+    fn records_job_time(&self) -> bool {
+        let text = fs::read_to_string(self.root.join("formal-raw/metadata.json"));
+        assert!(text.is_ok(), "the metadata must be readable: {text:?}");
+        text.is_ok_and(|metadata| {
+            serde_json::from_str::<serde_json::Value>(&metadata)
+                .ok()
+                .and_then(|document| {
+                    document
+                        .get("job_seconds")
+                        .and_then(serde_json::Value::as_i64)
+                })
+                .is_some()
+        })
     }
 }
 
 impl Drop for Fixture {
-    fn drop(&mut self) { let _ = fs::remove_dir_all(&self.root); }
+    fn drop(&mut self) {
+        // Best-effort cleanup: a leftover scratch directory must not turn a
+        // passing test into a failure, and the name is unique per run.
+        let _cleanup = fs::remove_dir_all(&self.root);
+    }
 }
 
-/// The current search path, so the substitutes can still find core utilities.
-fn path() -> String { std::env::var("PATH").unwrap_or_else(|_| "/usr/bin:/bin".to_owned()) }
+/// The system search path the substitutes need for core utilities.
+///
+/// A fixed path avoids reading the ambient environment in the test: the
+/// substitutes call only standard tools, and the repository's toolchain is
+/// addressed by absolute path where it is needed.
+const SYSTEM_PATH: &str = "/usr/local/bin:/usr/bin:/bin";
 
 /// Find the real Python interpreter before the substitutes are on `PATH`.
-fn which_python() -> std::io::Result<String> {
+fn which_python() -> String {
     let output = Command::new("/usr/bin/env")
         .args(["python3", "-c", "import sys; print(sys.executable)"])
-        .output()?;
-    if !output.status.success() {
-        return Err(std::io::Error::other("no python3 interpreter is available"));
-    }
-    Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+        .output();
+    assert!(
+        output.as_ref().is_ok_and(|done| done.status.success()),
+        "a python3 interpreter is required: {output:?}"
+    );
+    output.map_or_else(
+        |_| unreachable!(),
+        |done| String::from_utf8_lossy(&done.stdout).trim().to_owned(),
+    )
 }
 
 /// Write one executable substitute.
@@ -200,98 +234,73 @@ fn write_script(path: &Path, body: &str) -> std::io::Result<()> {
 
 /// Requires every harness to be measured when none fails.
 #[test]
-fn a_clean_job_measures_every_harness() -> Result<(), String> {
-    let fixture = Fixture::new().map_err(|error| format!("fixture: {error}"))?;
-    let output = fixture
-        .run(Plan::AllSucceed)
-        .map_err(|error| format!("step: {error}"))?;
+fn a_clean_job_measures_every_harness() {
+    let fixture = Fixture::new();
+    let output = fixture.run(Plan::AllSucceed);
     assert!(
         output.status.success(),
         "a clean run must succeed, got: {}",
         String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(
-        fixture.calls().map_err(|error| error.to_string())?,
-        5,
-        "every harness must be measured once"
-    );
+    assert_eq!(fixture.calls(), 5, "every harness must be measured once");
     assert!(
-        fixture
-            .job_seconds()
-            .map_err(|error| error.to_string())?
-            .is_some(),
+        fixture.records_job_time(),
         "the job time must be recorded on success"
     );
-    Ok(())
 }
 
 /// Requires an ordinary failure to keep measuring the rest.
 #[test]
-fn an_ordinary_failure_keeps_measuring() -> Result<(), String> {
-    let fixture = Fixture::new().map_err(|error| format!("fixture: {error}"))?;
-    let output = fixture
-        .run(Plan::OrdinaryFailure)
-        .map_err(|error| format!("step: {error}"))?;
+fn an_ordinary_failure_keeps_measuring() {
+    let fixture = Fixture::new();
+    let output = fixture.run(Plan::OrdinaryFailure);
     assert!(
         output.status.success(),
         "an ordinary verification failure must not stop the step"
     );
     assert_eq!(
-        fixture.calls().map_err(|error| error.to_string())?,
+        fixture.calls(),
         5,
         "the remaining harnesses must still be measured"
     );
-    Ok(())
 }
 
 /// Requires an unconfirmed cleanup to stop before the next harness.
 #[test]
-fn an_unconfirmed_cleanup_stops_the_loop() -> Result<(), String> {
-    let fixture = Fixture::new().map_err(|error| format!("fixture: {error}"))?;
-    let output = fixture
-        .run(Plan::CleanupUnconfirmed)
-        .map_err(|error| format!("step: {error}"))?;
+fn an_unconfirmed_cleanup_stops_the_loop() {
+    let fixture = Fixture::new();
+    let output = fixture.run(Plan::CleanupUnconfirmed);
     assert!(
         !output.status.success(),
         "an unconfirmed cleanup must fail the step"
     );
     assert_eq!(
-        fixture.calls().map_err(|error| error.to_string())?,
+        fixture.calls(),
         1,
         "no harness may be measured beside a leaked verifier"
     );
     assert!(
-        fixture
-            .job_seconds()
-            .map_err(|error| error.to_string())?
-            .is_some(),
+        fixture.records_job_time(),
         "an early exit must still record the job time"
     );
-    Ok(())
 }
 
 /// Requires a codegen failure to stop the step and still record the job time.
 #[test]
-fn a_codegen_failure_still_records_the_job_time() -> Result<(), String> {
-    let fixture = Fixture::new().map_err(|error| format!("fixture: {error}"))?;
-    let output = fixture
-        .run(Plan::CodegenFails)
-        .map_err(|error| format!("step: {error}"))?;
+fn a_codegen_failure_still_records_the_job_time() {
+    let fixture = Fixture::new();
+    let output = fixture.run(Plan::CodegenFails);
     assert!(
         !output.status.success(),
         "a codegen failure must fail the step rather than skip the harness"
     );
     assert_eq!(
-        fixture.calls().map_err(|error| error.to_string())?,
+        fixture.calls(),
         0,
         "a harness whose codegen failed must not be measured"
     );
     assert!(
-        fixture
-            .job_seconds()
-            .map_err(|error| error.to_string())?
-            .is_some(),
+        fixture.records_job_time(),
         "the EXIT trap must record the job time on every path"
     );
-    Ok(())
 }

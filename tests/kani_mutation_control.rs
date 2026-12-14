@@ -61,23 +61,33 @@ struct Fixture {
 
 impl Fixture {
     /// Create the substitutes and every directory the recipe changes into.
-    fn new() -> std::io::Result<Self> {
+    fn new() -> Self {
         let root = std::env::temp_dir().join(format!(
             "combobulate-kani-control-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
-                .map(|elapsed| elapsed.as_nanos())
-                .unwrap_or_default()
+                .map_or(0, |elapsed| elapsed.as_nanos())
         ));
+        let fixture = Self { root };
+        let prepared = fixture.prepare();
+        assert!(
+            prepared.is_ok(),
+            "the scratch fixture must be created: {prepared:?}"
+        );
+        fixture
+    }
+
+    /// Populate the scratch tree, returning any setup error.
+    fn prepare(&self) -> std::io::Result<()> {
         for directory in ["probe", "workspace/facade", "kernel", "mutation/src"] {
-            fs::create_dir_all(root.join(directory))?;
+            fs::create_dir_all(self.root.join(directory))?;
         }
         // The target runs the probe, workspace and kernel subjects before the
         // mutation control; only the run inside the mutation directory carries
         // the verdict under test.
         write_script(
-            &root.join("kani"),
+            &self.root.join("kani"),
             concat!(
                 "#!/bin/sh\n",
                 "case \"$PWD\" in\n",
@@ -87,7 +97,7 @@ impl Fixture {
             ),
         )?;
         write_script(
-            &root.join("uv"),
+            &self.root.join("uv"),
             concat!(
                 "#!/bin/sh\n",
                 "for argument in \"$@\"; do\n",
@@ -101,8 +111,7 @@ impl Fixture {
                 "  esac\n",
                 "done\nexit 0\n"
             ),
-        )?;
-        Ok(Self { root })
+        )
     }
 
     /// Run the real `kani` target with every directory redirected to scratch.
@@ -111,8 +120,8 @@ impl Fixture {
     /// command-line assignment overrides but an environment variable does not.
     /// Every path is therefore passed on the command line, so the recipe
     /// cannot read or write the tracked fixture.
-    fn run(&self, verdict: Verdict) -> std::io::Result<Output> {
-        Command::new("make")
+    fn run(&self, verdict: Verdict) -> Output {
+        let output = Command::new("make")
             .args(["-C", env!("CARGO_MANIFEST_DIR"), "kani"])
             .arg(format!("KANI={}", self.root.join("kani").display()))
             .arg(format!("UV={}", self.root.join("uv").display()))
@@ -135,12 +144,23 @@ impl Fixture {
             .arg("KANI_MUTATION_TIMEOUT=60")
             .env("KANI_STATUS", verdict.status().to_string())
             .env("KANI_MESSAGE", verdict.message())
-            .output()
+            .output();
+        assert!(output.is_ok(), "the recipe must be executable: {output:?}");
+        output.unwrap_or_else(|_| unreachable!())
+    }
+
+    /// Return the standard error text the recipe produced.
+    fn stderr(&self, output: &Output) -> String {
+        String::from_utf8_lossy(&output.stderr).into_owned()
     }
 }
 
 impl Drop for Fixture {
-    fn drop(&mut self) { let _ = fs::remove_dir_all(&self.root); }
+    fn drop(&mut self) {
+        // Best-effort cleanup: a leftover scratch directory must not turn a
+        // passing test into a failure, and the name is unique per run.
+        let _cleanup = fs::remove_dir_all(&self.root);
+    }
 }
 
 /// Write one executable substitute.
@@ -156,11 +176,9 @@ fn asserts_accepted(output: &Output) -> bool {
 
 /// Requires an unintended verifier success to fail the target.
 #[test]
-fn a_passing_verifier_fails_the_control() -> Result<(), String> {
-    let fixture = Fixture::new().map_err(|error| format!("fixture: {error}"))?;
-    let output = fixture
-        .run(Verdict::Passed)
-        .map_err(|error| format!("make kani: {error}"))?;
+fn a_passing_verifier_fails_the_control() {
+    let fixture = Fixture::new();
+    let output = fixture.run(Verdict::Passed);
     assert!(
         !output.status.success(),
         "a control that passed must fail the target, got success"
@@ -169,60 +187,50 @@ fn a_passing_verifier_fails_the_control() -> Result<(), String> {
         !asserts_accepted(&output),
         "the target must not claim a rejection it did not observe"
     );
-    Ok(())
 }
 
 /// Requires the intended rejection to pass the target.
 #[test]
-fn the_intended_rejection_passes_the_control() -> Result<(), String> {
-    let fixture = Fixture::new().map_err(|error| format!("fixture: {error}"))?;
-    let output = fixture
-        .run(Verdict::Rejected)
-        .map_err(|error| format!("make kani: {error}"))?;
+fn the_intended_rejection_passes_the_control() {
+    let fixture = Fixture::new();
+    let output = fixture.run(Verdict::Rejected);
     assert!(
         output.status.success(),
         "the intended rejection must pass, got: {}",
-        String::from_utf8_lossy(&output.stderr)
+        fixture.stderr(&output)
     );
     assert!(
         asserts_accepted(&output),
         "the target must report the rejection it accepted"
     );
-    Ok(())
 }
 
 /// Requires a failure without the mutation's message to fail the target.
 #[test]
-fn a_failure_for_another_reason_fails_the_control() -> Result<(), String> {
-    let fixture = Fixture::new().map_err(|error| format!("fixture: {error}"))?;
-    let output = fixture
-        .run(Verdict::WrongMessage)
-        .map_err(|error| format!("make kani: {error}"))?;
+fn a_failure_for_another_reason_fails_the_control() {
+    let fixture = Fixture::new();
+    let output = fixture.run(Verdict::WrongMessage);
     assert!(
         !output.status.success(),
         "a failure that is not the mutation's own must fail the target"
     );
-    Ok(())
 }
 
 /// Requires both timeout statuses to fail the target as budget overruns.
 #[test]
-fn a_timed_out_control_fails_the_target() -> Result<(), String> {
+fn a_timed_out_control_fails_the_target() {
     for verdict in [Verdict::TimedOut, Verdict::Killed] {
-        let fixture = Fixture::new().map_err(|error| format!("fixture: {error}"))?;
-        let output = fixture
-            .run(verdict)
-            .map_err(|error| format!("make kani: {error}"))?;
+        let fixture = Fixture::new();
+        let output = fixture.run(verdict);
         assert!(
             !output.status.success(),
             "status {} must fail the target as a budget overrun",
             verdict.status()
         );
-        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stderr = fixture.stderr(&output);
         assert!(
             stderr.contains("exceeded 60s"),
             "the target must name the budget it exceeded, got: {stderr}"
         );
     }
-    Ok(())
 }
