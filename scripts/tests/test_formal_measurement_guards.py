@@ -138,6 +138,27 @@ class Ac02LaunchErrorTests(ManifestBinding):
             "a parse error's wording must not produce a budget outcome",
         )
 
+    def test_a_record_without_its_log_fails_instead_of_raising(self) -> None:
+        """A wrapper record with no log must not crash the running step.
+
+        A listed harness whose wrapper wrote a record but no log (and no launch
+        error) made no observation; reading the absent log would raise and lose
+        the run. The harness is recorded as an absent sample and fails.
+        """
+        with RawDirectory("ac02-zero_extent_wins.json") as raw:
+            record = measurement().ac02_record(raw.path, metadata(), DATE)
+            workload = next(
+                sample
+                for sample in record["workloads"]
+                if sample["id"] == "kani-zero_extent_wins"
+            )
+        self.assertEqual(record["outcome"], "fail")
+        self.assertEqual(
+            workload["samples"],
+            ["not-recorded"],
+            "the absent log must be recorded as an absent sample",
+        )
+
     def test_a_stray_harness_record_fails_instead_of_raising(self) -> None:
         """A record whose name the manifest omits must not crash transcription.
 

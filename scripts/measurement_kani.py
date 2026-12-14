@@ -84,7 +84,17 @@ def ac02_record(
             samples.extend(_startup_workloads(name, wrapper))
             launch_failures.append(f"{name} could not start: {wrapper['error']}")
             continue
-        seconds = _kani_seconds(_log(raw / f"{path.stem}.log"), wrapper)
+        log_path = raw / f"{path.stem}.log"
+        if not log_path.is_file():
+            # A wrapper record with no launch error but no log either made no
+            # observation the transcriber can trust. The always-running step
+            # must not crash on it: record the absence and fail the harness.
+            samples.extend(
+                _unobserved_workloads(name, wrapper, "its log was not written")
+            )
+            launch_failures.append(f"{name} has no log record")
+            continue
+        seconds = _kani_seconds(_log(log_path), wrapper)
         samples.extend(_harness_workloads(name, wrapper, seconds))
         # Budget failures are our own fixed strings, so scanning them for a
         # verb is sound. Verdict failures include a parse error's text, which
@@ -295,6 +305,24 @@ def _startup_workloads(name: str, wrapper: dict) -> list[dict]:
         Workload(
             f"kani-{name}",
             f"CBMC verification time of harness {name}: launch failed: {error}",
+            " ".join(wrapper.get("command", [])),
+            "harness time",
+            "s",
+            ["not-recorded"],
+        ).record()
+    ]
+
+
+def _unobserved_workloads(name: str, wrapper: dict, reason: str) -> list[dict]:
+    """Render a harness with no sound observation as an absent sample.
+
+    The wrapper record exists but its log does not, so no time was observed.
+    The workload names the reason rather than publishing a zero-second sample.
+    """
+    return [
+        Workload(
+            f"kani-{name}",
+            f"CBMC verification time of harness {name}: {reason}",
             " ".join(wrapper.get("command", [])),
             "harness time",
             "s",
