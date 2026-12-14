@@ -9,8 +9,6 @@ license = "ISC"
 # cannot be reached from, or reach, the production crates.
 publish = false
 repository.workspace = true
-homepage.workspace = true
-
 # Deliberately no `[dependencies]`, `[build-dependencies]` or
 # `[dev-dependencies]` table, and no `build` key: OIB-1 is checked by
 # `tests/workspace_boundaries.rs`, and an added table would fail it.
