@@ -105,6 +105,65 @@ class MarkedClauseTests(unittest.TestCase):
         )
 
 
+class MalformedExcerptTests(unittest.TestCase):
+    """A source line without the gutter names no span, so it cannot match."""
+
+    def test_a_source_line_without_the_gutter_is_not_the_marked_failure(self) -> None:
+        """A malformed excerpt must fail closed, not yield the whole line.
+
+        If the source line under a caret row has no ``|`` gutter, the caret
+        columns cannot be aligned to it. Returning the whole line would let a
+        clause quoted in a trailing comment satisfy the declared clause; the
+        control must stay `rejected-otherwise`.
+        """
+        name = "mutant_wrapping_product"
+        base = json.loads((CORPUS / "manifest.json").read_text())
+        declared = dict(base["controls"][1], function=name)
+        # The source line is missing the gutter; the caret row still underlines
+        # a span, and the line names both C2 (the marked failure) and C1.
+        failure = (
+            "error: postcondition not satisfied\n"
+            "  --> crates/combobulate-kernel/verus/cardinality_mutants.rs:85:9\n"
+            "85         c2(seq![a, b, c], limit, r), // c1(seq![a, b, c], limit, r)\n"
+            "   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition\n"
+        )
+        times = {
+            "times-ms": {
+                "smt": {
+                    "smt-run-module-times": [
+                        {"function-breakdown": [{"function": name, "success": False, "rlimit": 1000}]}
+                    ]
+                }
+            },
+            "verification-results": {"verified": 0, "errors": 1},
+        }
+        log = (
+            "note: verifying root module (selected functions)\n\n"
+            + failure
+            + "\nerror: aborting due to 1 previous error\n\n"
+            + json.dumps(times)
+        )
+
+        def verdict(expected_failure: str) -> tuple[tuple[bool, str], ...]:
+            """Decide the fixed log against one declared clause."""
+            document = dict(base)
+            document["controls"] = [
+                dict(declared, expected_failure=expected_failure),
+                *base["controls"][2:],
+            ]
+            return decide(
+                parse((CORPUS / "verified.log").read_text(encoding="utf-8")),
+                manifest_from_document(document),
+                {name: parse(log)},
+            ).negative_controls
+
+        self.assertIn(
+            (True, REJECTED_OTHERWISE),
+            verdict("c1(seq![a, b, c], limit, r)"),
+            "a malformed excerpt must not supply C1 from a trailing comment",
+        )
+
+
 def _marked_c2_log(name: str) -> str:
     """Return a control log that fails C2 while quoting C1 in a comment.
 

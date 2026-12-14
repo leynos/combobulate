@@ -262,13 +262,14 @@ def _span(source: str, start: int, end: int) -> str:
     """Return the source text a caret row underlines, aligned on the gutter.
 
     The caret margin and the source line share the ``|`` gutter, so the
-    columns are counted after the gutter on both. A line that does not hold
-    the gutter yields the whole line, which is never good enough to name a
-    specific clause and so fails closed.
+    columns are counted after the gutter on both. A source line without the
+    gutter is malformed: the caret columns cannot be aligned to it, and
+    returning the whole line would let a clause quoted in a trailing comment
+    match. It yields no clause, so the control fails closed.
     """
     gutter = source.find("|")
     if gutter < 0:
-        return source.strip()
+        return ""
     return source[gutter + 1:][start:end].strip()
 
 
