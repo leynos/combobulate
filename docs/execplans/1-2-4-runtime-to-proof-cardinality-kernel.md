@@ -1695,3 +1695,15 @@ so the remaining work is the whole plan.
 OD-1 to OD-8 (DL-11). No scope changed, because the plan was already written to
 the recommendations; the conditional wording around OD-5 and OD-7 now reads as
 settled. The plan still awaits explicit approval before implementation.
+
+2026-12-14, review round: the CodeRabbit follow-ups found four further defects,
+each reproduced before the fix. The Verus control rule now binds a diagnostic's
+location to the named function's source span (`verus_log/spans.py`), because
+two controls share the C1 clause; the measurement wrapper distinguishes a
+record write failure from a start failure so an unconfirmed cleanup still
+returns 125; the AC-02 outcome no longer scans a launch error's text for
+`timed out` or `exceeded`; and the marked-clause span fails closed when the
+source line lacks its gutter. Each fix carries a regression case proven to fail
+against the pre-fix code. Separately, the hosted Kani job was cleared by
+re-pinning the republished 0.67.0 frontend digest in `rust-prover-tools` (#308)
+and passing the new revision as `prover-tools-sha` in every install step.
