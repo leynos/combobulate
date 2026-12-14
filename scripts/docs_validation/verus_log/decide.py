@@ -119,28 +119,38 @@ def decide(
 
 def _outcome(log: VerusLog) -> str:
     """Classify one positive log, in the precedence the module documents."""
+    refusal = _refusal(log)
+    if refusal is not None:
+        return refusal
+    if log.summary is None:
+        return TOOL_ERROR
+    # A summary can report zero errors while the diagnostics above it name a
+    # failure, for example a postcondition violation the summary did not
+    # count. The diagnostics are the more specific evidence, so a log carrying
+    # one is never ``verified``. Positive fixtures carry no ``error:`` block,
+    # so this cannot reject a genuine pass.
+    if log.summary.errors > 0 or log.errors:
+        return _failed_outcome(log)
+    if log.summary.partial or log.summary.verified == 0:
+        return SKIPPED
+    return VERIFIED
+
+
+def _refusal(log: VerusLog) -> str | None:
+    """Return a pre-summary refusal, which outranks every witness and cover.
+
+    A tool refusal and an unsupported construct both abort before an
+    obligation is reached, and an exhausted resource limit is a budget result
+    rather than a counterexample. Any of the three decides the outcome before
+    the summary is read.
+    """
     if log.tool_failure is not None:
         return TOOL_ERROR
     if log.unsupported is not None:
         return UNSUPPORTED
     if log.resource_exhausted:
         return RESOURCE_EXHAUSTED
-    if log.summary is None:
-        return TOOL_ERROR
-    if log.summary.errors > 0:
-        return _failed_outcome(log)
-    if log.errors:
-        # A summary can report zero errors while the diagnostics above it
-        # name a failure, for example a postcondition violation the summary
-        # did not count. The diagnostics are the more specific evidence, so a
-        # log carrying one is never ``verified``. Positive fixtures carry no
-        # ``error:`` block, so this cannot reject a genuine pass.
-        return _failed_outcome(log)
-    if log.summary.partial:
-        return SKIPPED
-    if log.summary.verified == 0:
-        return SKIPPED
-    return VERIFIED
+    return None
 
 
 def _failed_outcome(log: VerusLog) -> str:
