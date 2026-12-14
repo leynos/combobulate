@@ -906,6 +906,20 @@ the bound-audit and containment cases against a real Windows filesystem and
 symlink model. This is a recorded verification gap, not a claim of Windows
 support; closing it requires a `windows-2022` runner with symlink privileges.
 
+Hosted `Kani` job blocked upstream. Since 2026-12-14 the `Kani` job fails at
+its "Install Kani" step, before any harness runs, because the pinned prebuilt
+frontend archive was republished under its fixed tag. The installer expects
+`ed2bafc239b834e14c6b66fc4838e342e3bc0b814e548e72ea30e84f83dc0974`, but
+`cargo-bins/cargo-quickinstall`'s `kani-verifier-0.67.0` asset now hashes
+`1fbfd86a68b2917d97124d0fabacc5d78d3537d007d6968c4064f27b35e9d18e`. The new
+archive is a genuine repack: its `kani` and `cargo-kani` both report 0.67.0,
+and the native `model-checking/kani` bundle still matches its own pin. The
+digest lives in `rust-prover-tools`, not this repository, so the fix is a
+re-pin there plus a consumer ref bump; tracked as
+[`leynos/rust-prover-tools#307`](https://github.com/leynos/rust-prover-tools/issues/307).
+The other hosted checks (`build-test`, `polars-lint`, `polars-test`, `Verus`,
+`design-check`, Gecko) pass at the current head.
+
 ## Context and orientation
 
 The repository root holds the facade crate `combobulate` (`src/`) and member
