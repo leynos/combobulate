@@ -158,7 +158,7 @@ impl Fixture {
         );
         let calls = self.root.join("calls");
         let codegen = matches!(plan, Plan::CodegenFails);
-        Command::new("bash")
+        let output = Command::new("bash")
             .arg("-c")
             .arg(&script)
             .current_dir(self.root.join("work/a/b"))
@@ -169,7 +169,9 @@ impl Fixture {
             .env("CALLS", &calls)
             .env("STATUS_FILE", &status_file)
             .env("CARGOKANI_STATUS", if codegen { "1" } else { "0" })
-            .output()
+            .output();
+        assert!(output.is_ok(), "the step must be executable: {output:?}");
+        output.unwrap_or_else(|_| unreachable!())
     }
 
     /// Return the number of measured calls the step made.
