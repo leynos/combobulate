@@ -131,8 +131,8 @@ impl Fixture {
                 "    --harness-output) next=harness ;;\n",
                 "    *)\n",
                 "      if [ \"${next-}\" = output ]; then echo body > \"$argument\"; next= ;\n",
-                "      elif [ \"${next-}\" = harness ]; then echo harness > \"$argument\"; next= \
-                 ; fi ;;\n",
+                "      elif [ \"${next-}\" = harness ]; then echo harness > \"$argument\"; ",
+                "next= ; fi ;;\n",
                 "  esac\n",
                 "done\nexit 0\n"
             ),

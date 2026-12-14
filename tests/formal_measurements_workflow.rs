@@ -95,8 +95,11 @@ fn the_kani_loop_stops_when_cleanup_is_unconfirmed() -> Result<(), String> {
         .position(|line| line.contains(&format!("-eq {CLEANUP_FAILURE_STATUS}")))
         .ok_or_else(|| {
             format!(
-                "the loop must test for the wrapper's cleanup-failure status \
-                 {CLEANUP_FAILURE_STATUS}"
+                concat!(
+                    "the loop must test for the wrapper's cleanup-failure status ",
+                    "{}"
+                ),
+                CLEANUP_FAILURE_STATUS
             )
         })?;
     let after_guard = lines
@@ -147,11 +150,11 @@ fn an_interrupted_job_still_records_its_time() -> Result<(), String> {
         ));
     }
     if !lines.iter().any(|line| line == "trap record_job_time EXIT") {
-        return Err(
-            "the step must install the recorder as an EXIT trap, or an interrupted job leaves no \
-             job time"
-                .to_owned(),
-        );
+        return Err(concat!(
+            "the step must install the recorder as an EXIT trap, or an ",
+            "interrupted job leaves no job time"
+        )
+        .to_owned());
     }
     Ok(())
 }
