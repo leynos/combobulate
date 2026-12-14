@@ -22,6 +22,9 @@ from unittest.mock import patch
 SCRIPTS = Path(__file__).resolve().parents[1]
 ROOT = SCRIPTS.parent
 RECORD = ROOT / 'tools/verifier-fixtures/verus-kernel/provenance.json'
+# The cardinality proof's own record. It binds a different source set from the
+# add-kernel record, so a digest check over one does not cover the other.
+CARDINALITY_RECORD = ROOT / 'tools/verifier-fixtures/verus-kernel/cardinality/provenance.json'
 
 # The exact summary the pinned positive root must print. It is one line, and
 # the pattern that reads it is anchored to the end of the log, so a test that

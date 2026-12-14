@@ -117,8 +117,10 @@ superseded work is repeated.
   every ledger component linked to the task has one current record at an
   accepted level. `spec/proof-obligations.json` links `PF01.proof@1.2.4` and
   `PF09.proof@1.2.4`, both accepting only `proof`. Proof-evidence records are
-  therefore required by this task, not optional. No record, `spec/evidence/`
-  directory, or binding exists yet.
+  therefore required by this task, not optional. At planning time no record,
+  `spec/evidence/` directory, or binding existed; the implementation now
+  commits the `PF01.proof@1.2.4` record and its evidence binding (see the
+  completed delivery milestone at 2026-12-12 below).
 - Stale statuses in older plans (`1-1-…` reads IN PROGRESS, `1-2-1-…` and
   `1-2-2-…` read APPROVED) belong to historical documents and are left
   untouched.
@@ -749,10 +751,13 @@ and report if a budget fails.
 
 - DL-19. Decision: AC-02's registered measurement tool is amended from
   `systemd-run` to GNU time -v on the waited process tree, with the cgroup
-  `memory.peak` recorded beside it. The threshold, estimand and decision rule
-  are unchanged; the estimator changes from the aggregate cgroup peak to the
-  maximum resident set of the measured process tree. Reason: the hosted runner
-  has no user systemd manager, so the registered tool could not run there; the
+  `memory.peak` recorded beside it. The threshold and decision rule are
+  unchanged, but the estimand is not: the registered quantity moves from the
+  aggregate cgroup peak to the maximum resident set of the measured process
+  (the process `time` waited on, not a sum over the whole tree). The record
+  states that estimator and does not claim an aggregate process-tree peak. The
+  owner accepted that substitution as OD-9. Reason: the hosted runner has no
+  user systemd manager, so the registered tool could not run there; the
   observed per-harness maximum-RSS values (24.0 MiB to 95.0 MiB) remain below
   the 128 MiB ceiling. ADR-0008's 2026-12-12 amendment records the change, and
   the owner accepted the estimator substitution as OD-9 on 2026-12-12.
@@ -917,8 +922,20 @@ and the native `model-checking/kani` bundle still matches its own pin. The
 digest lives in `rust-prover-tools`, not this repository, so the fix is a
 re-pin there plus a consumer ref bump; tracked as
 [`leynos/rust-prover-tools#307`](https://github.com/leynos/rust-prover-tools/issues/307).
-The other hosted checks (`build-test`, `polars-lint`, `polars-test`, `Verus`,
-`design-check`, Gecko) pass at the current head.
+The re-pin is open as
+[`leynos/rust-prover-tools#308`](https://github.com/leynos/rust-prover-tools/pull/308)
+(commit `c8101c1`): it updates the frontend digest to `1fbfd86a…`, corrects
+the recorded archive size to 508,280 bytes, and its `lint-test` check passes.
+This repository's `.github/workflows/formal*.yml` are new files in this
+delivery, so once #308 merges they must pass the new revision as
+`prover-tools-sha` (the shared action's default is still the stale estate
+revision); the local `tools/rust-prover-tools/REF` and
+`spec/toolchain-profiles.json` bump with it. The other hosted checks
+(`build-test`, `polars-lint`, `polars-test`, `Verus`, `design-check`, Gecko)
+pass at the current head, and the re-pinned installer's `make kani` was proved
+locally end-to-end (the harness gates passed; the mutation-control timeout in
+the local run is the per-fixture budget, tracked separately from the install
+fault).
 
 ## Context and orientation
 

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -76,7 +77,7 @@ class TimeoutTests(unittest.TestCase):
                 command=[
                     "/bin/sh",
                     "-c",
-                    f"sleep 30 & echo $! > {pidfile}; wait",
+                    f"sleep 30 & echo $! > {shlex.quote(str(pidfile))}; wait",
                 ],
                 record_path=root / "record.json",
                 log_path=root / "run.log",
@@ -336,6 +337,30 @@ class StartupTests(unittest.TestCase):
         self.assertIsNone(record["peak_rss_bytes"], "no memory was observed")
         self.assertFalse(record["timed_out"], "a start failure is not a timeout")
         self.assertIn("error", record, "the launch failure must be recorded")
+
+    def test_a_missing_time_tool_still_writes_into_a_new_directory(self) -> None:
+        """A launch failure must create the record's directory before writing.
+
+        ``--record raw/ac08.json`` names a directory the workflow has not made
+        yet. The missing-tool branch bypasses ``run()``, so without an explicit
+        ``mkdir`` the write raises FileNotFoundError and no record survives.
+        """
+        module = measurement()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            module.TIME = str(root / "missing-time")
+            record_path = root / "raw" / "ac08.json"
+            status = module.measure(
+                ["/bin/true"],
+                record=record_path,
+                timeout=5,
+                memory_limit=None,
+            )
+            written = record_path.is_file()
+            record = json.loads(record_path.read_text(encoding="utf-8")) if written else {}
+        self.assertEqual(status, 127, "a start failure must exit 127")
+        self.assertTrue(written, "the launch failure must leave its record behind")
+        self.assertIn("error", record, "the record must name the launch failure")
 
     def test_a_command_that_cannot_start_is_measured_not_a_launch_failure(self) -> None:
         """A missing command is `time` reporting 127, not a missing tool.

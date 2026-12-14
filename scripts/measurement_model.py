@@ -29,6 +29,13 @@ AC08 = {
 }
 AC02 = {"harness_seconds": 10, "job_seconds": 100, "memory_mib": 128}
 
+# The registered runner class the frozen budgets were calibrated against. The
+# workflow records the observed thread count, so a record that claims this
+# class while its run observed a different one is refused rather than rendered
+# with the class constants. Memory and architecture are fixed by the runner
+# image label ("ubuntu-24.04"), which the workflow does not sample.
+REGISTERED_THREADS = 4
+
 # Kani prints its verification time on its own line; the parser records that it
 # saw one but not the value, so it is read here.
 KANI_TIME = re.compile(r"(?m)^Verification Time: (?P<seconds>\d+(?:\.\d+)?)s$")
@@ -85,7 +92,13 @@ class Workload:
 
 
 def _record(context: RecordContext, outcome: str, workloads: list[dict], conditions: str) -> dict:
-    """Render one acceptance record in the schema's shape."""
+    """Render one acceptance record in the schema's shape.
+
+    The observed thread count is checked against the registered runner class
+    before the class constants are written: a run that observed a different
+    machine cannot claim the budgets were calibrated for this one.
+    """
+    _require_registered_runner(context.metadata)
     return {
         "id": context.identifier,
         "purpose": "acceptance",
@@ -112,6 +125,23 @@ def _record(context: RecordContext, outcome: str, workloads: list[dict], conditi
         "conditions": conditions,
         "workloads": workloads,
     }
+
+
+def _require_registered_runner(metadata: dict) -> None:
+    """Refuse a run whose observed thread count is not the registered class.
+
+    The record renders the class constants, so an unobserved or different
+    thread count must fail closed rather than be described as the calibrated
+    machine it was not measured on.
+    """
+    observed = metadata.get("threads")
+    if isinstance(observed, bool) or not isinstance(observed, int):
+        raise MeasurementInputError("the runner metadata records no observed thread count")
+    if observed != REGISTERED_THREADS:
+        raise MeasurementInputError(
+            f"the run observed {observed} threads, but the accepted runner class "
+            f"has {REGISTERED_THREADS}"
+        )
 
 
 def _manifest_harnesses() -> dict[str, list[str]]:

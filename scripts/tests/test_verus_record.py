@@ -17,7 +17,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from verus_kernel_fixtures import RECORD, ROOT, SCRIPTS, load, load_driver
+from verus_kernel_fixtures import (
+    CARDINALITY_RECORD,
+    RECORD,
+    ROOT,
+    SCRIPTS,
+    load,
+    load_driver,
+)
 
 class WriterTests(unittest.TestCase):
     """The writer must publish what a reader re-runs, not only what it saw."""
@@ -193,17 +200,35 @@ class RecordTests(unittest.TestCase):
         nothing else in the record would show the difference. A driver edit
         that is not followed by ``make verus-kernel`` fails here.
         """
-        stale = {
-            relative: recorded
-            for relative, recorded in self._record()['source_digests'].items()
-            if self.record.structural_digest(ROOT / relative) != recorded
-        }
+        self.assertEqual(
+            self._stale_digests(self._record()),
+            {},
+            'run `make verus-kernel` to rebind edited sources',
+        )
+
+    def test_every_cardinality_source_digest_still_describes_its_file(self) -> None:
+        """The cardinality record binds its own sources, not the add kernel's.
+
+        The add-kernel record does not list the cardinality sources, so its
+        digest check cannot cover them. A driver edit that is not followed by
+        ``make verus-kernel`` leaves this record stale, and nothing else in it
+        would show the difference.
+        """
+        record = json.loads(CARDINALITY_RECORD.read_text(encoding='utf-8'))
 
         self.assertEqual(
-            stale,
+            self._stale_digests(record),
             {},
-            f'run `make verus-kernel` to rebind edited sources: {sorted(stale)}',
+            'run `make verus-kernel` to rebind the cardinality sources',
         )
+
+    def _stale_digests(self, record: dict) -> dict:
+        """Return each bound source whose stored digest no longer matches it."""
+        return {
+            relative: recorded
+            for relative, recorded in record['source_digests'].items()
+            if self.record.structural_digest(ROOT / relative) != recorded
+        }
 
     def test_the_record_hands_admission_to_the_proof_profile(self) -> None:
         """The observations must name PF05 as the admitting component."""

@@ -1616,14 +1616,23 @@ label. Its two jobs are independent:
   `ac02-<name>.json` and log per harness and records the subject's harness
   inventory, declared covers and unwinding requirement in `metadata.json`; the
   artefact is `formal-measurements-ac-02`. Per-harness peak memory is GNU time's
-  `Maximum resident set size` for the waited process tree, with the cgroup
-  `memory.peak` beside it; ADR-0008's 2026-12-12 amendment records why the
+  `Maximum resident set size` for the process it waited on, recorded beside
+  the cgroup `memory.peak`. Those are different quantities: the registered
+  ceiling is decided against the maximum-RSS estimator, which the owner
+  accepted as OD-9, and the record does not claim an aggregate process-tree
+  peak. ADR-0008's 2026-12-12 amendment records the substitution and why the
   hosted job uses that tool.
 
 `scripts/formal_measurement.py` validates each record against
 `spec/measurement-record.schema.json` and decides the outcome against the
 frozen thresholds. Both transcription steps run with `if: always()`, so a
-timed-out run still leaves a record. Committed acceptance records live in
+timed-out run still leaves a record. A record may only claim the registered
+runner class it observed: the transcription refuses metadata whose observed
+thread count is not 4, rather than rendering the fixed class constants for a
+machine the run did not measure. When the timing tool never started, the
+wrapper's record carries the launch error and the transcription records an
+absent sample and a failed outcome instead of publishing a zero-second run or
+raising on the missing log. Committed acceptance records live in
 `spec/measurements/`; calibration records, including
 `spec/calibration/verus-hosted-direct.json` for AC-08, live in
 `spec/calibration/`. AC-01 is retained as the historical control and AC-08 is
@@ -1821,11 +1830,12 @@ the shipped Rust declarations, so a catalogue id or symbol that drifts from the
 code fails a test rather than leaving a record about an operation that no
 longer exists. Re-run `make verus-kernel` after any edit to the kernel, the
 contract, the mutants, or any of the scripts the record binds: the record is
-fully regenerated, and a committed digest that disagrees with its source fails
-a test. The bound set is the driver, the verdict rules, the diagnostic reader,
-the body mutation, the identity statement, the kernel table and the record
-writer, so splitting one of them does not leave a deciding rule outside the
-record.
+fully regenerated, and for both the add-kernel and the cardinality records a
+committed digest that disagrees with its source fails a test
+(`test_verus_record.py` checks each record's bound set separately). The bound
+set is the driver, the verdict rules, the diagnostic reader, the body mutation,
+the identity statement, the kernel table and the record writer, so splitting
+one of them does not leave a deciding rule outside the record.
 
 `.github/workflows/formal.yml` runs `make verus-kernel` in its Verus job after
 the shared install-prover-tools action has installed Verus and Z3, and uploads

@@ -156,11 +156,13 @@ def _walk(root: Path, drivers: Iterable[str],
     # so a failure there is not necessarily a compile error.
     reached_by_mod: set[tuple[str, bool]] = set()
     failures: dict[tuple[str, bool], str] = {}
-    # A seed folds separators only on a host where a backslash separates path
-    # components. On POSIX it is part of the name, and rewriting it would make
-    # two distinct sources collapse into one.
+    # A seed is canonicalised to the one repository key equivalent spellings
+    # share: ``src/lib.rs`` and ``./src/lib.rs`` name the same file, and keying
+    # ``scanned`` by the raw spelling would report that file twice. Containment
+    # is validated first, so a symlink or escape is refused rather than
+    # collapsed into a real path.
     pending = [
-        (native_separators(driver), False)
+        (_canonical_driver(root, driver), False)
         for driver in drivers
     ]
     pending = list(dict.fromkeys(pending))
@@ -226,6 +228,21 @@ def items_of(files: Iterable[AuditedFile]) -> tuple[Mapping[str, str | None], ..
     return tuple({'item': item.item, 'location': f'{file.path}:{item.line}:{item.column}',
                   'covered_by': None}
                  for file in files for item in file.items)
+
+
+def _canonical_driver(root: Path, driver: str) -> str:
+    """Return the repository key a driver names, after validating containment.
+
+    ``resolve_repository_path`` walks the components in order and refuses a
+    symlink or an escape, so a caller's spelling cannot borrow the root's
+    prefix or alias a real file through a link. Only after that check is the
+    spelling normalized: ``native_separators`` folds a Windows separator, and
+    ``normpath`` collapses ``.`` and ``..`` so two spellings of one file share
+    one key. A POSIX backslash is left alone, because there it is part of the
+    name rather than a separator.
+    """
+    resolve_repository_path(root, driver)
+    return native_relative(driver)
 
 
 def scan_tree(root: Path, relative: str, procedural_macro: bool = False) -> ScanResult:

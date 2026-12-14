@@ -40,10 +40,21 @@ class ProblemsTests(unittest.TestCase):
         found = problems([Dependency("kani", "normal")], ("combobulate-kernel",), [])
         self.assertIn("the kernel depends on 'kani' (normal)", found)
 
-    def test_a_facade_verifier_edge_is_refused(self) -> None:
-        """The shipped facade must not depend on a verifier either."""
-        found = problems([], ("combobulate-kernel",), [Dependency("vstd", "dev")])
-        self.assertIn("the facade depends on 'vstd' (dev)", found)
+    def test_every_forbidden_facade_edge_is_refused(self) -> None:
+        """The shipped facade must not depend on any verifier.
+
+        Each forbidden name is exercised, so shrinking ``FORBIDDEN`` to one
+        entry would leave this case passing while the facade silently admitted
+        the others.
+        """
+        for name in ("kani", "verus", "vstd", "z3"):
+            with self.subTest(dependency=name):
+                found = problems([], ("combobulate-kernel",), [Dependency(name, "dev")])
+                self.assertIn(
+                    f"the facade depends on {name!r} (dev)",
+                    found,
+                    f"{name} must be refused in the facade's dependencies",
+                )
 
     def test_a_subject_outside_the_allowlist_is_refused(self) -> None:
         """A proof subject may depend on the kernel and nothing else."""

@@ -69,3 +69,8 @@ ABORT_SUMMARY = "error: aborting due to"
 # A control's rejection must name a location, so the diagnostic can be tied
 # to a function rather than counted as an anonymous failure.
 LOCATION = re.compile(r"(?m)^\s+--> \S+:\d+:\d+\s*$")
+
+# The caret row of a diagnostic excerpt: ``   |         ^^^^ failed this
+# postcondition``. The carets underline exactly the clause the compiler marked
+# as failed, so the marked source span can be read from the line above them.
+MARKED = re.compile(r"(?m)^(?P<margin>\s*)\|(?P<carets>\s*\^+)")

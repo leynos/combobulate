@@ -266,6 +266,12 @@ def measure(
     the next workload beside a leaked one.
     """
     log_path = log or record.with_suffix(".log")
+    # A launch failure still has to leave a readable record, so the record's
+    # directory is created here rather than only inside run(). Otherwise the
+    # missing-timing-tool branch below would fail with FileNotFoundError on
+    # `--record raw/ac08.json` and publish nothing at all.
+    record.parent.mkdir(parents=True, exist_ok=True)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
     # The wrapper starts `time`, not the command. A launch failure therefore
     # means the timing tool is missing, while a command that cannot start is
     # `time` reporting status 127. Both have to leave a readable record.

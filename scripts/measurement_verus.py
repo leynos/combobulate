@@ -28,25 +28,62 @@ def ac08_record(raw: Path, metadata: dict, recorded_on: str) -> dict:
     measured outcome, ``resource-exhausted``, so its wrapper facts are recorded
     without requiring the verifier to have printed a summary. A run that
     completed must report per-function rlimits; without them the rlimit claim
-    has no measurement and the run is a failure rather than a zero.
+    has no measurement and the run is a failure rather than a zero. A wrapper
+    that never started (its record carries ``error``) wrote no log and observed
+    no wall time, so the launch failure is recorded as an absent sample and the
+    outcome is a failure.
     """
     wrapper = json.loads((raw / "ac08.json").read_text(encoding="utf-8"))
-    parsed = _ac08_log(raw / "ac08.log", bool(wrapper.get("timed_out")))
-    outcome = _ac08_outcome(wrapper, parsed, metadata)
-    return _record(
-        RecordContext(
-            identifier=f"ac-08-verus-{recorded_on}",
-            control="AC-08",
-            recorded_on=recorded_on,
-            metadata=metadata,
-        ),
-        outcome,
-        _ac08_workloads(wrapper, parsed),
-        conditions=(
-            "GitHub-hosted runner; one run per candidate; the timed region is "
-            "the whole Verus invocation; no verification cache."
-        ),
+    context = RecordContext(
+        identifier=f"ac-08-verus-{recorded_on}",
+        control="AC-08",
+        recorded_on=recorded_on,
+        metadata=metadata,
     )
+    if "error" in wrapper:
+        # The timing tool never started, so no wall time was observed and the
+        # wrapper wrote no log. Recording its zero would invent a measurement;
+        # the launch failure is carried in its place instead.
+        return _record(
+            context,
+            "fail",
+            _ac08_startup_workloads(wrapper),
+            conditions=_ac08_conditions(),
+        )
+    parsed = _ac08_log(raw / "ac08.log")
+    return _record(
+        context,
+        _ac08_outcome(wrapper, parsed, metadata),
+        _ac08_workloads(wrapper, parsed),
+        conditions=_ac08_conditions(),
+    )
+
+
+def _ac08_conditions() -> str:
+    """The fixed conditions every AC-08 record repeats."""
+    return (
+        "GitHub-hosted runner; one run per candidate; the timed region is "
+        "the whole Verus invocation; no verification cache."
+    )
+
+
+def _ac08_startup_workloads(wrapper: dict) -> list[dict]:
+    """Render an AC-08 run whose verifier never started as an absent sample.
+
+    The wrapper's launch failure means no wall time was observed. The record
+    names the failure instead of publishing an invented zero-second run.
+    """
+    error = str(wrapper.get("error", "unknown error"))
+    return [
+        Workload(
+            "verus-wall",
+            f"Wall time of the whole pinned Verus invocation: launch failed: {error}",
+            " ".join(wrapper.get("command", [])),
+            "wall time",
+            "s",
+            ["not-recorded"],
+        ).record()
+    ]
 
 
 def _ac08_workloads(wrapper: dict, parsed: VerusLog) -> list[dict]:
@@ -94,16 +131,16 @@ def _ac08_workloads(wrapper: dict, parsed: VerusLog) -> list[dict]:
     return workloads
 
 
-def _ac08_log(path: Path, timed_out: bool) -> VerusLog:
+def _ac08_log(path: Path) -> VerusLog:
     """Parse AC-08's log, keeping a record even when it cannot be parsed.
 
-    A launch failure or a kill can leave no Verus output at all. Raising here
-    would lose the wrapper's wall, memory and exit facts, so an unparsable log
+    A kill can leave no Verus output at all. Raising here would lose the
+    wrapper's wall, memory and exit facts, so an unparsable or absent log
     becomes an empty result and the outcome logic records the failure.
     """
     try:
         return parse_verus(_log(path))
-    except ValueError:
+    except (OSError, ValueError):
         return VerusLog(None, (), (), None, None, False)
 
 

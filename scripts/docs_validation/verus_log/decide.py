@@ -118,6 +118,13 @@ def _outcome(log: VerusLog) -> str:
         return TOOL_ERROR
     if log.summary.errors > 0:
         return _failed_outcome(log)
+    if log.errors:
+        # A summary can report zero errors while the diagnostics above it
+        # name a failure, for example a postcondition violation the summary
+        # did not count. The diagnostics are the more specific evidence, so a
+        # log carrying one is never ``verified``. Positive fixtures carry no
+        # ``error:`` block, so this cannot reject a genuine pass.
+        return _failed_outcome(log)
     if log.summary.partial:
         return SKIPPED
     if log.summary.verified == 0:
@@ -200,27 +207,69 @@ def _control_failed(log: VerusLog, name: str) -> bool:
 
 
 def _control_diagnostic(log: VerusLog, control: Control) -> bool:
-    """Return whether one diagnostic is both the declared failure and clause.
+    """Return whether one diagnostic is the declared failure at its own clause.
 
     The declared text is the clause source line, so a control that fails a
     different obligation of the same function is not the rejection the
-    manifest describes. Both facts must be read from the same diagnostic
-    block: a C2 postcondition failure and a separate diagnostic that happens
-    to mention C1 are two observations, not the rejection of C1. The block
-    must also open with the postcondition diagnostic the plan admits; an
-    assertion, precondition or invariant that quotes the clause is a
-    different failure kind and must not count. A block with no source
-    location names no function, so it cannot be evidence about this control;
-    when one does carry a location, :func:`_control_failed` has already
-    established that this control was the run's only measured function, so a
-    diagnostic the run emitted belongs to it rather than to a bystander.
+    manifest describes. The clause must be the one the compiler *marked* as
+    failed, not merely text quoted somewhere in the block: a diagnostic that
+    fails C2 but mentions C1 in a trailing comment would otherwise satisfy a
+    C1 control. Reading the caret row's span from the source line above it
+    binds the clause to the actual failure.
+
+    Both facts must be read from the same diagnostic block: a C2 postcondition
+    failure and a separate diagnostic that happens to quote C1 are two
+    observations, not the rejection of C1. The block must also open with the
+    postcondition diagnostic the plan admits; an assertion, precondition or
+    invariant that quotes the clause is a different failure kind. A block with
+    no source location names no function, so it cannot be evidence about this
+    control; when one does carry a location, :func:`_control_failed` has
+    already established that this control was the run's only measured
+    function, so a diagnostic the run emitted belongs to it.
     """
     return any(
         error.startswith(syntax.POSTCONDITION)
-        and control.expected_failure in error
         and syntax.LOCATION.search(error) is not None
+        and any(
+            control.expected_failure in clause
+            for clause in _marked_clauses(error)
+        )
         for error in log.errors
     )
+
+
+def _marked_clauses(block: str) -> list[str]:
+    """Return the source spans a diagnostic's caret rows underline.
+
+    Each caret row underlines the clause directly above it. The span is
+    sliced out of that line by column, so C1 quoted in a trailing comment of
+    a C2 failure is not counted: only the underlined clause is.
+    """
+    clauses: list[str] = []
+    lines = block.splitlines()
+    for index, line in enumerate(lines):
+        match = syntax.MARKED.match(line)
+        if match is None or index == 0:
+            continue
+        carets = match["carets"]
+        start = len(carets) - len(carets.lstrip())
+        end = start + len(carets.strip())
+        clauses.append(_span(lines[index - 1], start, end))
+    return clauses
+
+
+def _span(source: str, start: int, end: int) -> str:
+    """Return the source text a caret row underlines, aligned on the gutter.
+
+    The caret margin and the source line share the ``|`` gutter, so the
+    columns are counted after the gutter on both. A line that does not hold
+    the gutter yields the whole line, which is never good enough to name a
+    specific clause and so fails closed.
+    """
+    gutter = source.find("|")
+    if gutter < 0:
+        return source.strip()
+    return source[gutter + 1:][start:end].strip()
 
 
 def _named_result(log: VerusLog, name: str) -> FunctionResult | None:
