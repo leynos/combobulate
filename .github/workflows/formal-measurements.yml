@@ -249,12 +249,16 @@ jobs:
           trap record_job_time EXIT
           for harness in zero_extent_wins scalar_is_one single_extent_is_identity \
             overflow_witnesses add_i64_into_cross_check; do
+            # The codegen output is kept so a failure names its cause rather
+            # than only reporting that it failed. It is not the measurement
+            # log; the timed run below writes that.
             if ! cargo-kani kani --only-codegen --harness "verification::${harness}" --exact --verbose \
-              > /dev/null 2>&1; then
-              # A failed codegen leaves nothing to measure, so this harness is
-              # recorded as failed rather than silently skipped: the record
-              # then says why it is absent instead of reading as "not run".
-              echo "harness ${harness}: codegen failed before measurement" >&2
+              > "../../../formal-raw/ac02-${harness}.codegen.log" 2>&1; then
+              # A failed codegen leaves nothing to measure, so the harness is
+              # stopped here. With no `ac02-<harness>.json` the transcriber
+              # reports the harness as `missing`, which is what the record then
+              # says: it was never run, rather than run and failed.
+              echo "harness ${harness}: codegen failed before measurement; see ac02-${harness}.codegen.log" >&2
               exit 1
             fi
             status=0

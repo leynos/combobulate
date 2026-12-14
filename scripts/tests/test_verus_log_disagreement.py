@@ -105,63 +105,96 @@ class MarkedClauseTests(unittest.TestCase):
         )
 
 
+MUTANTS_SOURCE = "crates/combobulate-kernel/verus/cardinality_mutants.rs"
+MUTANTS_PATH = "crates/combobulate-kernel/verus/cardinality_mutants.rs"
+
+
+def _mutants_text() -> str:
+    """Return the mutants source from the checkout."""
+    return (SCRIPTS.parent / MUTANTS_PATH).read_text(encoding="utf-8")
+
+
+def _first_line_of(text: str, function: str) -> int:
+    """Return the 1-based line of one function's declaration."""
+    for index, line in enumerate(text.splitlines(), start=1):
+        stripped = line.lstrip()
+        if stripped.startswith(("pub fn ", "fn ")) and stripped.split("fn ", 1)[1].split("(", 1)[0].strip() == function:
+            return index
+    raise AssertionError(f"{function} is not declared in the mutants source")
+
+
+def _mixed_log(name: str, line: int, clause: str) -> str:
+    """Return a control log that measures `name` but locates the failure at `line`."""
+    failure = (
+        "error: postcondition not satisfied\n"
+        f"  --> {MUTANTS_PATH}:{line}:9\n"
+        "   |\n"
+        f"{line} |         {clause}, limit, r),\n"
+        "   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition\n"
+    )
+    times = {
+        "times-ms": {
+            "smt": {
+                "smt-run-module-times": [
+                    {"function-breakdown": [{"function": name, "success": False, "rlimit": 1000}]}
+                ]
+            }
+        },
+        "verification-results": {"verified": 0, "errors": 1},
+    }
+    return (
+        "note: verifying root module (selected functions)\n\n"
+        + failure
+        + "\nerror: aborting due to 1 previous error\n\n"
+        + json.dumps(times)
+    )
+
+
 class FunctionSpanTests(unittest.TestCase):
     """A diagnostic's location must fall in the named control's own function."""
 
-    def test_a_diagnostic_from_another_function_is_not_the_named_control(self) -> None:
-        """Two controls can share a clause; the location must still be theirs.
+    def _decide(self, name: str, line: int, clause: str) -> tuple[tuple[bool, str], ...]:
+        """Decide a mixed log against the named control with sources supplied."""
+        base = json.loads((CORPUS / "manifest.json").read_text())
+        document = dict(base)
+        document["controls"] = [dict(base["controls"][0], function=name), *base["controls"][1:]]
+        sources = {MUTANTS_SOURCE: _mutants_text()}
+        return decide(
+            parse((CORPUS / "verified.log").read_text(encoding="utf-8")),
+            manifest_from_document(document),
+            {name: parse(_mixed_log(name, line, clause))},
+            sources,
+        ).negative_controls
+
+    def test_a_diagnostic_in_another_function_is_not_the_named_control(self) -> None:
+        """A C1 diagnostic in `mutant_first_extent_only` is not the named control.
 
         ``mutant_multiply_before_zero`` and ``mutant_first_extent_only`` both
         declare C1. A mixed log could report the first as measured and failed
-        while its C1 diagnostic is located in the second function. With the
-        sources supplied, the location falls outside the named function's span,
-        so the control is `rejected-otherwise`.
+        while its C1 diagnostic is located in the second. The location's line
+        is derived from the source, so the case does not drift with the file.
         """
-        name = "mutant_multiply_before_zero"
-        base = json.loads((CORPUS / "manifest.json").read_text())
-        declared = dict(base["controls"][0], function=name)
-        # Line 103 is `mutant_first_extent_only` in the mutants source, not the
-        # named control (39-76), so the location belongs to another function.
-        failure = (
-            "error: postcondition not satisfied\n"
-            "  --> crates/combobulate-kernel/verus/cardinality_mutants.rs:106:9\n"
-            "   |\n"
-            "106 |         c1(seq![a, b, c], limit, r),\n"
-            "   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ failed this postcondition\n"
-        )
-        times = {
-            "times-ms": {
-                "smt": {
-                    "smt-run-module-times": [
-                        {"function-breakdown": [{"function": name, "success": False, "rlimit": 1000}]}
-                    ]
-                }
-            },
-            "verification-results": {"verified": 0, "errors": 1},
-        }
-        log = (
-            "note: verifying root module (selected functions)\n\n"
-            + failure
-            + "\nerror: aborting due to 1 previous error\n\n"
-            + json.dumps(times)
-        )
-        sources = {
-            "crates/combobulate-kernel/verus/cardinality_mutants.rs": (
-                SCRIPTS.parent / "crates/combobulate-kernel/verus/cardinality_mutants.rs"
-            ).read_text(encoding="utf-8"),
-        }
-        document = dict(base)
-        document["controls"] = [declared, *base["controls"][1:]]
-        decision = decide(
-            parse((CORPUS / "verified.log").read_text(encoding="utf-8")),
-            manifest_from_document(document),
-            {name: parse(log)},
-            sources,
-        )
+        text = _mutants_text()
+        other = _first_line_of(text, "mutant_first_extent_only")
         self.assertIn(
             (True, REJECTED_OTHERWISE),
-            decision.negative_controls,
+            self._decide("mutant_multiply_before_zero", other + 3, "c1(seq![a, b, c]"),
             "a diagnostic outside the named function must not count as its rejection",
+        )
+
+    def test_a_diagnostic_in_the_named_function_is_the_control(self) -> None:
+        """The same clause located in the named function's own span counts.
+
+        This is the positive control: without it, a rule that rejected every
+        location (a missing path key, a malformed block) would pass the case
+        above.
+        """
+        text = _mutants_text()
+        own = _first_line_of(text, "mutant_multiply_before_zero")
+        self.assertIn(
+            (True, REJECTED_AS_INTENDED),
+            self._decide("mutant_multiply_before_zero", own + 7, "c1(seq![a, b, c]"),
+            "a diagnostic inside the named function is the rejection it declares",
         )
 
 

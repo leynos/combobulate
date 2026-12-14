@@ -98,15 +98,11 @@ class RecordWriteFailureTests(unittest.TestCase):
                 log=root / "run.log",
                 memory_limit=None,
             )
-        self.assertNotEqual(
+        self.assertEqual(
             status,
-            module.CLEANUP_FAILURE_STATUS,
-            "a confirmed cleanup must not be reported as a leaked group",
-        )
-        self.assertNotEqual(
-            status,
-            127,
-            "a lost record after a finished run is not a start failure",
+            1,
+            "a confirmed cleanup with a lost record is a write failure (1), "
+            "not a leaked group (125) or a start failure (127)",
         )
 
 

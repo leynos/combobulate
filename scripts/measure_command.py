@@ -199,6 +199,11 @@ def run(request: RunRequest, *, time_command: str | None = None) -> dict:
     time_path = request.record_path.with_suffix(".time")
     time_path.parent.mkdir(parents=True, exist_ok=True)
     request.log_path.parent.mkdir(parents=True, exist_ok=True)
+    # A re-run with the same record path would otherwise read the previous
+    # run's report: a killed run writes no new one, because ``time`` dies with
+    # the group. Removing it makes an absent report mean "this run observed
+    # nothing" rather than "the last run's peak belongs to this one".
+    time_path.unlink(missing_ok=True)
     argv = [time_command, "-v", "-o", str(time_path), *request.command]
     started = time.monotonic()
     timed_out = False

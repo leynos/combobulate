@@ -164,10 +164,19 @@ def _ac08_outcome(wrapper: dict, log: VerusLog, metadata: dict) -> str:
 
 
 def _ac08_resource_exhausted(wrapper: dict) -> bool:
-    """Return whether the wrapper reports a kill or an unexpected exit."""
+    """Return whether the wrapper reports a kill, not a launch failure.
+
+    ``/usr/bin/time`` exits 125 to 127 for its own failures (127 when the
+    measured command cannot start, 126 when it is not executable, 125 when
+    ``time`` itself fails), so those are launch failures, not a budget hit.
+    A signal death (negative status) or any other non-zero status is a kill.
+    """
     if wrapper.get("timed_out"):
         return True
-    return wrapper.get("exit_code", 0) not in (0, 1)
+    code = wrapper.get("exit_code", 0)
+    if isinstance(code, int) and 125 <= code <= 127:
+        return False
+    return code not in (0, 1)
 
 
 def _ac08_summary_failed(log: VerusLog, expected: int) -> bool:

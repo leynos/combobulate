@@ -60,14 +60,22 @@ def ac02_record(
     missing = sorted(set(required) - observed)
     samples = []
     failures = []
-    # A launch failure is kept apart from the measured failures. Its text is an
-    # arbitrary error message, so scanning it for "timed out" or "exceeded"
-    # would let an error string decide a resource or budget outcome it never
-    # observed. The launch failures force a `fail` on their own.
+    # Verdict failures carry a parser's text, so they are never scanned for a
+    # budget verb; they force a plain `fail`. Launch failures are separate for
+    # the same reason: an arbitrary error message must not decide an outcome.
+    verdict_failures = []
     launch_failures = []
     for path in harnesses:
         wrapper = json.loads(path.read_text(encoding="utf-8"))
         name = path.stem.removeprefix("ac02-")
+        if name not in required:
+            # A stray record whose name the manifest does not list cannot be
+            # transcribed: `_expected_covers` would raise `KeyError`, aborting
+            # the always-running step. It is also not one of the harnesses the
+            # control counts, so it is recorded as an unexplained extra rather
+            # than silently ignored.
+            failures.append(f"{name} is not a harness the manifest requires")
+            continue
         if "error" in wrapper:
             # A wrapper that could not start its timing tool made no
             # observation; publishing its zero wall time as a harness-time
@@ -78,17 +86,20 @@ def ac02_record(
             continue
         seconds = _kani_seconds(_log(raw / f"{path.stem}.log"), wrapper)
         samples.extend(_harness_workloads(name, wrapper, seconds))
-        failures.extend(
-            _harness_failures(
+        # Budget failures are our own fixed strings, so scanning them for a
+        # verb is sound. Verdict failures include a parse error's text, which
+        # is the log parser's, so they are kept apart and force a plain `fail`
+        # rather than being read for "exceeded" or "timed out".
+        failures.extend(_harness_budget_failures(name, wrapper, seconds))
+        verdict_failures.extend(
+            _harness_verdict_failures(
                 name,
                 raw / f"{path.stem}.log",
-                wrapper,
-                seconds,
-                expected_covers=_expected_covers(metadata, name),
+                _expected_covers(metadata, name),
                 require_unwinding=True,
             )
         )
-    outcome = _ac02_outcome(metadata, failures, launch_failures)
+    outcome = _ac02_outcome(metadata, failures, verdict_failures, launch_failures)
     if missing:
         # A missing harness does not erase what the others measured: a timeout
         # or budget overrun among the records that do exist is the more
@@ -144,7 +155,10 @@ def _job_workload(metadata: dict) -> dict:
 
 
 def _ac02_outcome(
-    metadata: dict, failures: list[str], launch_failures: list[str] | None = None
+    metadata: dict,
+    failures: list[str],
+    verdict_failures: list[str] | None = None,
+    launch_failures: list[str] | None = None,
 ) -> str:
     """Decide AC-02's outcome from the per-harness failures and job time.
 
@@ -152,8 +166,12 @@ def _ac02_outcome(
     the owner's scope decision (OD-4), the second is a defect. The outcome keeps
     them apart so a record never turns one into the other. An unobserved job
     time fails the record: the per-job budget cannot pass without a
-    measurement. A launch failure is a plain failure: its error text is not
-    scanned, so an arbitrary message cannot decide a budget outcome.
+    measurement.
+
+    Only ``failures`` (our own fixed budget strings) is scanned for a verb.
+    ``verdict_failures`` carries a log parser's message and ``launch_failures``
+    a tool's, so either could contain "timed out" or "exceeded" by accident;
+    both force a plain ``fail`` instead.
     """
     if any("process group running" in failure for failure in failures):
         return "resource-exhausted"
@@ -161,7 +179,7 @@ def _ac02_outcome(
         return "resource-exhausted"
     if any("exceeded" in failure for failure in failures):
         return "budget-exceeded"
-    if failures or launch_failures:
+    if failures or verdict_failures or launch_failures:
         return "fail"
     seconds = _job_seconds(metadata)
     if seconds is None:

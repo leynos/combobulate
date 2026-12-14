@@ -119,6 +119,49 @@ class Ac02LaunchErrorTests(ManifestBinding):
             "a launch error's wording must not produce a budget outcome",
         )
 
+    def test_a_parse_error_text_does_not_decide_a_budget_outcome(self) -> None:
+        """A parser's message must not be read for `exceeded`.
+
+        The harness log is replaced with text the parser refuses and that also
+        contains `exceeded`. The verdict failure is a plain `fail`; reading the
+        parser's words would wrongly report a budget overrun.
+        """
+        with RawDirectory("ac02-zero_extent_wins.json", "ac02-zero_extent_wins.log") as raw:
+            (raw.path / "ac02-zero_extent_wins.log").write_text(
+                "error: could not parse: rlimit exceeded the parser budget\n",
+                encoding="utf-8",
+            )
+            record = measurement().ac02_record(raw.path, metadata(), DATE)
+        self.assertEqual(
+            record["outcome"],
+            "fail",
+            "a parse error's wording must not produce a budget outcome",
+        )
+
+    def test_a_stray_harness_record_fails_instead_of_raising(self) -> None:
+        """A record whose name the manifest omits must not crash transcription.
+
+        The always-running transcription step would otherwise abort with a
+        `KeyError` from `_expected_covers`, losing every other harness's
+        observation.
+        """
+        with RawDirectory("ac02-zero_extent_wins.json", "ac02-zero_extent_wins.log") as raw:
+            stray = raw.path / "ac02-not_in_the_manifest.json"
+            stray.write_text(
+                (raw.path / "ac02-zero_extent_wins.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            (raw.path / "ac02-not_in_the_manifest.log").write_text(
+                (raw.path / "ac02-zero_extent_wins.log").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            record = measurement().ac02_record(raw.path, metadata(), DATE)
+        self.assertEqual(
+            record["outcome"],
+            "fail",
+            "an unlisted harness record is an unexplained extra, not a crash",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

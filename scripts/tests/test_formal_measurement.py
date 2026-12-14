@@ -120,13 +120,22 @@ class Ac08Tests(ManifestBinding):
         self.assertEqual(record["outcome"], "fail")
 
     def test_an_empty_non_timeout_log_keeps_a_failure_record(self) -> None:
-        """A launch failure with no log still produces a failure record."""
+        """A launch failure with no log is `fail`, not a resource exhaustion.
+
+        ``time`` reports 127 when the measured command cannot start. That is a
+        launch failure, so it must not be classified as a budget hit, which
+        `resource-exhausted` would claim.
+        """
         with RawDirectory("ac08.json", "ac08.log") as raw:
             (raw.path / "ac08.log").write_text("", encoding="utf-8")
             raw.replace("ac08.json", exit_code=127)
             record = measurement().ac08_record(raw.path, metadata(), DATE)
         validate(record, json.loads(SCHEMA.read_text(encoding="utf-8")))
-        self.assertNotEqual(record["outcome"], "pass")
+        self.assertEqual(
+            record["outcome"],
+            "fail",
+            "a launch failure must not be reported as a resource exhaustion",
+        )
 
     def test_a_completed_run_without_per_function_rlimits_fails(self) -> None:
         """A summary without the per-function JSON cannot support AC-08."""
