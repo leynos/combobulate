@@ -145,13 +145,7 @@ impl Fixture {
             .env("KANI_STATUS", verdict.status().to_string())
             .env("KANI_MESSAGE", verdict.message())
             .output();
-        assert!(output.is_ok(), "the recipe must be executable: {output:?}");
-        output.unwrap_or_else(|_| unreachable!())
-    }
-
-    /// Return the standard error text the recipe produced.
-    fn stderr(&self, output: &Output) -> String {
-        String::from_utf8_lossy(&output.stderr).into_owned()
+        output.unwrap_or_else(|error| panic!("the recipe must be executable: {error}"))
     }
 }
 
@@ -162,6 +156,9 @@ impl Drop for Fixture {
         let _cleanup = fs::remove_dir_all(&self.root);
     }
 }
+
+/// Return the standard error text a command produced.
+fn stderr(output: &Output) -> String { String::from_utf8_lossy(&output.stderr).into_owned() }
 
 /// Write one executable substitute.
 fn write_script(path: &Path, body: &str) -> std::io::Result<()> {
@@ -197,7 +194,7 @@ fn the_intended_rejection_passes_the_control() {
     assert!(
         output.status.success(),
         "the intended rejection must pass, got: {}",
-        fixture.stderr(&output)
+        stderr(&output)
     );
     assert!(
         asserts_accepted(&output),
@@ -227,10 +224,10 @@ fn a_timed_out_control_fails_the_target() {
             "status {} must fail the target as a budget overrun",
             verdict.status()
         );
-        let stderr = fixture.stderr(&output);
+        let message = stderr(&output);
         assert!(
-            stderr.contains("exceeded 60s"),
-            "the target must name the budget it exceeded, got: {stderr}"
+            message.contains("exceeded 60s"),
+            "the target must name the budget it exceeded, got: {message}"
         );
     }
 }
