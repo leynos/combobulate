@@ -207,6 +207,7 @@ jobs:
         with:
           tools: kani verus
           runner-image: ubuntu2404
+          prover-tools-sha: 0576ff63a35f702c727a9db9598b4bddb9926434
       - name: Resolve the installed Kani release root
         run: |
           set -euo pipefail

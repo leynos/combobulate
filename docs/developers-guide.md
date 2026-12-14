@@ -1640,12 +1640,15 @@ the current budget for the direct Verus invocation.
 
 ### Bumping a verifier pin
 
-A prover-tools change edits `tools/rust-prover-tools/REF` and the
-`prover_tools_ref` pin in `spec/toolchain-profiles.json`. The Makefile reads
-the revision from `REF` for the local targets; the workflows pass no revision,
-so the shared `install-prover-tools` action's default (the estate revision)
-applies and a Dependabot bump of that action moves CI. Keep the two in step
-when the estate revision moves.
+A prover-tools change edits `tools/rust-prover-tools/REF`, the
+`prover_tools_ref` pin in `spec/toolchain-profiles.json`, and the
+`prover-tools-sha` input of every `install-prover-tools` step in
+`.github/workflows/`. The Makefile reads the revision from `REF` for the local
+targets; each workflow step now passes the same revision explicitly, because
+the action's default is the estate revision and can lag a fix this repository
+needs (the 2026-12-14 Kani re-pin is one). Passing the input also means a
+Dependabot bump of the action no longer moves the installer on its own: change
+the input in the same commit as `REF`. Keep all three in step.
 
 The Kani and Verus `VERSION` files each hold one release, and
 `tools/verus/SHA256SUMS` holds one `sha256sum` row whose archive name is

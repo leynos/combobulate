@@ -1,4 +1,4 @@
 repository: https://github.com/leynos/rust-prover-tools.git
 branch: main
-ref: 592558f7183b554fc749696246984c5d7300d029
-verify: git fetch --depth 1 https://github.com/leynos/rust-prover-tools.git 592558f7183b554fc749696246984c5d7300d029 && git rev-parse FETCH_HEAD
+ref: 0576ff63a35f702c727a9db9598b4bddb9926434
+verify: git fetch --depth 1 https://github.com/leynos/rust-prover-tools.git 0576ff63a35f702c727a9db9598b4bddb9926434 && git rev-parse FETCH_HEAD

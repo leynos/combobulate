@@ -189,9 +189,12 @@
       ]
     },
     "prover_tools_ref": {
-      "value": "592558f7183b554fc749696246984c5d7300d029",
+      "value": "0576ff63a35f702c727a9db9598b4bddb9926434",
       "sites": [
-        "tools/rust-prover-tools/REF"
+        "tools/rust-prover-tools/REF",
+        ".github/workflows/formal.yml",
+        ".github/workflows/formal-measurements.yml",
+        ".github/workflows/profile-measurements.yml"
       ]
     }
   },
@@ -356,7 +359,7 @@
       "verified": true
     },
     {
-      "tool": "rust-prover-tools at 592558f7183b554fc749696246984c5d7300d029",
+      "tool": "rust-prover-tools at 0576ff63a35f702c727a9db9598b4bddb9926434",
       "role": "Installs and version-checks Kani, Verus and Z3 through one pinned interface, directly or through the shared install-prover-tools action.",
       "trust_basis": "Pinned by commit in tools/rust-prover-tools/REF and fetched by uv from the pinned Git source; the commit is the check.",
       "verified": true
