@@ -888,6 +888,16 @@ measure all five harnesses, an ordinary failure to continue, a 125 to stop
 before the next harness, and a codegen failure to exit while the EXIT trap
 still records the job time. Neither test invokes Kani or writes a tracked file.
 
+Late acceptance repairs. Two further assessment findings were fixed. A harness
+whose timing tool could not start carries no observation, so `AC-02` now
+records its sample as `not-recorded` and fails the harness with the launch
+error rather than transcribing the wrapper's zero wall time as a measured
+harness time. And `test_formal_measurement.py` now restores `HARNESS_MANIFEST`
+in a per-test `tearDown`, so a failed test cannot leave the fixture binding in
+force for the next one. The assessment's third item — Unix-only imports in the
+new Rust tests — does not apply: both use `cap_std` and import no
+`std::os::unix`.
+
 ## Context and orientation
 
 The repository root holds the facade crate `combobulate` (`src/`) and member
