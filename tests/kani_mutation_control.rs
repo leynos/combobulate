@@ -7,16 +7,29 @@
 //! the shell text proves none of that, so this test runs the real `make kani`
 //! recipe with `KANI` and `UV` replaced by substitutes that report each
 //! scenario. Nothing here invokes Kani or writes the tracked fixture.
+//!
+//! Filesystem access goes through a `cap_std` directory handle, matching the
+//! repository's capability-based test policy; helpers return `Result` and the
+//! test bodies unwrap them with a message.
 
 use std::{
-    fs,
-    os::unix::fs::PermissionsExt,
-    path::{Path, PathBuf},
+    error::Error,
+    io,
     process::{Command, Output},
+    sync::atomic::{AtomicUsize, Ordering},
+};
+
+use camino::Utf8PathBuf;
+use cap_std::{
+    ambient_authority,
+    fs::{Dir, Permissions, PermissionsExt},
 };
 
 /// The assertion the mutation control must fail on.
 const EXPECTED_MESSAGE: &str = "the zero extent wins over an overflowing prefix";
+
+/// Supplies unique fixture names when tests run concurrently.
+static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
 
 /// One controlled verifier outcome.
 #[derive(Clone, Copy)]
@@ -56,38 +69,46 @@ impl Verdict {
 
 /// A scratch tree holding the substitutes and the directories the recipe uses.
 struct Fixture {
-    root: PathBuf,
+    parent: Dir,
+    directory: Dir,
+    name: String,
+    path: Utf8PathBuf,
 }
 
 impl Fixture {
     /// Create the substitutes and every directory the recipe changes into.
-    fn new() -> Self {
-        let root = std::env::temp_dir().join(format!(
+    fn new() -> Result<Self, Box<dyn Error>> {
+        let parent_path = Utf8PathBuf::from_path_buf(std::env::temp_dir())
+            .map_err(|path| io::Error::other(format!("non-UTF-8 temp path: {}", path.display())))?;
+        let parent = Dir::open_ambient_dir(&parent_path, ambient_authority())?;
+        let name = format!(
             "combobulate-kani-control-{}-{}",
             std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |elapsed| elapsed.as_nanos())
-        ));
-        let fixture = Self { root };
-        let prepared = fixture.prepare();
-        assert!(
-            prepared.is_ok(),
-            "the scratch fixture must be created: {prepared:?}"
+            NEXT_ID.fetch_add(1, Ordering::Relaxed)
         );
-        fixture
+        parent.create_dir(&name)?;
+        let directory = parent.open_dir(&name)?;
+        let fixture = Self {
+            parent,
+            directory,
+            name: name.clone(),
+            path: parent_path.join(&name),
+        };
+        fixture.prepare()?;
+        Ok(fixture)
     }
 
-    /// Populate the scratch tree, returning any setup error.
-    fn prepare(&self) -> std::io::Result<()> {
+    /// Populate the scratch tree with the two substitutes.
+    fn prepare(&self) -> io::Result<()> {
         for directory in ["probe", "workspace/facade", "kernel", "mutation/src"] {
-            fs::create_dir_all(self.root.join(directory))?;
+            self.directory.create_dir_all(directory)?;
         }
         // The target runs the probe, workspace and kernel subjects before the
         // mutation control; only the run inside the mutation directory carries
         // the verdict under test.
         write_script(
-            &self.root.join("kani"),
+            &self.directory,
+            "kani",
             concat!(
                 "#!/bin/sh\n",
                 "case \"$PWD\" in\n",
@@ -96,8 +117,12 @@ impl Fixture {
                 "esac\n"
             ),
         )?;
+        // The derivation step writes its two outputs; a no-op there is enough
+        // because this case exercises the recipe's classification, not the
+        // derivation (which its own unit tests cover).
         write_script(
-            &self.root.join("uv"),
+            &self.directory,
+            "uv",
             concat!(
                 "#!/bin/sh\n",
                 "for argument in \"$@\"; do\n",
@@ -120,51 +145,38 @@ impl Fixture {
     /// command-line assignment overrides but an environment variable does not.
     /// Every path is therefore passed on the command line, so the recipe
     /// cannot read or write the tracked fixture.
-    fn run(&self, verdict: Verdict) -> Output {
-        let output = Command::new("make")
+    fn run(&self, verdict: Verdict) -> io::Result<Output> {
+        Command::new("make")
             .args(["-C", env!("CARGO_MANIFEST_DIR"), "kani"])
-            .arg(format!("KANI={}", self.root.join("kani").display()))
-            .arg(format!("UV={}", self.root.join("uv").display()))
-            .arg(format!(
-                "KANI_PROBE_DIR={}",
-                self.root.join("probe").display()
-            ))
+            .arg(format!("KANI={}", self.path.join("kani")))
+            .arg(format!("UV={}", self.path.join("uv")))
+            .arg(format!("KANI_PROBE_DIR={}", self.path.join("probe")))
             .arg(format!(
                 "KANI_WORKSPACE_DIR={}",
-                self.root.join("workspace").display()
+                self.path.join("workspace")
             ))
-            .arg(format!(
-                "KANI_KERNEL_DIR={}",
-                self.root.join("kernel").display()
-            ))
-            .arg(format!(
-                "KANI_MUTATION_DIR={}",
-                self.root.join("mutation").display()
-            ))
+            .arg(format!("KANI_KERNEL_DIR={}", self.path.join("kernel")))
+            .arg(format!("KANI_MUTATION_DIR={}", self.path.join("mutation")))
             .arg("KANI_MUTATION_TIMEOUT=60")
             .env("KANI_STATUS", verdict.status().to_string())
             .env("KANI_MESSAGE", verdict.message())
-            .output();
-        output.unwrap_or_else(|error| panic!("the recipe must be executable: {error}"))
+            .output()
     }
 }
 
 impl Drop for Fixture {
-    fn drop(&mut self) {
-        // Best-effort cleanup: a leftover scratch directory must not turn a
-        // passing test into a failure, and the name is unique per run.
-        let _cleanup = fs::remove_dir_all(&self.root);
-    }
+    /// Remove only this fixture's private scratch directory.
+    fn drop(&mut self) { drop(self.parent.remove_dir_all(&self.name)); }
+}
+
+/// Write one executable substitute through a capability directory.
+fn write_script(directory: &Dir, name: &str, body: &str) -> io::Result<()> {
+    directory.write(name, body)?;
+    directory.set_permissions(name, Permissions::from_mode(0o700))
 }
 
 /// Return the standard error text a command produced.
 fn stderr(output: &Output) -> String { String::from_utf8_lossy(&output.stderr).into_owned() }
-
-/// Write one executable substitute.
-fn write_script(path: &Path, body: &str) -> std::io::Result<()> {
-    fs::write(path, body)?;
-    fs::set_permissions(path, fs::Permissions::from_mode(0o700))
-}
 
 /// The recipe's own success line for a rejection it accepted.
 fn asserts_accepted(output: &Output) -> bool {
@@ -174,8 +186,8 @@ fn asserts_accepted(output: &Output) -> bool {
 /// Requires an unintended verifier success to fail the target.
 #[test]
 fn a_passing_verifier_fails_the_control() {
-    let fixture = Fixture::new();
-    let output = fixture.run(Verdict::Passed);
+    let fixture = Fixture::new().expect("create the scratch fixture");
+    let output = fixture.run(Verdict::Passed).expect("run the recipe");
     assert!(
         !output.status.success(),
         "a control that passed must fail the target, got success"
@@ -189,8 +201,8 @@ fn a_passing_verifier_fails_the_control() {
 /// Requires the intended rejection to pass the target.
 #[test]
 fn the_intended_rejection_passes_the_control() {
-    let fixture = Fixture::new();
-    let output = fixture.run(Verdict::Rejected);
+    let fixture = Fixture::new().expect("create the scratch fixture");
+    let output = fixture.run(Verdict::Rejected).expect("run the recipe");
     assert!(
         output.status.success(),
         "the intended rejection must pass, got: {}",
@@ -205,8 +217,8 @@ fn the_intended_rejection_passes_the_control() {
 /// Requires a failure without the mutation's message to fail the target.
 #[test]
 fn a_failure_for_another_reason_fails_the_control() {
-    let fixture = Fixture::new();
-    let output = fixture.run(Verdict::WrongMessage);
+    let fixture = Fixture::new().expect("create the scratch fixture");
+    let output = fixture.run(Verdict::WrongMessage).expect("run the recipe");
     assert!(
         !output.status.success(),
         "a failure that is not the mutation's own must fail the target"
@@ -217,8 +229,8 @@ fn a_failure_for_another_reason_fails_the_control() {
 #[test]
 fn a_timed_out_control_fails_the_target() {
     for verdict in [Verdict::TimedOut, Verdict::Killed] {
-        let fixture = Fixture::new();
-        let output = fixture.run(verdict);
+        let fixture = Fixture::new().expect("create the scratch fixture");
+        let output = fixture.run(verdict).expect("run the recipe");
         assert!(
             !output.status.success(),
             "status {} must fail the target as a budget overrun",
