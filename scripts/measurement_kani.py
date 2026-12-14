@@ -264,10 +264,11 @@ def _startup_workloads(name: str, wrapper: dict) -> list[dict]:
     a zero. The record then says why the harness is unmeasured instead of
     publishing an invented zero-second sample.
     """
+    error = str(wrapper.get("error", "unknown error"))
     return [
         Workload(
             f"kani-{name}",
-            f"CBMC verification time of harness {name}: launch failed",
+            f"CBMC verification time of harness {name}: launch failed: {error}",
             " ".join(wrapper.get("command", [])),
             "harness time",
             "s",

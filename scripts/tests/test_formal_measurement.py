@@ -316,6 +316,11 @@ class Ac02Tests(ManifestBinding):
             ["not-recorded"],
             "the launch failure must be recorded as an absent sample",
         )
+        self.assertIn(
+            "No such file or directory: '/usr/bin/time'",
+            workload["description"],
+            "the record must carry the launch error, not just an absent sample",
+        )
 
     def test_the_block_must_name_the_required_harness(self) -> None:
         """A log copied under another harness's name is not that harness's run."""
