@@ -170,8 +170,7 @@ impl Fixture {
             .env("STATUS_FILE", &status_file)
             .env("CARGOKANI_STATUS", if codegen { "1" } else { "0" })
             .output();
-        assert!(output.is_ok(), "the step must be executable: {output:?}");
-        output.unwrap_or_else(|_| unreachable!())
+        output.unwrap_or_else(|error| panic!("the step must be executable: {error}"))
     }
 
     /// Return the number of measured calls the step made.
@@ -218,14 +217,9 @@ fn which_python() -> String {
     let output = Command::new("/usr/bin/env")
         .args(["python3", "-c", "import sys; print(sys.executable)"])
         .output();
-    assert!(
-        output.as_ref().is_ok_and(|done| done.status.success()),
-        "a python3 interpreter is required: {output:?}"
-    );
-    output.map_or_else(
-        |_| unreachable!(),
-        |done| String::from_utf8_lossy(&done.stdout).trim().to_owned(),
-    )
+    let done = output.unwrap_or_else(|error| panic!("python3 must be runnable: {error}"));
+    assert!(done.status.success(), "python3 must succeed: {done:?}");
+    String::from_utf8_lossy(&done.stdout).trim().to_owned()
 }
 
 /// Write one executable substitute.
