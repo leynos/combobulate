@@ -5,19 +5,27 @@ run, the verifier log beside it, and one metadata document. The positive cases
 reach ``pass`` and satisfy the measurement schema. Each negative case changes
 one fact, whether a wall time, a timeout, a cover or a missing harness, and
 requires the outcome to move rather than be rounded up to a pass.
+
+The shared harness loader, raw-directory builder and manifest-restoring base
+live in :mod:`formal_measurement_fixtures`.
 """
 
 from __future__ import annotations
 
-import importlib.util
 import json
-import shutil
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
 from jsonschema import validate
+
+from formal_measurement_fixtures import (
+    FIXTURES,
+    ManifestBinding,
+    RawDirectory,
+    measurement,
+    metadata,
+)
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 if str(SCRIPTS) not in sys.path:
@@ -25,86 +33,13 @@ if str(SCRIPTS) not in sys.path:
 
 from measurement_model import MeasurementInputError  # noqa: E402
 
-FIXTURES = SCRIPTS / "tests/fixtures/formal_measurements"
 SCHEMA = SCRIPTS.parent / "spec/measurement-record.schema.json"
 DATE = "2026-12-11"
 PASS_HARNESS = ("ac02-zero_extent_wins.json", "ac02-zero_extent_wins.log")
 COVER_HARNESS = ("ac02-unsatisfied_cover.json", "ac02-unsatisfied_cover.log")
 
 
-# The production manifest path, captured once before any test overrides it.
-_ORIGINAL_MANIFEST = None
-
-
-def measurement(manifest: str = "harness-manifest.json"):
-    """Load the transcription script and bind a fixture harness manifest.
-
-    The binder records the production path the first time it runs so the
-    per-test ``tearDown`` can restore it; every test that loads the transcriber
-    also runs inside a ``ManifestBinding`` that restores the path afterwards.
-    """
-    global _ORIGINAL_MANIFEST
-    spec = importlib.util.spec_from_file_location(
-        "formal_measurement", SCRIPTS / "formal_measurement.py"
-    )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["formal_measurement"] = module
-    spec.loader.exec_module(module)
-    import measurement_model
-    if _ORIGINAL_MANIFEST is None:
-        _ORIGINAL_MANIFEST = measurement_model.HARNESS_MANIFEST
-    measurement_model.HARNESS_MANIFEST = FIXTURES / manifest
-    return module
-
-
-class ManifestBinding:
-    """Restore the production harness manifest after each test.
-
-    A module-level ``tearDownModule`` runs once for the whole module, so a failed
-    test could leave the fixture binding in force for the next one. This mixin
-    restores it in ``tearDown`` on success and failure alike.
-    """
-
-    def tearDown(self) -> None:
-        """Restore the manifest binding the test installed."""
-        if _ORIGINAL_MANIFEST is not None:
-            import measurement_model
-            measurement_model.HARNESS_MANIFEST = _ORIGINAL_MANIFEST
-        super().tearDown()
-
-
-def metadata() -> dict:
-    """Return the fixture metadata."""
-    return json.loads((FIXTURES / "metadata.json").read_text(encoding="utf-8"))
-
-
-class RawDirectory:
-    """A temporary raw directory holding selected fixture files."""
-
-    def __init__(self, *names: str) -> None:
-        """Copy the metadata and the named fixture files into a scratch directory."""
-        self._directory = tempfile.TemporaryDirectory()
-        self.path = Path(self._directory.name)
-        for name in ("metadata.json", *names):
-            shutil.copy(FIXTURES / name, self.path / name)
-
-    def replace(self, name: str, **changes: object) -> "RawDirectory":
-        """Change fields of one copied wrapper record, returning self."""
-        document = json.loads((self.path / name).read_text(encoding="utf-8"))
-        document.update(changes)
-        (self.path / name).write_text(json.dumps(document, indent=2), encoding="utf-8")
-        return self
-
-    def __enter__(self) -> "RawDirectory":
-        """Return the scratch directory handle for a ``with`` block."""
-        return self
-
-    def __exit__(self, *_exc: object) -> None:
-        """Remove the scratch directory when the block ends."""
-        self._directory.cleanup()
-
-
-class Ac08Tests(ManifestBinding, unittest.TestCase):
+class Ac08Tests(ManifestBinding):
     """AC-08's outcome follows the wall, rlimit and memory budgets."""
 
     def test_a_within_budget_run_passes_and_validates(self) -> None:
@@ -203,7 +138,7 @@ class Ac08Tests(ManifestBinding, unittest.TestCase):
         self.assertEqual(record["outcome"], "fail")
 
 
-class Ac02Tests(ManifestBinding, unittest.TestCase):
+class Ac02Tests(ManifestBinding):
     """AC-02's outcome follows the harness and job budgets and the covers."""
 
     def test_a_verified_harness_passes(self) -> None:
