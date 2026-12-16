@@ -23,11 +23,11 @@ the [technical design](technical-design.md) remain a delivery proposal.
 | `src/polars_backend.rs`                         | Crate-private Polars module, compiled only under `cfg(feature = "polars")`.                             |
 | `crates/combobulate-kernel/`                    | `#![no_std]` kernel crate that owns `TargetFacts` and the verified elementwise and cardinality kernels. |
 | `crates/combobulate-kernel/verus/`              | Verus roots: one positive proof, mutant suite and contract per kernel, plus the body-tier mutations.    |
-| `crates/combobulate-identity/`                  | `#![no_std]` verified producer: the rank-one I64 view, its checked constructor, and V032 over it.        |
+| `crates/combobulate-identity/`                  | `#![no_std]` verified producer: the rank-one I64 view, its checked constructor, and V032 over it.       |
 | `crates/combobulate-macros/`                    | `proc-macro` crate for the future `comb!` notation; it exports no macro yet.                            |
 | `crates/combobulate-reference/`                 | Test-only independent evaluator for the semantic contracts; no dependency of any kind.                  |
 | `tools/verifier-fixtures/identity-consumer/`    | Separate binary crate that proves through the producer's exported contracts, by path dependency.        |
-| `tools/verifier-fixtures/kani-identity/`         | Kani proof subject for the identity crate's public calls, with its own harness manifest.                |
+| `tools/verifier-fixtures/kani-identity/`        | Kani proof subject for the identity crate's public calls, with its own harness manifest.                |
 | `tests/`                                        | Integration tests for build routes, workflow policy, Make commands, and shell preflights.               |
 | `tests/semantic_examples.rs`                    | Replays the 76 golden cases against the reference and snapshots the route report.                       |
 | `tests/support/`                                | Private helpers owned by the corresponding integration test modules.                                    |

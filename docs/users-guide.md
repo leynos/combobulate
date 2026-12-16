@@ -195,10 +195,10 @@ method on an array. Task 2.1.1 supplies the array-level `size` operation the
 
 ### The certified rank-one I64 view
 
-`combobulate-identity` exports the first collection model a downstream crate can
-prove through. `I64Vector` is an immutable, borrowed view over typed I64 cells;
-`checked_i64_vector` admits it when its length fits an inclusive limit, and
-`identity_i64` is catalogue operation V032 over that view. The crate is
+`combobulate-identity` exports the first collection model a downstream crate
+can prove through. `I64Vector` is an immutable, borrowed view over typed I64
+cells; `checked_i64_vector` admits it when its length fits an inclusive limit,
+and `identity_i64` is catalogue operation V032 over that view. The crate is
 `#![no_std]`, owns no buffer and copies no cell: a view borrows the caller's
 slice for its whole life.
 
@@ -220,9 +220,9 @@ assert_eq!(
 Admission is exactly `len <= limit`: an empty view is admitted at a zero limit,
 a singleton is admitted at one, and a longer view is refused with
 [`VectorLimit::ExceedsLimit`] before any handle is published. The limit is the
-rank-one form of the [shape cardinality](#shape-cardinality) rule — a one-extent
-shape is its own product — and a test checks the two rules agree on every
-generated length.
+rank-one form of the [shape cardinality](#shape-cardinality) rule — a
+one-extent shape is its own product — and a test checks the two rules agree on
+every generated length.
 
 A refused request publishes nothing: the caller receives the failure, not a
 truncated view. Nothing in this view claims to be a general array: it does not
@@ -230,11 +230,12 @@ flatten a matrix, treat a scalar as a singleton, or convert between dtypes.
 
 ### Proving through the exported contract
 
-The crate's executable bodies and their Verus specifications are one source. The
-specifications are gated behind `cfg(verus_keep_ghost)`, so an ordinary build
-compiles plain Rust and needs no verifier, while the `verus` feature compiles the
-same bodies with their contracts. A consumer that depends on the crate with that
-feature can prove, in its own crate and using only the exported names:
+The crate's executable bodies and their Verus specifications are one source.
+The specifications are gated behind `cfg(verus_keep_ghost)`, so an ordinary
+build compiles plain Rust and needs no verifier, while the `verus` feature
+compiles the same bodies with their contracts. A consumer that depends on the
+crate with that feature can prove, in its own crate and using only the exported
+names:
 
 - `checked_i64_vector(values, limit)` succeeds exactly when the cell count fits
   the limit, and its view then holds the caller's cells;
@@ -243,16 +244,16 @@ feature can prove, in its own crate and using only the exported names:
 
 `read_i64(view, index)` is the certified read; the inherent `I64Vector::get` is
 the ordinary-Rust equivalent. A consumer's proof calls the free functions,
-because Verus does not verify an inherent method declared outside its own block,
-so only a free function's contract travels into another crate.
+because Verus does not verify an inherent method declared outside its own
+block, so only a free function's contract travels into another crate.
 
 Ordinary Rust callers need no verifier installed. Verifying the producer and a
 separate consumer is a maintainer task: `make verus-identity-producer` proves
 the producer alone, and `make verus-identity` runs the positive proof, a
 negative control that changes one expected value, the restored positive proof,
 and a changed-producer control that requires the consumer's proof to fail. See
-the [developers' guide](developers-guide.md#the-identity-proof-subject) for what
-each step establishes and how to read its logs.
+the [developers' guide](developers-guide.md#the-identity-proof-subject) for
+what each step establishes and how to read its logs.
 
 ### Copying and sharing
 

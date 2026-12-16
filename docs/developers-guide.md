@@ -1567,20 +1567,20 @@ the kernel's own proofs are `make verus-kernel` and the proof subject in
 `tools/verifier-fixtures/kani-kernel`, which `make kani` runs. What runs, and
 where:
 
-| Proof                                                          | Target              | What it must show                                                   |
-| -------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------- |
-| `tools/calibration/cardinality-probe` (2 Kani harnesses)       | `make kani`         | Both verify                                                         |
-| `tools/verifier-fixtures/kani-native-workspace` (1 harness)    | `make kani`         | The facade's target-facts harness verifies, cover satisfied         |
-| `tools/verifier-fixtures/kani-corpus` (9 mixed Kani harnesses) | `make kani-corpus`  | Each run decides as `kani_logs/expected.json` records               |
-| `tools/verifier-fixtures/kani-kernel` (5 harnesses)            | `make kani`         | Structural, boundary and add cross-check harnesses verify           |
-| `tools/verifier-fixtures/kani-mutation` (1 control harness)    | `make kani`         | The derived zero-scan deletion fails the shipped triple within 60 s |
-| `tools/calibration/cardinality-probe/verus/cardinality.rs`     | `make verus`        | 8 functions verified, 0 errors                                      |
-| `tools/verifier-fixtures/verus-wiring-probe` (4 Verus wirings) | `make verus`        | Macro, attributes and single-root qualify; companion is refused     |
-| `crates/combobulate-kernel/verus/elementwise_add.rs`           | `make verus-kernel` | 20 verified, 0 errors; five mutants and `wrap` rejected             |
-| `crates/combobulate-kernel/verus/cardinality.rs`               | `make verus-kernel` | 30 verified, 0 errors; ten mutants and `wrap` rejected              |
-| `crates/combobulate-identity` (`--features verus`)             | `make verus-identity-producer` | 12 verified, 0 errors; construction, observation and V032 |
-| `tools/verifier-fixtures/identity-consumer/src/main.rs`        | `make verus-identity` | Positive, negative, restored and changed-producer controls |
-| `tools/verifier-fixtures/kani-identity` (4 harnesses)         | `make kani-identity` | Three claims verify with covers; the seeded control is rejected |
+| Proof                                                          | Target                         | What it must show                                                   |
+| -------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------- |
+| `tools/calibration/cardinality-probe` (2 Kani harnesses)       | `make kani`                    | Both verify                                                         |
+| `tools/verifier-fixtures/kani-native-workspace` (1 harness)    | `make kani`                    | The facade's target-facts harness verifies, cover satisfied         |
+| `tools/verifier-fixtures/kani-corpus` (9 mixed Kani harnesses) | `make kani-corpus`             | Each run decides as `kani_logs/expected.json` records               |
+| `tools/verifier-fixtures/kani-kernel` (5 harnesses)            | `make kani`                    | Structural, boundary and add cross-check harnesses verify           |
+| `tools/verifier-fixtures/kani-mutation` (1 control harness)    | `make kani`                    | The derived zero-scan deletion fails the shipped triple within 60 s |
+| `tools/calibration/cardinality-probe/verus/cardinality.rs`     | `make verus`                   | 8 functions verified, 0 errors                                      |
+| `tools/verifier-fixtures/verus-wiring-probe` (4 Verus wirings) | `make verus`                   | Macro, attributes and single-root qualify; companion is refused     |
+| `crates/combobulate-kernel/verus/elementwise_add.rs`           | `make verus-kernel`            | 20 verified, 0 errors; five mutants and `wrap` rejected             |
+| `crates/combobulate-kernel/verus/cardinality.rs`               | `make verus-kernel`            | 30 verified, 0 errors; ten mutants and `wrap` rejected              |
+| `crates/combobulate-identity` (`--features verus`)             | `make verus-identity-producer` | 12 verified, 0 errors; construction, observation and V032           |
+| `tools/verifier-fixtures/identity-consumer/src/main.rs`        | `make verus-identity`          | Positive, negative, restored and changed-producer controls          |
+| `tools/verifier-fixtures/kani-identity` (4 harnesses)          | `make kani-identity`           | Three claims verify with covers; the seeded control is rejected     |
 
 `.github/workflows/formal.yml` runs all of them on a pull request that touches
 them and weekly. The ordinary commit gates do not install or execute a
@@ -1854,11 +1854,11 @@ probe's, the native-workspace fixture's and the kernel subject's harnesses.
 ### The identity proof subject
 
 `crates/combobulate-identity` is a verified cargo package rather than a proof
-root included by `#[path]`. It sets `[package.metadata.verus] verify = true` and
-gates its `vstd` dependency and specification material behind a `verus` feature,
-so an ordinary build compiles plain Rust and `cargo-verus` with `--features
-verus` compiles the same bodies with their contracts. The split between the two
-is the attribute on a function, never a second body.
+root included by `#[path]`. It sets `[package.metadata.verus] verify = true`
+and gates its `vstd` dependency and specification material behind a `verus`
+feature, so an ordinary build compiles plain Rust and `cargo-verus` with
+`--features verus` compiles the same bodies with their contracts. The split
+between the two is the attribute on a function, never a second body.
 
 Three targets cover it, and none is part of `make test`:
 
@@ -1879,14 +1879,15 @@ Three targets cover it, and none is part of `make test`:
   declared cover satisfied; the concrete wrong-second-value control must fail
   exactly its seeded `assertion.1`.
 
-The consumer `tools/verifier-fixtures/identity-consumer` depends on the producer
-by path and calls only public names. It may not restate a producer
+The consumer `tools/verifier-fixtures/identity-consumer` depends on the
+producer by path and calls only public names. It may not restate a producer
 postcondition as its own `ensures` clause — Verus reports "cannot call function
 with mode exec" — so its obligations are calls followed by assertions. The
 producer's certified operations are free functions for the same reason: a
 consumer's proof cannot rely on an inherent method declared outside a `verus!`
-block, so `read_i64` and `identity_i64` carry the contracts and `I64Vector::get`
-stays the ordinary-Rust convenience. ADR-0015 records the decision.
+block, so `read_i64` and `identity_i64` carry the contracts and
+`I64Vector::get` stays the ordinary-Rust convenience. ADR-0015 records the
+decision.
 
 ## YAML lint
 

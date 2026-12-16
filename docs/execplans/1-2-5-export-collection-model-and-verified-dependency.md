@@ -442,19 +442,20 @@ intact. Never rewrite shared history or clear shared caches.
 - [x] M1 (producer half). The producer verifies: `cargo-verus verus verify
   --manifest-path crates/combobulate-identity/Cargo.toml --features verus`
   reports **12 verified, 0 errors**. `make verus-identity-producer` is the
-  target. The ordinary suite `cargo test -p combobulate-identity` reports
-  **22 passed, 0 failed**.
+  target. The ordinary suite `cargo test -p combobulate-identity` reports **22
+  passed, 0 failed**.
 - [x] M2 (proof half). The external consumer verifies through the producer's
-  exported contracts at **6 verified, 0 errors**, exit 0, and `make
-  verus-identity` reports `4 steps matched, 0 did not`. `make kani-identity`
-  reports `4 harnesses matched, 0 did not`.
+  exported contracts at **6 verified, 0 errors**, exit 0, and
+  `make verus-identity` reports `4 steps matched, 0 did not`.
+  `make kani-identity` reports `4 harnesses matched, 0 did not`.
 - [ ] M1/M2 (ordinary half). The BDD binding
   `tests/collection_identity_bdd.rs` is still compiling under the host's shared
   admission; its three scenarios must execute with no failures before the
   milestone can be called complete.
 - [ ] M3. Reconcile documentation and evidence before closing the item. The
-  users' guide, developers' guide, technical design, repository layout, ADR-0015
-  and the contents index are written; the documentation gates have not run.
+  users' guide, developers' guide, technical design, repository layout,
+  ADR-0015 and the contents index are written; the documentation gates have not
+  run.
 - [ ] M3. Reconcile documentation and evidence before closing the item.
 
 ## Surprises & discoveries
@@ -482,8 +483,8 @@ proving an invented executor node would miss the production route.
   Verus reports it as "ignored because it is declared outside the verus!
   macro". The enum and the view struct both need it.
 - 2026-12-16. The pinned `cargo-verus` verifies a producer and a consumer in
-  one invocation, and the consumer honours the producer's exported contract:
-  a changed expectation in the consumer fails at the changed line, which is the
+  one invocation, and the consumer honours the producer's exported contract: a
+  changed expectation in the consumer fails at the changed line, which is the
   negative control M2 needs. The producer must be built with the feature that
   brings `vstd` into scope, or its `verus!` material is not compiled at all.
 - 2026-12-16. Verus ignores an inherent method declared outside a `verus!`
@@ -539,14 +540,14 @@ acceptance. Implementation began on 2026-12-16.
   through the producer's exported contracts at **6 verified, 0 errors**, exit
   0. This is the plan's separate-crate claim, discharged.
 - `make verus-identity` reports `4 steps matched, 0 did not`: positive and
-  restored positive each `18 verified over 2 crates`; negative `exit 101, 1
-  consumer errors, seeded line reported: True`; changed-producer `exit 101, 2
-  errors after a weakened producer contract`.
-- The Kani subject `tools/verifier-fixtures/kani-identity` runs `Complete - 3
-  successfully verified harnesses, 1 failures, 4 total`: the three claims
-  verify and the seeded wrong-second-value control fails, which is the intended
-  outcome. `make kani-identity` decides each harness from its log and reports
-  `4 harnesses matched, 0 did not`.
+  restored positive each `18 verified over 2 crates`; negative
+  `exit 101, 1 consumer errors, seeded line reported: True`; changed-producer
+  `exit 101, 2 errors after a weakened producer contract`.
+- The Kani subject `tools/verifier-fixtures/kani-identity` runs
+  `Complete - 3 successfully verified harnesses, 1 failures, 4 total`: the
+  three claims verify and the seeded wrong-second-value control fails, which is
+  the intended outcome. `make kani-identity` decides each harness from its log
+  and reports `4 harnesses matched, 0 did not`.
 - `cargo test -p combobulate-identity` reports **22 passed, 0 failed**,
   including the four `conformance` cases that bind this crate's admission rule
   to the kernel's cardinality answer on generated lengths.
