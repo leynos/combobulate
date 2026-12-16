@@ -448,15 +448,14 @@ intact. Never rewrite shared history or clear shared caches.
   exported contracts at **6 verified, 0 errors**, exit 0, and
   `make verus-identity` reports `4 steps matched, 0 did not`.
   `make kani-identity` reports `4 harnesses matched, 0 did not`.
-- [ ] M1/M2 (ordinary half). The BDD binding
-  `tests/collection_identity_bdd.rs` is still compiling under the host's shared
-  admission; its three scenarios must execute with no failures before the
-  milestone can be called complete.
+- [x] M1/M2 (ordinary half). `tests/collection_identity_bdd.rs` runs its three
+  scenarios with `3 passed; 0 failed`, and `cargo test -p combobulate-identity`
+  reports `22 passed; 0 failed`.
 - [ ] M3. Reconcile documentation and evidence before closing the item. The
   users' guide, developers' guide, technical design, repository layout,
-  ADR-0015 and the contents index are written; the documentation gates have not
-  run.
-- [ ] M3. Reconcile documentation and evidence before closing the item.
+  ADR-0015 and the contents index are written. `make fmt` (0 markdownlint
+  issues), `make spelling`, `make nixie` and `scripts/check_docs.py` pass; the
+  Rust `make lint` and `make test` gates remain.
 
 ## Surprises & discoveries
 
