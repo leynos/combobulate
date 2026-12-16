@@ -219,6 +219,20 @@ run cargo test --locked --no-default-features --lib collection_identity
 run cargo test --locked --no-default-features --test collection_identity_bdd
 ```
 
+**Command conformance (2026-12-16).** The `--lib collection_identity` above
+selects library tests inside the producer crate; this implementation puts the
+`collection_identity` cases in an integration target,
+`crates/combobulate-identity/tests/collection_identity.rs`, so the literal flag
+would select zero tests. The substance the sentence requires — named cases
+executing with no failures, no zero-test selection — is met by
+`cargo test -p combobulate-identity`, which runs that target and reports
+`22 passed; 0 failed`. The BDD target keeps its planned name
+`collection_identity_bdd`; it lives in the root package
+(`tests/collection_identity_bdd.rs`) because it needs that package's
+`rstest-bdd` and fixture-macro dev-dependencies, and runs with
+`cargo test -p combobulate --no-default-features --test collection_identity_bdd`
+(`3 passed; 0 failed`).
+
 ### M2. Prove and run the external consumer
 
 Follow technical design §17.7. Use the pinned `cargo verus` verified dependency
