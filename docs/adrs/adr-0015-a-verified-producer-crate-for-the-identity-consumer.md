@@ -94,9 +94,8 @@ depends on the producer by path. Its proof calls the producer's operations and
 asserts what their contracts entitle it to conclude. It may not restate a
 producer postcondition as its own `ensures` clause, because Verus reports
 "cannot call function with mode exec", and it carries no local replacement
-specification.
-The positive proof establishes success before reading an index, then the bound,
-then the value, which is the shape §17.7 asks for.
+specification. The positive proof establishes success before reading an index,
+then the bound, then the value, which is the shape §17.7 asks for.
 
 ### 6. The binding is challenged by three controls
 
