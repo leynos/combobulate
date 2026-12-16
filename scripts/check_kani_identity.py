@@ -1,0 +1,136 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["cuprum==0.1.0"]
+# ///
+"""Run the identity proof subject's Kani harnesses and decide each one from its log.
+
+The subject ``tools/verifier-fixtures/kani-identity`` mixes three claim
+harnesses with one control harness that fails on purpose, so a green exit
+status says nothing here. Each harness is run on its own and decided with the
+same Kani log parser the evidence gate uses, against the committed harness
+manifest in that directory: a claim must verify with every declared cover
+satisfied, and the control must fail exactly the assertion it seeds.
+
+A run that fails for an unrelated reason — a missing import, an unsupported
+operation, a failed unwinding check, a solver timeout — is reported as itself
+rather than counted as the control's intended rejection. Exit status is checked
+too, because a claim that exits non-zero has not verified.
+
+Run it from the repository root with the pinned Kani installed: ``make
+kani-identity`` does.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from captured_command import run_captured
+from docs_validation.kani_log import (
+    KaniLogError,
+    REJECTED_AS_INTENDED,
+    VERIFIED,
+    decide,
+    from_error,
+    manifest_from_document,
+    parse,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+SUBJECT = ROOT / "tools/verifier-fixtures/kani-identity"
+MANIFEST = SUBJECT / "harness-manifest.json"
+HARNESS_FLAG = "--harness"
+
+def decide_log(text: str) -> object:
+    """Decide one harness log against the subject's own manifest.
+
+    The manifest is narrowed to the single harness the run selected, so a log
+    that reports any other harness — a stale build, a selection that did not
+    take — is a structural error rather than a silent pass.
+    """
+    document = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    manifest = manifest_from_document(document)
+    try:
+        log = parse(text)
+    except KaniLogError as error:
+        return from_error(error)
+    reported = log.harnesses
+    return decide(log, manifest.select(reported))
+
+
+def run_harness(name: str) -> tuple[int, str]:
+    """Run one harness in the subject crate and return its status and output."""
+    result = run_captured(
+        [
+            os.environ.get("KANI", "cargo-kani"),
+            "kani",
+            HARNESS_FLAG,
+            name,
+            "--exact",
+        ],
+        cwd=SUBJECT,
+    )
+    return result.exit_code, result.output
+
+
+def describe_decision(decision: object) -> str:
+    """Render a decision's outcome and its negative controls compactly."""
+    outcome = getattr(decision, "outcome", "tool-error")
+    controls = getattr(decision, "negative_controls", ())
+    rendered = ", ".join(f"{'ok' if passed else 'failed'}:{state}" for passed, state in controls)
+    return outcome if not rendered else f"{outcome} [{rendered}]"
+
+
+def check(entry: dict) -> list[str]:
+    """Run one manifest entry and return the ways it disagreed with its role."""
+    name = entry["name"]
+    role = entry["role"]
+    status, text = run_harness(name)
+    decision = decide_log(text)
+    outcome = getattr(decision, "outcome", "tool-error")
+    problems = []
+    if role == "claim":
+        if status != 0:
+            problems.append(f"exit status {status}, expected 0 for a claim")
+        if outcome != VERIFIED:
+            problems.append(f"decided {describe_decision(decision)}, expected verified")
+    else:
+        # A control is accepted when the decision reports its seeded check as
+        # rejected-as-intended. `outcome` ranks the *claims*, so it stays
+        # `verified` here: the control failed as it was meant to, and nothing a
+        # claim rests on went wrong. Requiring `outcome == counterexample`
+        # would reject the one combination that is the control's success.
+        controls = getattr(decision, "negative_controls", ())
+        if any(state == REJECTED_AS_INTENDED for _, state in controls):
+            return problems
+        if status == 0:
+            problems.append("exit status 0: the control harness passed, so it is no control")
+        problems.append(
+            f"decided {describe_decision(decision)}, expected the seeded assertion to be rejected"
+        )
+    return problems
+
+
+def main() -> int:
+    """Check every harness in the manifest and report each one."""
+    document = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    failures = 0
+    for entry in document["harnesses"]:
+        problems = check(entry)
+        short = entry["name"].split("::")[-1]
+        print(f"{short}: {'ok' if not problems else 'FAILED'}", flush=True)
+        for problem in problems:
+            print(f"  {problem}", flush=True)
+        failures += bool(problems)
+    total = len(document["harnesses"])
+    print(f"{total - failures} harnesses matched, {failures} did not", flush=True)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

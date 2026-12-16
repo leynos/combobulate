@@ -1,0 +1,47 @@
+{
+  "revision": "0.1",
+  "corpus": "kani-identity",
+  "description": "The identity proof subject's harnesses: admission, ordered-pair preservation, the empty-at-zero case, and the concrete wrong-second-value control. The three claims must verify with their covers satisfied; the control must fail exactly the assertion it seeds.",
+  "sources": [
+    {
+      "path": "tools/verifier-fixtures/kani-identity/Cargo.toml"
+    },
+    {
+      "path": "tools/verifier-fixtures/kani-identity/src/lib.rs"
+    },
+    {
+      "path": "crates/combobulate-identity/src/i64_vector.rs"
+    }
+  ],
+  "harnesses": [
+    {
+      "name": "verification::admission_is_the_length_comparison",
+      "role": "claim",
+      "covers": [
+        "empty success",
+        "exact limit",
+        "refusal above the limit"
+      ]
+    },
+    {
+      "name": "verification::identity_preserves_an_ordered_pair",
+      "role": "claim",
+      "covers": [
+        "an unequal ordered pair is reachable",
+        "a repeated pair is reachable"
+      ]
+    },
+    {
+      "name": "verification::empty_view_is_admitted_at_zero",
+      "role": "claim",
+      "covers": [
+        "the zero limit reaches the empty success"
+      ]
+    },
+    {
+      "name": "verification::wrong_second_value_is_rejected",
+      "role": "control",
+      "expected_failure": "assertion.1"
+    }
+  ]
+}

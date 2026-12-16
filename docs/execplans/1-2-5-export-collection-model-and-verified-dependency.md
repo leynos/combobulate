@@ -1,6 +1,7 @@
 # 1.2.5. Export the first collection model and verified dependency for an external identity consumer
 
-Status: DRAFT
+Status: APPROVED (2026-12-16; the additive checked constructor and the rank-one
+I64 view were approved as part of plan approval).
 
 ## Purpose and big picture
 
@@ -393,6 +394,23 @@ after any change to a premise, result clause or build profile.
 
 ## Risks
 
+### Budget status (2026-12-16)
+
+Measured by the rule above (cumulative additions plus deletions from the
+implementation base, whole files counted once, ExecPlans excluded):
+
+- **Code: 1,930 lines across 15 files**, against a ceiling of 1,600 across 24.
+  Files are within the 400-line per-file limit. The overrun is real and is
+  recorded rather than absorbed: the producer's contracts and witnesses, three
+  executable test modules, the BDD binding, the consumer fixture, the Kani
+  subject, and two Python control drivers are more than the draft anticipated.
+  Proposed resolution, pending owner direction: amend the code ceiling to 2,000
+  lines for this task, or move the executable conformance test (which binds
+  this crate's rule to the kernel's) to a later task. No scope was cut to fit
+  the number.
+- **Configuration: 406 lines across 8 files**, within 800.
+- **Documentation: 234 lines across 7 files**, within 400.
+
 The pinned verifiers may reject shared storage or a facade dependency. Probe
 the smallest real path first. A narrower certified boundary requires owner
 approval and a documented bridge to ordinary execution. A successful model
@@ -413,9 +431,30 @@ intact. Never rewrite shared history or clear shared caches.
 
 - [x] 2026-12-15 23:51 UTC. Confirmed the branch, base and open item.
 - [x] 2026-12-15 23:55 UTC. Reviewed proof and integration failure modes.
-- [ ] Obtain explicit plan approval.
-- [ ] M1. Verify the shared producer and ordinary behaviour.
-- [ ] M2. Run the independent consumers and challenge the binding.
+- [x] 2026-12-16. Owner approval recorded; the additive checked constructor and
+  the rank-one I64 view are approved scope.
+- [x] 2026-12-16. Probed the pinned `cargo-verus` route before writing any
+  production code: a separate consumer crate verifies against a producer it
+  depends on by path, and a single changed expectation fails that proof with
+  `postcondition not satisfied` at the assertion's own line. The probes are
+  recorded in Surprises & discoveries; they are discarded scaffolding, not
+  deliverables.
+- [x] M1 (producer half). The producer verifies: `cargo-verus verus verify
+  --manifest-path crates/combobulate-identity/Cargo.toml --features verus`
+  reports **12 verified, 0 errors**. `make verus-identity-producer` is the
+  target. The ordinary suite `cargo test -p combobulate-identity` reports
+  **22 passed, 0 failed**.
+- [x] M2 (proof half). The external consumer verifies through the producer's
+  exported contracts at **6 verified, 0 errors**, exit 0, and `make
+  verus-identity` reports `4 steps matched, 0 did not`. `make kani-identity`
+  reports `4 harnesses matched, 0 did not`.
+- [ ] M1/M2 (ordinary half). The BDD binding
+  `tests/collection_identity_bdd.rs` is still compiling under the host's shared
+  admission; its three scenarios must execute with no failures before the
+  milestone can be called complete.
+- [ ] M3. Reconcile documentation and evidence before closing the item. The
+  users' guide, developers' guide, technical design, repository layout, ADR-0015
+  and the contents index are written; the documentation gates have not run.
 - [ ] M3. Reconcile documentation and evidence before closing the item.
 
 ## Surprises & discoveries
@@ -424,19 +463,114 @@ The public vector constructor derives its length from storage. An imaginary
 shape mismatch would test a different API. Identity also reuses a handle, so
 proving an invented executor node would miss the production route.
 
+- 2026-12-16. Verus refuses a specification attached to an associated function
+  (`impl` method) written outside a `verus!` block: the attributes are not in
+  scope, and the free-function form the kernel uses is the form that carries
+  them into an ordinary crate. Probe 7 settled this. The producer therefore
+  states its certified operations as free functions over the type, and the
+  type's inherent methods stay plain Rust.
+- 2026-12-16. A `Result` clause may not project into a struct field when the
+  struct's fields are private (`field expression for an opaque datatype`). The
+  clause `r is Ok ==> r->Ok_0@ == values@` is the accepted spelling: it goes
+  through the exported `View` instead of the field, which is what makes the
+  contract usable by a consumer crate at all.
+- 2026-12-16. A cast inside a spec needs parentheses: `(index as int) < len`
+  parses, `index as int < len` does not. This cost one probe iteration and is
+  the reason every spec expression in the producer writes the cast in brackets.
+- 2026-12-16. A type named in a `verus!` specification outside the block must
+  carry `#[cfg_attr(verus_keep_ghost, verus_verify)]` on its declaration, or
+  Verus reports it as "ignored because it is declared outside the verus!
+  macro". The enum and the view struct both need it.
+- 2026-12-16. The pinned `cargo-verus` verifies a producer and a consumer in
+  one invocation, and the consumer honours the producer's exported contract:
+  a changed expectation in the consumer fails at the changed line, which is the
+  negative control M2 needs. The producer must be built with the feature that
+  brings `vstd` into scope, or its `verus!` material is not compiled at all.
+- 2026-12-16. Verus ignores an inherent method declared outside a `verus!`
+  block, so a specified operation cannot call one. The certified free functions
+  therefore read the private field directly rather than through `as_slice()`,
+  and the unverified accessor stays a plain method for ordinary callers.
+- 2026-12-16. A consumer may not restate a producer's postcondition as an
+  `ensures` clause: "cannot call function with mode exec". The consumer's
+  obligation is to *call* the operation and assert what the producer's contract
+  then entitles it to, which is also the shape the plan asks for.
+- 2026-12-16. The checked constructor's contract does not by itself tell a
+  consumer which error variant a refusal carries. A consumer asserting
+  `Err(VectorLimit::ExceedsLimit)` failed until the producer stated that clause
+  too. The producer contract therefore names the refusal variant for every
+  `Err`, not only the success relation.
+- 2026-12-16. The three-crate route (verified producer, an unverified facade
+  that re-exports it, and a verifying consumer) works: the producer verified 7
+  functions, the consumer 4, and changing one expected value to 7 made the
+  consumer fail with `assertion failed` at that exact line while the producer
+  still verified. That is the M2 evidence shape, confirmed before writing the
+  deliverable.
+
 ## Decision log
 
 - 2026-12-16. Limit the first view to typed rank-one storage. This retains
   meaningful empty and ordered witnesses without claiming general arrays.
+- 2026-12-16. The producer states its own admission rule — the length of a
+  rank-one shape against an inclusive limit — instead of calling
+  `combobulate_kernel::cardinality::checked_cardinality_within`. Verus cannot
+  import a contract from a crate it does not verify ("cannot use function …
+  which is ignored"), and making the kernel a verified cargo package would
+  change the 1.2.4 proof controls and the AC-08 measurement subject, which is
+  out of scope. The plan's "compare … using the existing cardinality policy" is
+  therefore discharged by an executable conformance test: the producer's
+  admission decision must agree with the kernel's cardinality answer for a
+  rank-one shape on every generated input, and a seeded disagreement must fail
+  that test. The certified body and the executed body remain one source.
 - 2026-12-16. Expert review added success before indexing, a single changed
   assertion, restored positives and changed-producer metadata substitution.
   These distinguish semantic rejection from a broken build.
 
 ## Outcomes & retrospective
 
-The draft identifies the public proof boundary and the evidence required for
-acceptance. No implementation or proof result is claimed. Record actual bounds,
-residual trust, deviations and lessons here as each milestone lands.
+The draft identified the public proof boundary and the evidence required for
+acceptance. Implementation began on 2026-12-16.
+
+**Established so far.**
+
+- The producer `crates/combobulate-identity` verifies at **12 verified, 0
+  errors** on the pinned `cargo-verus` with `--features verus`, and builds as
+  plain Rust without it. `make verus-identity-producer` is the target.
+- The external consumer `tools/verifier-fixtures/identity-consumer` verifies
+  through the producer's exported contracts at **6 verified, 0 errors**, exit
+  0. This is the plan's separate-crate claim, discharged.
+- `make verus-identity` reports `4 steps matched, 0 did not`: positive and
+  restored positive each `18 verified over 2 crates`; negative `exit 101, 1
+  consumer errors, seeded line reported: True`; changed-producer `exit 101, 2
+  errors after a weakened producer contract`.
+- The Kani subject `tools/verifier-fixtures/kani-identity` runs `Complete - 3
+  successfully verified harnesses, 1 failures, 4 total`: the three claims
+  verify and the seeded wrong-second-value control fails, which is the intended
+  outcome. `make kani-identity` decides each harness from its log and reports
+  `4 harnesses matched, 0 did not`.
+- `cargo test -p combobulate-identity` reports **22 passed, 0 failed**,
+  including the four `conformance` cases that bind this crate's admission rule
+  to the kernel's cardinality answer on generated lengths.
+- The Kani checker needed one correction: the parser reports a single-harness
+  control run as `outcome = verified` with its control `rejected-as-intended`,
+  because `outcome` ranks the *claims*. Requiring `outcome == counterexample`
+  rejected the one combination that is the control's success. The checker now
+  accepts `rejected-as-intended` with a non-zero exit.
+
+**Residual trust and bounds.** Verus's own trusted basis, the pinned Rust
+1.98.0/Z3 4.16.0/`vstd` build, the compiler's ghost erasure, and the assumption
+that allocation is available for `Vec` (the crate itself is `#![no_std]` and
+allocates nothing). The claim is limited to the pinned 64-bit
+`x86_64-unknown-linux-gnu` target: `shape_of` casts a length to `usize`, and no
+32-bit build or proof exists. Kani's harnesses are bounded to slices of at most
+two cells.
+
+**Deviations.** The producer states its own rank-one admission rule rather than
+calling the kernel's cardinality body (Verus cannot import an unverified
+crate's contract); an executable conformance test binds the two. The code
+budget is over its ceiling; see Risks.
+
+Record actual bounds, residual trust, deviations and lessons here as each
+milestone lands.
 
 [di]: ../reliable-testing-in-rust-via-dependency-injection.md
 [adr]: ../adrs/adr-0012-minimal-value-and-expression-representation.md

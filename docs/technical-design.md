@@ -230,6 +230,19 @@ function or an explicit checked declaration. Returning a different shape or
 dtype at execution is a kernel-contract error, not a reason to mutate the
 prepared result schema silently.
 
+Task 1.2.5 publishes the first such model as
+`crates/combobulate-identity`. `I64Vector` is an immutable rank-one view over
+borrowed I64 cells; `checked_i64_vector(values, limit)` admits it when its
+length does not exceed the limit, `read_i64` reads a cell, and `identity_i64` is
+V032 over the view. The crate carries no buffer, so a view's cells are the
+caller's own, and its exported specification view is `Seq<i64>` reached through
+the `View` implementation rather than through a field. The specification
+material is behind `cfg(verus_keep_ghost)`, so one source compiles as plain Rust
+and as a verified package. [ADR-0015](adrs/adr-0015-verified-producer-crate-for-the-identity-consumer.md)
+records why the producer is its own verified crate, why its certified
+operations are free functions, and how an external consumer's proof is
+challenged.
+
 A filtered extent `M` may remain symbolic with `0 <= M <= N`. A downstream
 reshape records an equality obligation. The executor discharges that equality
 once `M` becomes known and before allocating the incompatible consumer. An

@@ -48,7 +48,8 @@ VERUS_Z3_PATH ?= $(VERUS_Z3_DIR)/z3
 export VERUS_Z3_PATH
 VERUS_PROOF_FILES ?= tools/calibration/cardinality-probe/verus/cardinality.rs
 
-.PHONY: install-kani install-verus kani kani-corpus kani-full verus verus-kernel
+.PHONY: install-kani install-verus kani kani-corpus kani-full kani-identity verus verus-kernel \
+	verus-identity-producer verus-identity
 
 install-kani: ## Install the pinned Kani release
 	$(PROVER_TOOLS) kani install --repo-root .
@@ -98,6 +99,36 @@ verus: ## Run the Verus proofs and the wiring candidates on an installed Verus
 verus-kernel: ## Verify the shipped kernel against SC-12 and reject its mutants
 	@PROVER_TOOLS='$(PROVER_TOOLS)' VERUS_Z3_PATH='$(VERUS_Z3_PATH)' \
 		$(UV) run --script scripts/verus_kernel.py
+
+# The identity crate is a verified package, so `cargo-verus` verifies the bodies
+# it exports. This target proves the producer alone: it is the M1 step, and it
+# must pass before a consumer's proof can mean anything.
+IDENTITY_CRATE := crates/combobulate-identity
+IDENTITY_CONSUMER := tools/verifier-fixtures/identity-consumer
+CARGO_VERUS ?= $(CURDIR)/.verus/$(shell cat tools/verus/VERSION)/verus/cargo-verus
+# A proof run builds into its own directory under `target/`. The plan requires a
+# fresh directory per candidate, and a dedicated one also keeps a proof run from
+# queueing behind an editor's `cargo check`, which holds the shared build lock.
+IDENTITY_TARGET := $(CURDIR)/target/verus-identity
+# Verus sets its own toolchain and refuses to sit behind a compiler wrapper, so
+# every proof run clears the variables this repository's build standard adds.
+VERUS_CLEAN_ENV := env -u RUSTUP_TOOLCHAIN -u RUSTC_WRAPPER -u RUSTC_WORKSPACE_WRAPPER \
+	VERUS_Z3_PATH='$(VERUS_Z3_PATH)' CARGO_TARGET_DIR='$(IDENTITY_TARGET)'
+
+verus-identity-producer: ## Verify the identity crate's exported bodies and witnesses
+	@$(VERUS_CLEAN_ENV) '$(CARGO_VERUS)' verus verify \
+		--manifest-path $(IDENTITY_CRATE)/Cargo.toml --features verus
+
+# Producer, consumer and both controls in one run. `scripts/verus_identity.py`
+# owns the order — positive, negative, restored positive — and refuses to let a
+# stale metadata file stand in for a rebuilt producer.
+verus-identity: ## Prove the producer and its external consumer, then challenge the binding
+	@PROVER_TOOLS='$(PROVER_TOOLS)' VERUS_Z3_PATH='$(VERUS_Z3_PATH)' \
+		CARGO_VERUS='$(CARGO_VERUS)' \
+		$(UV) run --script scripts/verus_identity.py
+
+kani-identity: ## Run the identity proof subject's Kani harnesses and decide each
+	KANI='$(KANI)' $(UV) run --script scripts/check_kani_identity.py
 
 TARGET ?= libcombobulate.rlib
 

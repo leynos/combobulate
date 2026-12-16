@@ -1578,6 +1578,9 @@ where:
 | `tools/verifier-fixtures/verus-wiring-probe` (4 Verus wirings) | `make verus`        | Macro, attributes and single-root qualify; companion is refused     |
 | `crates/combobulate-kernel/verus/elementwise_add.rs`           | `make verus-kernel` | 20 verified, 0 errors; five mutants and `wrap` rejected             |
 | `crates/combobulate-kernel/verus/cardinality.rs`               | `make verus-kernel` | 30 verified, 0 errors; ten mutants and `wrap` rejected              |
+| `crates/combobulate-identity` (`--features verus`)             | `make verus-identity-producer` | 12 verified, 0 errors; construction, observation and V032 |
+| `tools/verifier-fixtures/identity-consumer/src/main.rs`        | `make verus-identity` | Positive, negative, restored and changed-producer controls |
+| `tools/verifier-fixtures/kani-identity` (4 harnesses)         | `make kani-identity` | Three claims verify with covers; the seeded control is rejected |
 
 `.github/workflows/formal.yml` runs all of them on a pull request that touches
 them and weekly. The ordinary commit gates do not install or execute a
@@ -1847,6 +1850,43 @@ failed. The target is not part of `make test`, `make lint` or `make all`,
 because it needs an installed Verus release that most checkouts do not have. It
 is the Make target that verifies product code; `make kani` runs the cardinality
 probe's, the native-workspace fixture's and the kernel subject's harnesses.
+
+### The identity proof subject
+
+`crates/combobulate-identity` is a verified cargo package rather than a proof
+root included by `#[path]`. It sets `[package.metadata.verus] verify = true` and
+gates its `vstd` dependency and specification material behind a `verus` feature,
+so an ordinary build compiles plain Rust and `cargo-verus` with `--features
+verus` compiles the same bodies with their contracts. The split between the two
+is the attribute on a function, never a second body.
+
+Three targets cover it, and none is part of `make test`:
+
+- `make verus-identity-producer` proves the producer alone, and must report
+  exactly `12 verified, 0 errors`. It builds into `target/verus-identity`, a
+  dedicated directory that keeps a proof run from queueing behind an editor's
+  `cargo check`.
+- `make verus-identity` runs `scripts/verus_identity.py`, which verifies the
+  external consumer, then a scratch copy whose one seeded expectation is
+  changed, then the restored consumer, then a consumer whose producer contract
+  has been weakened. Each step keeps its raw log under the run's output
+  directory; the summary line alone is not the evidence. A cached producer
+  prints no `verification results` line, so the script touches the producer's
+  source before every run that must show both crates.
+- `make kani-identity` runs `scripts/check_kani_identity.py`, which decides each
+  harness in `tools/verifier-fixtures/kani-identity` from its log against that
+  subject's `harness-manifest.json`. The three claims must verify with every
+  declared cover satisfied; the concrete wrong-second-value control must fail
+  exactly its seeded `assertion.1`.
+
+The consumer `tools/verifier-fixtures/identity-consumer` depends on the producer
+by path and calls only public names. It may not restate a producer
+postcondition as its own `ensures` clause — Verus reports "cannot call function
+with mode exec" — so its obligations are calls followed by assertions. The
+producer's certified operations are free functions for the same reason: a
+consumer's proof cannot rely on an inherent method declared outside a `verus!`
+block, so `read_i64` and `identity_i64` carry the contracts and `I64Vector::get`
+stays the ordinary-Rust convenience. ADR-0015 records the decision.
 
 ## YAML lint
 

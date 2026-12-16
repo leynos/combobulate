@@ -25,8 +25,17 @@ pub(crate) const MACROS: &str = "combobulate-macros";
 /// (OIB-2, ADR-0013).
 pub(crate) const REFERENCE: &str = "combobulate-reference";
 
+/// The certified rank-one I64 view a downstream consumer proves through.
+///
+/// It is a shipped crate in its own right: it carries the executable bodies and
+/// their Verus specifications as one source, so the crate an ordinary caller
+/// links is the crate the proof is about. It depends on nothing in the
+/// workspace, which is what keeps its role as a producer rather than a
+/// consumer.
+pub(crate) const IDENTITY: &str = "combobulate-identity";
+
 /// Every member package declared by the workspace root.
-pub(crate) const MEMBERS: &[&str] = &[FACADE, KERNEL, MACROS, REFERENCE];
+pub(crate) const MEMBERS: &[&str] = &[FACADE, KERNEL, MACROS, REFERENCE, IDENTITY];
 
 /// A package declared by `cargo metadata --no-deps`.
 #[derive(Debug, Deserialize)]
