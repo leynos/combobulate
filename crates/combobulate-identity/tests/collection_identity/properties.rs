@@ -63,12 +63,19 @@ proptest! {
 
     /// Every read inside the length returns the input's own cell.
     ///
-    /// The index is narrowed to the length before use, so the property never
-    /// asks about an out-of-range position here; the refusal rows own that.
+    /// The index is drawn from the vector's own length rather than narrowed
+    /// with a remainder, so the property never asks about an out-of-range
+    /// position here; the refusal rows own that, and the denied
+    /// `integer_division_remainder_used` lint is avoided rather than expected.
     #[test]
-    fn in_range_reads_return_the_inputs_cells(cells in vectors(), raw in any::<usize>()) {
-        prop_assume!(!cells.is_empty());
-        let index = raw % cells.len();
+    fn in_range_reads_return_the_inputs_cells(
+        case in vectors().prop_filter("a non-empty vector", |cells| !cells.is_empty())
+            .prop_flat_map(|cells| {
+                let length = cells.len();
+                (Just(cells), 0..length)
+            }),
+    ) {
+        let (cells, index) = case;
         let kept = identity_i64(total_i64_vector(&cells));
         prop_assert_eq!(
             kept.get(index),

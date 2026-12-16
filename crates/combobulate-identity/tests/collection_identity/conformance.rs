@@ -19,10 +19,12 @@ use combobulate_kernel::cardinality::{CardinalityFailure, checked_cardinality_wi
 use proptest::prelude::*;
 
 /// This crate's admission decision for `cells` at `limit`, as a boolean.
-fn crate_admits(cells: &[i64], limit: usize) -> bool { checked_i64_vector(cells, limit).is_ok() }
+const fn crate_admits(cells: &[i64], limit: usize) -> bool {
+    checked_i64_vector(cells, limit).is_ok()
+}
 
 /// The shipped kernel's admission decision for the rank-one shape `[len]`.
-fn kernel_admits(length: usize, limit: usize) -> bool {
+const fn kernel_admits(length: usize, limit: usize) -> bool {
     checked_cardinality_within(&[length], limit).is_ok()
 }
 
