@@ -185,7 +185,6 @@ pub const fn total_i64_vector(values: &[i64]) -> I64Vector<'_> { I64Vector { val
 /// );
 /// assert!(checked_i64_vector(&[], 0).is_ok(), "nothing fits zero");
 /// ```
-#[must_use]
 #[cfg_attr(
     verus_keep_ghost,
     verus_spec(r =>
@@ -252,6 +251,15 @@ pub const fn identity_i64(view: I64Vector<'_>) -> I64Vector<'_> { view }
 /// assert_eq!(read_i64(view, 4), None, "one past the end is absent");
 /// ```
 #[must_use]
+// The guard bounds the only index, and Verus discharges that bound as part of
+// this function's contract, so the indexed read is total rather than unchecked.
+// `slice::get` would avoid the lint, but it is not a stable `const fn` and vstd
+// carries no specification for it, so the proof could not use it; the kernel's
+// own loop bodies take the same indexed, guard-bounded, expected form.
+#[expect(
+    clippy::indexing_slicing,
+    reason = "the guard bounds the index and Verus discharges that bound"
+)]
 #[cfg_attr(
     verus_keep_ghost,
     verus_spec(r => ensures
@@ -259,10 +267,7 @@ pub const fn identity_i64(view: I64Vector<'_>) -> I64Vector<'_> { view }
         (index as int) >= view@.len() ==> r is None,
     )
 )]
-pub fn read_i64(view: I64Vector<'_>, index: usize) -> Option<i64> {
-    // The index is compared against the length and then read directly, rather
-    // than through `Option::copied`: vstd carries no specification for
-    // `copied`, so a proof that called it could not discharge this contract.
+pub const fn read_i64(view: I64Vector<'_>, index: usize) -> Option<i64> {
     if index < view.values.len() {
         Some(view.values[index])
     } else {
