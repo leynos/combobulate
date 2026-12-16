@@ -36,8 +36,8 @@ use vstd::prelude::*;
 ///
 /// let refused = checked_i64_vector(&[1, 2, 3], 2);
 /// assert_eq!(
-///     refused,
-///     Err(VectorLimit::ExceedsLimit),
+///     refused.err(),
+///     Some(VectorLimit::ExceedsLimit),
 ///     "three cells do not fit a limit of two"
 /// );
 /// ```
@@ -179,8 +179,8 @@ pub const fn total_i64_vector(values: &[i64]) -> I64Vector<'_> { I64Vector { val
 ///     "the exact limit admits"
 /// );
 /// assert_eq!(
-///     checked_i64_vector(&cells, 3),
-///     Err(VectorLimit::ExceedsLimit),
+///     checked_i64_vector(&cells, 3).err(),
+///     Some(VectorLimit::ExceedsLimit),
 ///     "one below the cell count refuses"
 /// );
 /// assert!(checked_i64_vector(&[], 0).is_ok(), "nothing fits zero");
