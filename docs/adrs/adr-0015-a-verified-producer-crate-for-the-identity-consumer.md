@@ -62,8 +62,8 @@ The crate deliberately does not call
 `combobulate_kernel::cardinality::checked_cardinality_within`. Verus cannot
 import a contract from a crate it does not verify, and making the kernel a
 verified package is out of scope. The producer instead states the rank-one form
-of the same rule — one extent is its own product, compared against an inclusive
-limit — and an executable conformance test requires the two rules to agree on
+of the same rule (one extent is its own product, compared against an inclusive
+limit), and an executable conformance test requires the two rules to agree on
 every generated length. The rule is the kernel's rule; only its statement is
 local.
 
@@ -92,8 +92,9 @@ consumer states the shape without opening the type.
 `tools/verifier-fixtures/identity-consumer` is a separate binary crate that
 depends on the producer by path. Its proof calls the producer's operations and
 asserts what their contracts entitle it to conclude. It may not restate a
-producer postcondition as its own `ensures` clause — Verus reports "cannot call
-function with mode exec" — and it carries no local replacement specification.
+producer postcondition as its own `ensures` clause, because Verus reports
+"cannot call function with mode exec", and it carries no local replacement
+specification.
 The positive proof establishes success before reading an index, then the bound,
 then the value, which is the shape §17.7 asks for.
 

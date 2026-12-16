@@ -78,7 +78,7 @@ implemented API or completed verification.
 [adr-0012]: adrs/adr-0012-minimal-value-and-expression-representation.md
 [adr-0013]: adrs/adr-0013-independent-reference-oracle-and-route-identity.md
 [adr-0014]: adrs/adr-0014-one-checked-cardinality-kernel-under-four-readers.md
-[adr-0015]: adrs/adr-0015-verified-producer-crate-for-the-identity-consumer.md
+[adr-0015]: adrs/adr-0015-a-verified-producer-crate-for-the-identity-consumer.md
 
 ## Project guides
 

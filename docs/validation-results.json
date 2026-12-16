@@ -6,13 +6,13 @@
       "check": "markdown-structure",
       "status": "pass",
       "detail": "Markdown parses; titles, fences, code widths, whitespace, and local links pass. This is not the repository markdownlint gate.",
-      "count": 26
+      "count": 27
     },
     {
       "check": "local-links",
       "status": "pass",
       "detail": "All explicit local Markdown links resolve, including anchors where used.",
-      "count": 151
+      "count": 152
     },
     {
       "check": "catalogue",
@@ -90,7 +90,7 @@
       "check": "python-tools",
       "status": "pass",
       "detail": "All delivered Python tool and helper-script files parse; generator, exporter, and checker execution also exercised their main paths.",
-      "count": 209
+      "count": 211
     },
     {
       "check": "contract-examples",
@@ -156,7 +156,7 @@
       "check": "trust-audit",
       "status": "pass",
       "detail": "No trust item appears in any workspace member or product proof root; the fixture corpus still reports its seeded items.",
-      "count": 9
+      "count": 10
     },
     {
       "check": "log-parser-registration",

@@ -239,7 +239,7 @@ exported specification view is `Seq<i64>` reached through the `View`
 implementation rather than through a field. The specification material is behind
 `cfg(verus_keep_ghost)`, so one source compiles as plain Rust and as a
 verified package.
-[ADR-0015](adrs/adr-0015-verified-producer-crate-for-the-identity-consumer.md)
+[ADR-0015](adrs/adr-0015-a-verified-producer-crate-for-the-identity-consumer.md)
 records why the producer is its own verified crate, why its certified
 operations are free functions, and how an external consumer's proof is
 challenged.
