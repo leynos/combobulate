@@ -22,7 +22,7 @@
 //! definitions and their contracts sit together in [`i64_vector`], and the
 //! proof-only material — the exported view, the shape function, the general
 //! preservation claim and the executable witnesses — sits in
-//! [`i64_vector_contract`], which an ordinary build does not compile.
+//! `i64_vector_contract`, which an ordinary build does not compile.
 
 #![no_std]
 #![forbid(unsafe_code)]

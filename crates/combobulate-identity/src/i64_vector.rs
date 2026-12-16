@@ -4,7 +4,7 @@
 //! bodies and the contracts that govern them cannot drift: every function here
 //! is plain Rust, and its specification is a `cfg_attr`-gated attribute on the
 //! same item. The `verus!` block at the end of the file holds only specification
-//! material — the exported [`View`] implementation and the lemmas a consumer
+//! material: the exported `View` implementation and the lemmas a consumer
 //! needs — which is erased from every ordinary build.
 //!
 //! Three facts are certified, and each has a negative control elsewhere in the
@@ -20,7 +20,7 @@
 //!   index, in order. It is catalogue operation V032.
 //!
 //! The contracts are written for a consumer crate, so they mention only
-//! exported names: the view goes through [`View`], never through a field.
+//! exported names: the view goes through `View`, never through a field.
 
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
