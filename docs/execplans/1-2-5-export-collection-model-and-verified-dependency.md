@@ -505,6 +505,12 @@ proving an invented executor node would miss the production route.
   consumer fail with `assertion failed` at that exact line while the producer
   still verified. That is the M2 evidence shape, confirmed before writing the
   deliverable.
+- 2026-12-16. `make lint`'s rustdoc step rejected three intra-doc links to
+  names that exist only under `cfg(verus_keep_ghost)` (`View`,
+  `i64_vector_contract`). An ordinary `cargo doc -D warnings` cannot resolve a
+  proof-only item, so those names are written as plain code spans, as the crate
+  already does for `View` in its module prose. The fix is doc-only; a direct
+  `cargo doc --no-deps -D warnings` on the crate then succeeded.
 
 ## Decision log
 
