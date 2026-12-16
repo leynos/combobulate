@@ -1,0 +1,446 @@
+# 1.2.5. Export the first collection model and verified dependency for an external identity consumer
+
+Status: DRAFT
+
+## Purpose and big picture
+
+A downstream crate must be able to construct typed I64 storage, execute
+identity and prove what it reads through public contracts alone. Run the same
+calls as ordinary Rust. Verify the dependency, then the separate consumer.
+Changing just the expected second value must break that proof. This makes an
+incorrect binding or a proof that never reaches a successful read observable.
+
+This change supplies the plan only. The owner must explicitly approve this
+ExecPlan before implementation. Leave [roadmap item 1.2.5](../roadmap.md)
+unchecked until the executable, proof, controls and documentation all pass.
+
+## Conformance basis
+
+Use the following documents at `f527ba69e6b6a2d80cf53d5d03733bfaca8b12c1` as
+the initial baseline. Recheck them against the fetched implementation base and
+record changes to any premise before proceeding.
+
+- [Terms of reference](../terms-of-reference.md) §6, goals G1, G2, G6, G7
+  and G8, and [roadmap](../roadmap.md) §1.2, bets B01 and B02, require an
+  executable public path and reusable proof evidence. M1 and M2 test those
+  claims independently.
+- [Technical design](../technical-design.md) §§3–4, 7, 10 and 17 and the
+  [language reference](../language-reference.md) govern storage, execution and
+  exported views. Check [context](../context.md) and
+  [references](../references.md) for intent and prior art.
+- Start navigation at [contents](../contents.md) and the
+  [repository layout](../repository-layout.md). Follow the
+  [developers' guide](../developers-guide.md) for gates, the
+  [documentation style guide](../documentation-style-guide.md) for decisions,
+  [fixture guidance](../rust-testing-with-rstest-fixtures.md) for shared inputs
+  and [dependency injection guidance][di] for runner failures. Apply the
+  [complexity guide](../complexity-antipatterns-and-refactoring-strategies.md)
+  when separating proof policy from process execution.
+- Use `execplans` to maintain this record, `codegraph-mcp` for exploration,
+  `rust-router` and `rust-verification` for API and verification choices,
+  `kani` for bounded checks and `verus` for deductive proofs. Use
+  `firecrawl-mcp` for tooling gaps. The
+  [Verus guide](https://verus-lang.github.io/verus/guide/guarantees.html)
+  informs the trust review. The pinned invocation decides feasibility.
+
+## Context and orientation
+
+Roadmap 1.2.4 is checked and merged in #130. Reuse its checked cardinality
+kernel and runtime, constant evaluation, Kani and Verus evidence. Keep its
+historical record intact. The separate 1.2.6 Polars capability probe remains
+outside this work. No capability follows from a version string.
+
+Start at `src/array.rs` (`Array::from_i64`, `dtype`, `len`, `as_i64_slice`),
+`src/expr/mod.rs` (`identity`, `collect`) and `src/plan/mod.rs` (preparation
+and execution). Trace `AExpr::then(identity())` through `collect`. Identity
+returns the operand handle without adding a node. The checked addition route in
+`crates/combobulate-kernel/src/elementwise_add.rs` and its dispatch test in
+`src/plan/tests.rs` illustrate how to check routing. Addition does not
+establish identity. Inspect `scripts/verus_kernel.py`, `scripts/verus_probe.py`
+and `tools/verifier-fixtures/kani-kernel` before adding any runner, fixture or
+abstraction.
+
+Consult [ADR-0012][adr] and the
+[1.2.4 record](1-2-4-runtime-to-proof-cardinality-kernel.md). The earlier plan
+ultimately allowed 150 files and 3,000 configuration lines, retaining its code
+and prose budgets. It needed a specific oversized Makefile exception for a
+copied gate fixture. None of those exceptions transfers. The narrower limits
+below cover the facade, kernel, fixtures, runner tests and guides. Before
+adding Make targets, check copied Makefile fixtures and obtain an owner
+decision if the existing file would exceed the code limit.
+
+The previous Verus control AC-01 exceeded 10 seconds and 320 MiB despite 30
+verified functions. The owner registered AC-08 and preserved the failed runs.
+Measure elapsed time and peak memory separately for these new proofs. Retain
+existing controls unchanged and seek owner review for any amendment. Limit
+machine claims to the pinned 64-bit target. Keep 32-bit proof coverage and the
+ADR-0009 Kani derivation deferral separate.
+
+## Constraints
+
+Keep one executable definition for each certified operation. Ordinary callers
+must be safe without ghost preconditions. Keep the existing public path working
+without Polars, custom function traits or a verifier installation. Separate
+public syntax and adapters, the reference semantics below, and any backend
+lowering. Certify only the native typed identity slice. Exclude new macros,
+general planning proofs, arbitrary ranks, nullable storage, conversions,
+arithmetic, backend changes, releases and registry publication.
+
+No copied executor, consumer source inclusion, private imports, unchecked
+constructor, assumed success, admissions, trusted proof bodies or
+`external_body` stand-ins. Never weaken a postcondition or hide an input behind
+a stronger precondition to obtain a pass.
+
+## Verification plan
+
+### Independent model and obligations
+
+Let S be a finite sequence of signed 64-bit integers of length n. Its vector
+view has type I64, rank one, shape [n], n valid scalar cells in increasing
+index order and value S[i] at every 0 ≤ i < n. Each scalar cell has shape []
+and cardinality one. An empty vector has shape [0] and no cells. A singleton
+retains its axis. Neither flattening a matrix nor treating a scalar as a
+singleton is part of this contract. Identity preserves duplicates, position,
+sign, validity and shape. The view omits allocation identity. Separately check
+the V032 handle-sharing promise with a non-empty input. Retain the original
+handle and compare the input and result slice addresses while both are live. A
+deep copy must fail this test.
+
+Use these provisional proof obligations to test the API before writing bodies.
+
+1. **Construction.** For every admitted input prove success, including n = 0.
+   On success prove the representation invariant from the actual stored
+   sequence, length and type. For each representable invalid input prove
+   rejection with the specified error and no accessible partial result. Relate
+   machine lengths to mathematical n without truncation or wrapping.
+2. **Observation.** Derive length, type and every in-range read from that
+   representation. No public safe operation may invalidate the relation.
+   Establish bounds before indexing. Keep the full sequence visible through the
+   logical view even when fields remain private.
+3. **Execution.** Starting with any successfully constructed value, prove
+   termination and success of the certified identity operation. Establish
+   preservation at every valid index from what the executable returns, then
+   derive sequence equality by length and pointwise equality. Account for the
+   empty case separately. A definition equating ghost identity to its argument
+   supplies no evidence about this operation.
+4. **Composition.** In another crate discharge construction, execution and
+   observation in order using only exported contracts. Prove the general
+   preservation claim and instantiate a concrete non-empty witness. A
+   conditional statement about an unreachable success branch fails acceptance.
+
+Use Verus for these universal claims over all representable inputs. Defer
+induction details, triggers and auxiliary lemmas until actual verification
+conditions demand them. Audit termination, exported premises, trusted library
+contracts for sequences and storage, compiler and ghost erasure, verifier and
+solver versions, machine width and the assumption of available allocation.
+Inventory all transitive trust. Check for skipped bodies and weakened flags
+even when strict verification succeeds. Hashes establish provenance only.
+
+Use ordinary tests for public routing, adapters, error presentation and process
+handling. Keep Kani's existing bounded cardinality claim separate. Use
+generated tests for broad executable input coverage. No new bounded state
+machine or unsafe arithmetic is proposed. M2 checks bounded public composition
+with Kani.
+
+### Executable witnesses
+
+Use independent expected slices in `rstest` tables. Exercise empty, [42], [7,
+-3, 7, 0] and both I64 extrema. Check shape, type, count and every read. The
+four-element case distinguishes reversal, sorting, dropping duplicates and
+reading the first element twice. Include an invalid checked request and a slice
+read with `get(n)` returning `None`. Check the error or absence and ensure
+execution cannot turn rejection into an empty success.
+
+Use `googletest` matchers for result variants and `pretty_assertions` for
+ordered differences, with diagnostic context. Keep any additions dev-only. Use
+`proptest` to generate vectors of length 0 through 256 with arbitrary I64
+elements and explicit repeated-value cases. Compare with the untouched input,
+never a production helper. Require empty, singleton, repeated and distinct
+cases in the deterministic suite. Preserve shrunk failures and seeds. Mutate
+the route locally to reverse a non-palindrome and require a value mismatch
+before restoring it.
+
+Bind `tests/features/collection_identity.feature` through `rstest-bdd` to the
+public calls. Exercise valid construction and collection, empty input and
+refusal without an output. Run the downstream binary as the end-to-end test. Use
+`insta` only if a stable multivariant report becomes public. Pair normalized
+snapshots with semantic assertions and exclude paths, timings and raw solver
+text. No such output change is planned.
+
+## Plan of work and milestone acceptance
+
+All new paths and targets below are proposals. Work from the repository root.
+Before changing code, run the ordinary gates and the existing proof baseline
+below. For each change first exhibit a failing test or proof for the intended
+defect, implement the smallest correction, then refactor and rerun. Record the
+failure, correction and passing evidence at each checkpoint.
+
+### M1. Establish the producer contract and executable binding
+
+Write the logical view and successful-construction clauses first. Keep unproved
+statements in this plan until bodies can be verified. For the existing
+`Array::from_i64(Vec<i64>)`, Rust already enforces the type and the length
+comes from storage. Preserve this total constructor. For a meaningful checked
+boundary, propose a fallible constructor accepting an explicit element limit
+and the vector. Reuse an equivalent checked entry if available. Compare the
+derived length against the limit at runtime using the existing cardinality
+policy. Require success exactly when n ≤ limit, including zero at zero. Return
+a typed limit error otherwise, before publishing a handle. Test [42] at limits
+zero and one and the four-element witness at three and four. A checked
+constructor that relies on a ghost bound alone must fail tests. Confirm this
+additive API choice with the owner as part of plan approval.
+
+Identify the smallest shared operation used by the ordinary array path and the
+verifier. Prefer moving the existing typed handle through identity without
+copying cells. Expose a public abstract view and only the facts needed to use
+it. Keep fields private. Check the actual safe boundary, including any
+conversion into the verified representation. A consumer that needs private
+representation facts is a reason to revise the export.
+
+Introduce a separate Cargo fixture under
+`tools/verifier-fixtures/identity-consumer/` with its own workspace, lockfile
+and a path dependency with default features disabled. Keep producer and
+consumer as distinct crates. Reuse the pinned runner and feature selection.
+Introduce `make verus-identity-producer` for the producer verification step.
+Require verification of the executable bodies and all three producer
+obligations, with positive counts, no errors and a reviewed trust inventory. A
+temporary substitution returning the wrong cells must fail preservation.
+Restore it and rerun. Stop if the supported representation cannot be shared.
+
+Name the unit and property cases with the prefix `collection_identity`.
+Register the behavioural target as `collection_identity_bdd`. Run these
+commands, then the ordinary gates. Require the named cases and scenarios to
+execute with no failures. A zero-test selection is incomplete.
+
+```bash
+run make verus-identity-producer
+run cargo test --locked --no-default-features --lib collection_identity
+run cargo test --locked --no-default-features --test collection_identity_bdd
+```
+
+### M2. Prove and run the external consumer
+
+Follow technical design §17.7. Use the pinned `cargo verus` verified dependency
+profile. Verify the producer and inspect the consumer import of its metadata.
+Use the fixture's public calls for both builds. Keep assertions in the
+consumer, with no local replacement specifications. Prove success before
+reading index 1 of [7, -3, 7, 0], prove the bound and assert the result is -3.
+Build the negative fixture from the same source by changing only that
+expectation to 7. Check the single substitution and preserve the diff. Run
+positive, negative and restored positive in that order. Require a non-zero
+negative exit with the sole proof failure at that assertion. Missing imports,
+unsupported syntax, stale metadata, timeouts, zero checked obligations and
+other errors invalidate the experiment.
+
+Add `make kani-identity` for the external Kani harnesses using the same
+dependency and public calls. Check every length from zero through two, symbolic
+I64 cells and limits zero through two. Check rejection exactly for excess
+length and prove successful ordered reads otherwise, including two distinct
+cells. Require satisfied covers for empty success, exact limit, unequal ordered
+pair and refusal. Start with unwind four, retain unwinding checks and measure
+resource use. A concrete wrong second value must fail only its named assertion
+under Kani too. Record the positive harness list, bounds, covers, raw negative
+status and successful restored run. The same four-element negative witness runs
+separately from the symbolic domain. Use the managed resource limits and reject
+unsupported or aborted paths.
+
+The full §17.7 fixture programme also calls for real `comb!` invocations. Do
+not invent macro syntax, emulate expansion or claim that programme is complete.
+Use the available direct public API for this prerequisite and record macro
+coverage as deferred until the macro is exported.
+
+Build into fresh directories under `target/`. Capture the producer library and
+exported verification metadata from the same successful build. Bind explicit
+paths and hashes to package identity, source and lock digests, revision,
+features, target, tool versions and flags. Record the actual consumer imports.
+Publish the evidence manifest only after checking the pair. Compare the
+executable definitions and conditional compilation across profiles. Ordinary
+Rust and Verus can emit different binaries. Require the same source
+implementation and route, with only proof material erased.
+
+Add `make verus-identity` to orchestrate producer, imports and both controls.
+Preserve the raw child statuses and diagnostics. Test missing library, metadata
+swapped from a changed producer and failed rebuild with old outputs present.
+Require refusal before consumer verification. Inject process failures and use
+real artefacts for the end-to-end mismatch check. No fallback to a cached
+success. Leave ordinary gates independent of installed provers.
+
+```bash
+fixture=tools/verifier-fixtures/identity-consumer/Cargo.toml
+run cargo tree --locked --manifest-path "$fixture" -e features
+run cargo run --locked --manifest-path "$fixture"
+run make kani-identity
+run make verus-identity
+```
+
+Require a Polars-free graph, successful ordinary assertions over the complete
+ordered output, positive verification in the separate crate, the specific
+negative diagnostic and successful restoration. Rerun the ordinary gates.
+
+### M3. Document and close the evidence
+
+Update [the users' guide](../users-guide.md) with runnable public examples,
+failure behaviour and the certified subset. Record representation, ownership,
+proof-driven API choices, trust and reuse limits in the relevant component
+sections of the technical design. Follow the style guide for a linked
+architectural decision record (ADR) where a substantive decision is needed.
+Preserve accepted decisions. Document fixture invocation, evidence, cleanup,
+profile differences and internal conventions in the developers' guide. Update
+affected indexes and maintained translations. Reconcile any changed premise
+with its source before closure.
+
+Run the M1 and M2 commands, existing proof baseline, ordinary and documentation
+gates on the final candidate. Confirm the hosted `build-test` result for its
+commit and separately retain formal evidence. Only then mark 1.2.5 complete and
+update this record. Gate the closing documentation change too.
+
+## Concrete steps and evidence
+
+Use Bash from the root with the managed toolchain and shared Cargo cache. For
+each block run commands sequentially in the same shell. The log name includes
+the step number. Save the pipeline statuses before another command can replace
+them. Use a fresh directory for each candidate.
+
+```bash
+set -euo pipefail
+logs=$(mktemp -d /tmp/combobulate-125.XXXXXXXX)
+step=0
+run() {
+    step=$((step + 1))
+    local log="$logs/$step.log"
+    local -a status
+    printf '%q ' "$@" > "$log.command"
+    "$@" 2>&1 | tee "$log" && status=("${PIPESTATUS[@]}") || status=("${PIPESTATUS[@]}")
+    printf '%s\n' "${status[*]}" > "$log.status"
+    if (( status[0] != 0 )); then return "${status[0]}"; fi
+    return "${status[1]}"
+}
+run git rev-parse HEAD
+run git status --short
+```
+
+Record the diff digest for uncommitted inputs and match the accepted tree to
+the eventual commit. Keep logs, named obligations, assumptions, witnesses,
+failed controls and output hashes with the implementation review. A timeout,
+partial selection or skipped proof cannot pass.
+
+### Ordinary gates
+
+Run the following before each implementation commit. When documentation
+changes, start with `run make fmt`, inspect formatting changes, then append
+`run make markdownlint` and `run make nixie` after the sequence. Require clean
+formatting, spelling, Markdown and diagram checks and no unrelated drift.
+
+```bash
+run make check-fmt
+run make lint
+run make test
+run git diff --check
+```
+
+Formatting covers both Rust workspaces and Markdown. Lint covers Rustdoc,
+Clippy, Whitaker and Python. Tests cover the default native-only and
+Polars-enabled profiles plus doctests. Require zero exits and no warnings.
+These commands do not install or run the formal tools.
+
+### Pinned host checks
+
+Use a provisioned host. Check `spec/toolchain-profiles.json` against
+`tools/kani/VERSION` (0.67.0), `tools/verus/VERSION` (0.2026.09.06.8dea4a2), its
+`SHA256SUMS`, Rust 1.98.0, Z3 4.16.0 and `tools/rust-prover-tools/REF`. Record
+the workspace nightly separately.
+
+```bash
+run make check-build-tools
+run make kani
+run make kani-corpus
+run make verus
+run make verus-kernel
+```
+
+Require matching versions, successful unwinding checks and required covers, and
+the existing positive and negative proof checks with their intended outcomes.
+Retain the existing proof inventory. The owner alone approves changes to pins,
+trust, architecture or certified scope and provisions a missing managed host.
+On that host run the above block and M1 and M2 proof commands and return logs
+tied to the candidate. No manual solver judgement can replace a failed check.
+
+## Tolerances (exception triggers)
+
+Measure cumulative additions plus deletions from the recorded implementation
+base with `git diff --numstat "$base"` after staging new files. Review
+`git status --short` for omissions. Count each whole file once by purpose,
+including generated changes, excluding all ExecPlans from every limit.
+
+- Code covers Rust, tests, proof fixtures, Python and executable Make logic.
+  Allow 1,600 lines across 24 files for producer, consumers and runner,
+  including 300 lines for negative controls. Keep each code file at most 400
+  lines.
+- Configuration covers manifests, lockfiles, declarative profiles and
+  workflows. Allow 800 lines across eight files including 500 lines for fixture
+  lock resolution. No production dependency expansion.
+- Documentation covers guides, design, ADR, index and roadmap. Allow 400
+  lines across eight files including 150 lines for an ADR.
+
+Treat these as independent proposed ceilings. Stop before exceeding one, adding
+another representation, changing a public signature or introducing a new trust
+boundary. After two failed attempts at the same proof binding, record the
+smallest counterexample, alternatives and cost. Seek explicit owner direction
+before changing scope or continuing past a trigger.
+
+Treat public proof contracts as compatibility commitments. Revalidate consumers
+after any change to a premise, result clause or build profile.
+
+## Risks
+
+The pinned verifiers may reject shared storage or a facade dependency. Probe
+the smallest real path first. A narrower certified boundary requires owner
+approval and a documented bridge to ordinary execution. A successful model
+alone cannot close 1.2.5. Stale builds can mask failures, so isolate outputs
+and challenge the import path. Solver resource limits may hide a missed branch.
+Keep bounds visible and report incomplete evidence.
+
+## Idempotence and recovery
+
+Keep M1, M2 and M3 as reviewable checkpoints. Gate and push each completed
+milestone. Keep mutations in disposable copies, restore the original inputs and
+rerun positives. Preserve failed evidence, then regenerate only the owned
+fixture outputs in a fresh directory. Revert dependent commits newest first with
+`git revert <commit>`, rerun affected gates and leave completed prerequisites
+intact. Never rewrite shared history or clear shared caches.
+
+## Progress
+
+- [x] 2026-12-15 23:51 UTC. Confirmed the branch, base and open item.
+- [x] 2026-12-15 23:55 UTC. Reviewed proof and integration failure modes.
+- [ ] Obtain explicit plan approval.
+- [ ] M1. Verify the shared producer and ordinary behaviour.
+- [ ] M2. Run the independent consumers and challenge the binding.
+- [ ] M3. Reconcile documentation and evidence before closing the item.
+
+## Surprises & discoveries
+
+The public vector constructor derives its length from storage. An imaginary
+shape mismatch would test a different API. Identity also reuses a handle, so
+proving an invented executor node would miss the production route.
+
+## Decision log
+
+- 2026-12-16. Limit the first view to typed rank-one storage. This retains
+  meaningful empty and ordered witnesses without claiming general arrays.
+- 2026-12-16. Expert review added success before indexing, a single changed
+  assertion, restored positives and changed-producer metadata substitution.
+  These distinguish semantic rejection from a broken build.
+
+## Outcomes & retrospective
+
+The draft identifies the public proof boundary and the evidence required for
+acceptance. No implementation or proof result is claimed. Record actual bounds,
+residual trust, deviations and lessons here as each milestone lands.
+
+[di]: ../reliable-testing-in-rust-via-dependency-injection.md
+[adr]: ../adrs/adr-0012-minimal-value-and-expression-representation.md
+
+## Revision note
+
+Initial draft for 1.2.5 after the 1.2.4 merge. Implementation awaits approval.
