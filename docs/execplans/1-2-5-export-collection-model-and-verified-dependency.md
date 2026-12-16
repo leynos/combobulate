@@ -525,6 +525,19 @@ proving an invented executor node would miss the production route.
   proof-only item, so those names are written as plain code spans, as the crate
   already does for `View` in its module prose. The fix is doc-only; a direct
   `cargo doc --no-deps -D warnings` on the crate then succeeded.
+- 2026-12-16. Clippy rejected the producer on three counts, all real:
+  `double_must_use` (a `#[must_use]` on a `Result`), `missing_const_for_fn` on
+  `read_i64`, and `indexing_slicing` on its guarded read. Two further findings
+  were in the test modules (`missing_const_for_fn` twice, and
+  `integer_division_remainder_used` for a `%` index narrowing). `read_i64`
+  became `const fn`; `slice::get` cannot replace the indexed read because it is
+  not a stable `const fn` and vstd carries no specification for it, so the
+  guard-bounded index carries the same item-scoped
+  `#[expect(clippy::indexing_slicing)]` the kernel's loop bodies use, with the
+  Verus bound as the reason. The in-range property test now draws its index with
+  `prop_flat_map` rather than a remainder. Both the crate and its tests pass
+  `cargo clippy --all-targets --no-default-features -D warnings`, and Verus
+  still reports 12 verified, 0 errors.
 
 ## Decision log
 
