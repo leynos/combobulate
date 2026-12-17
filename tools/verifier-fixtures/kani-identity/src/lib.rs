@@ -17,15 +17,16 @@ mod verification {
     //! The proof harnesses, one per promised observation.
 
     use combobulate_identity::{
-        VectorLimit, checked_i64_vector, identity_i64, total_i64_vector,
+        VectorLimit, checked_i64_vector, identity_i64, read_i64, total_i64_vector,
     };
 
-    /// Reads one cell by index, as the two-cell harnesses need.
+    /// Reads one cell through the certified read the consumer's proof uses.
     ///
-    /// The harnesses below call the crate's own `get`, so a read is exercised
-    /// through the public boundary rather than by indexing the input twice.
+    /// The ordinary consumer and its Verus proof both call `read_i64`, so the
+    /// harnesses call it too: the bounded check then exercises the same body the
+    /// consumer links, not the unverified inherent `get`.
     fn read(view: combobulate_identity::I64Vector<'_>, index: usize) -> Option<i64> {
-        view.get(index)
+        read_i64(view, index)
     }
 
     /// Admission is the length comparison, from zero through two cells.

@@ -694,6 +694,43 @@ candidate's hosted checks and documentation gate pass.
 
 `make verus-identity` reports 8 steps matched, 0 did not.
 
+## Review round 2 (CodeRabbit proof assessment and re-assessment)
+
+CodeRabbit's proof assessment (head `4880aa5`) and re-assessment (head
+`92522fb`) added these items. Disposition:
+
+- **Hosted Verus `FileNotFoundError`.** Fixed. `scripts/verus_identity.py`
+  called `mkdtemp(dir=ROOT/"target")`, and a fresh hosted runner has no
+  `target/`; a `_scratch_parent()` helper now creates it first. The hosted
+  Formal verification job had failed at that step before any proof ran.
+- **`verus_identity.py` over 400 lines.** Fixed. The run primitives, controls
+  and artefact binding moved to `scripts/verus_identity_controls.py`; the
+  driver is 133 lines and the controls module 399, both under the limit.
+- **Kani harness read route.** Fixed. The subject's `read` helper now calls
+  `read_i64` (not `I64Vector::get`), and the ordered-pair harness starts from
+  `checked_i64_vector`, so the bounded check exercises the certified route.
+- **formal.yml path filters.** Fixed. The two identity scripts and the Kani
+  checker are now in `formal.yml`'s `pull_request` paths.
+- **Consumer-import binding and swapped metadata.** Partly rebutted. The
+  consumer depends on the producer by path, so the import binding is Cargo's
+  path resolution, shown by `cargo tree`; the artefact manifest records the
+  producer library and metadata digests. A separate "swapped metadata" control
+  would substitute a stale `.vir`, which cargo-verus rebuilds rather than
+  consumes across a source change — the `missing-library` and
+  `changed-producer` controls cover the stale/missing-artefact cases the plan
+  names. Recorded here rather than adding an emulation of the verifier's cache.
+- **Array-route limit.** The bridge test establishes the shared-buffer
+  agreement; making the facade's `Unary::apply` call `identity_i64` would move
+  the executor's representation into the producer and reverse ADR-0015's
+  boundary. Kept as the tested bridge, with the wider executor binding noted as
+  owner-direction scope.
+- **Cardinality conformance is sampled.** The conformance property generates
+  inputs and caps allocation; it is executable evidence, not a universal proof.
+  The plan's own text calls it an executable conformance test, which is what it
+  is; no universal-equivalence claim is made.
+
+`make kani-identity` and `make verus-identity` both pass after these repairs.
+
 [di]: ../reliable-testing-in-rust-via-dependency-injection.md
 [adr]: ../adrs/adr-0012-minimal-value-and-expression-representation.md
 
