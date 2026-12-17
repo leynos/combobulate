@@ -506,6 +506,15 @@ proving an invented executor node would miss the production route.
   and a failed step prints the tail of its own log so the hosted transcript
   names the child error rather than only the summary.
 
+- 2026-12-17. Once the `PATH` failure was fixed, the hosted Verus job failed
+  again, and the `_tail` diagnostic named the cause: build-script link errors
+  through `scripts/native-clang-linker.sh`. `make verus` verifies proof files
+  with `--crate-type=lib` and never links, so the Verus job never installed
+  `clang`, `lld` or `mold`. `make verus-identity` builds real crates, so it
+  needs them. The job now installs the same linker prerequisites the CI job
+  uses, and the driver displaces the repository's `-fuse-ld=mold` argument by
+  assigning `RUSTFLAGS`, matching `verus_probe.py` and `verus_kernel.py`.
+
 - 2026-12-16. Verus refuses a specification attached to an associated function
   (`impl` method) written outside a `verus!` block: the attributes are not in
   scope, and the free-function form the kernel uses is the form that carries
