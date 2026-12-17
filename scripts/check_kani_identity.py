@@ -86,34 +86,45 @@ def describe_decision(decision: object) -> str:
     return outcome if not rendered else f"{outcome} [{rendered}]"
 
 
-def check(entry: dict) -> list[str]:
-    """Run one manifest entry and return the ways it disagreed with its role."""
-    name = entry["name"]
-    role = entry["role"]
-    status, text = run_harness(name)
-    decision = decide_log(text)
+def _claim_problems(status: int, decision: object) -> list[str]:
+    """Return the ways a claim harness failed to verify cleanly."""
     outcome = getattr(decision, "outcome", "tool-error")
     problems = []
-    if role == "claim":
-        if status != 0:
-            problems.append(f"exit status {status}, expected 0 for a claim")
-        if outcome != VERIFIED:
-            problems.append(f"decided {describe_decision(decision)}, expected verified")
-    else:
-        # A control is accepted when the decision reports its seeded check as
-        # rejected-as-intended. `outcome` ranks the *claims*, so it stays
-        # `verified` here: the control failed as it was meant to, and nothing a
-        # claim rests on went wrong. Requiring `outcome == counterexample`
-        # would reject the one combination that is the control's success.
-        controls = getattr(decision, "negative_controls", ())
-        if any(state == REJECTED_AS_INTENDED for _, state in controls):
-            return problems
-        if status == 0:
-            problems.append("exit status 0: the control harness passed, so it is no control")
-        problems.append(
-            f"decided {describe_decision(decision)}, expected the seeded assertion to be rejected"
-        )
+    if status != 0:
+        problems.append(f"exit status {status}, expected 0 for a claim")
+    if outcome != VERIFIED:
+        problems.append(f"decided {describe_decision(decision)}, expected verified")
     return problems
+
+
+def _control_problems(status: int, decision: object) -> list[str]:
+    """Return the ways a control harness failed to fail for its seeded check.
+
+    A control is accepted when the decision reports its seeded check as
+    rejected-as-intended. ``outcome`` ranks the *claims*, so it stays
+    ``verified`` here: the control failed as it was meant to, and nothing a
+    claim rests on went wrong. Requiring ``outcome == counterexample`` would
+    reject the one combination that is the control's success.
+    """
+    controls = getattr(decision, "negative_controls", ())
+    if any(state == REJECTED_AS_INTENDED for _, state in controls):
+        return []
+    problems = [
+        f"decided {describe_decision(decision)}, "
+        "expected the seeded assertion to be rejected"
+    ]
+    if status == 0:
+        problems.append("exit status 0: the control harness passed, so it is no control")
+    return problems
+
+
+def check(entry: dict) -> list[str]:
+    """Run one manifest entry and return the ways it disagreed with its role."""
+    status, text = run_harness(entry["name"])
+    decision = decide_log(text)
+    if entry["role"] == "claim":
+        return _claim_problems(status, decision)
+    return _control_problems(status, decision)
 
 
 def main() -> int:

@@ -64,13 +64,17 @@ fn asks_for_an_admission(world: &mut World) {
     world.refused = checked_i64_vector(cells, world.limit).err();
 }
 
+/// The view the `When` step admitted, or a panic naming the ordering mistake.
+fn admitted(world: &World) -> I64Vector<'static> {
+    world
+        .admitted
+        .expect("the `When` step must have admitted a view")
+}
+
 #[then("the view holds 4 cells")]
 fn view_holds_four(world: &World) {
-    let view = world
-        .admitted
-        .expect("the `When` step must have admitted a view");
     assert_eq!(
-        view.len(),
+        admitted(world).len(),
         4,
         "the four-cell scenario must report four cells"
     );
@@ -78,11 +82,8 @@ fn view_holds_four(world: &World) {
 
 #[then("the second cell is -3")]
 fn second_cell_is_minus_three(world: &World) {
-    let view = world
-        .admitted
-        .expect("the `When` step must have admitted a view");
     assert_eq!(
-        view.get(1),
+        admitted(world).get(1),
         Some(-3),
         "identity must keep the second cell at index one"
     );
@@ -90,19 +91,17 @@ fn second_cell_is_minus_three(world: &World) {
 
 #[then("the view holds 0 cells")]
 fn view_holds_none(world: &World) {
-    let view = world
-        .admitted
-        .expect("the `When` step must have admitted a view");
-    assert_eq!(view.len(), 0, "the empty scenario must report no cells");
+    assert_eq!(
+        admitted(world).len(),
+        0,
+        "the empty scenario must report no cells"
+    );
 }
 
 #[then("the view is empty")]
 fn view_is_empty(world: &World) {
-    let view = world
-        .admitted
-        .expect("the `When` step must have admitted a view");
     assert!(
-        view.is_empty(),
+        admitted(world).is_empty(),
         "the empty scenario must report itself empty"
     );
 }
