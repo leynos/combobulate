@@ -38,7 +38,7 @@ jobs:
         with:
           tools: verus
           runner-image: ubuntu2404
-          prover-tools-sha: 0576ff63a35f702c727a9db9598b4bddb9926434
+          prover-tools-sha: 74b3faf341f0f95199730e199d9f914e4fc1a125
       - name: Record the measurement environment
         env:
           VERUS_Z3_PATH: ${{ steps.prover.outputs.z3-path }}
@@ -164,7 +164,7 @@ jobs:
         with:
           tools: kani
           runner-image: ubuntu2404
-          prover-tools-sha: 0576ff63a35f702c727a9db9598b4bddb9926434
+          prover-tools-sha: 74b3faf341f0f95199730e199d9f914e4fc1a125
       - name: Record the measurement environment
         run: |
           set -euo pipefail

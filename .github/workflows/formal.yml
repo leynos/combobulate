@@ -90,7 +90,7 @@ jobs:
           # The re-pinned 0.67.0 frontend digest. The action's default is the
           # older estate revision, whose digest the republished archive fails;
           # the local `tools/rust-prover-tools/REF` names the same commit.
-          prover-tools-sha: 0576ff63a35f702c727a9db9598b4bddb9926434
+          prover-tools-sha: 74b3faf341f0f95199730e199d9f914e4fc1a125
       - name: Run the cardinality probe's Kani harnesses
         run: make kani
       - name: Check the Kani corpus against its recorded decisions
@@ -117,7 +117,7 @@ jobs:
         with:
           tools: verus
           runner-image: ubuntu2404
-          prover-tools-sha: 0576ff63a35f702c727a9db9598b4bddb9926434
+          prover-tools-sha: 74b3faf341f0f95199730e199d9f914e4fc1a125
       - name: Run the Verus proofs and wiring candidates
         env:
           VERUS_Z3_PATH: ${{ steps.prover.outputs.z3-path }}
