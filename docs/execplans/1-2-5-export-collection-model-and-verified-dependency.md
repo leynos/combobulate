@@ -496,6 +496,16 @@ The public vector constructor derives its length from storage. An imaginary
 shape mismatch would test a different API. Identity also reuses a handle, so
 proving an invented executor node would miss the production route.
 
+- 2026-12-17. The hosted Formal verification job failed every identity step
+  with `cargo-verus` exit 101 and no `verification results` summary, while
+  `make verus` in the same job verified. The cause was `PATH`: `cargo-verus`
+  locates its sibling `verus` binary by name, and the shared install action
+  reports the binary path rather than exporting the release directory on
+  `PATH`. Reproduced locally by removing that directory from `PATH`. The driver
+  now prepends the `cargo-verus` binary's directory to the verifier's `PATH`,
+  and a failed step prints the tail of its own log so the hosted transcript
+  names the child error rather than only the summary.
+
 - 2026-12-16. Verus refuses a specification attached to an associated function
   (`impl` method) written outside a `verus!` block: the attributes are not in
   scope, and the free-function form the kernel uses is the form that carries
