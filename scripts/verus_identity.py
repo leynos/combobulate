@@ -100,6 +100,15 @@ def main(
         "VERUS_Z3_PATH": str(z3.resolve()),
         "CARGO_TARGET_DIR": str(ROOT / "target/verus-identity"),
         "PATH": _with_prefix(verus_dir),
+        # Replace the repository's rustflags outright, as `verus_probe.py` and
+        # `verus_kernel.py` do. The repository `.cargo/config.toml` selects the
+        # `native-clang-linker.sh` wrapper with `-fuse-ld=mold`; the Verus job on
+        # the hosted runner has no `mold`, so every build script's link failed.
+        # Assigning `RUSTFLAGS` displaces those defaults, and Verus's own
+        # toolchain links with its bundled lld.
+        "RUSTFLAGS": "-D warnings",
+        "CARGO_ENCODED_RUSTFLAGS": "-D\x1fwarnings",
+        "CARGO_PROFILE_DEV_CODEGEN_BACKEND": "llvm",
     }
     logs: Path
     if output is None:

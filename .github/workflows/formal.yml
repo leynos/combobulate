@@ -119,6 +119,18 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@12d13f90bc3a5a1971bebad4beb09a4dfa962e91
+      - name: Install linker prerequisites
+        # The identity consumer and the producer are real crates, so `cargo
+        # verus verify` links build scripts through the repository's
+        # `native-clang-linker.sh` wrapper, which needs clang, lld and mold.
+        # `make verus` proves proof files with `--crate-type=lib` and never
+        # links, which is why it ran without them.
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          sudo apt-get update \
+            && sudo apt-get install --yes --no-install-recommends clang lld mold
       - name: Install Verus and Z3
         id: prover
         uses: leynos/shared-actions/.github/actions/install-prover-tools@88ac795de687eda016db24983f87a25d6db49fdb
