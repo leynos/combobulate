@@ -468,8 +468,14 @@ intact. Never rewrite shared history or clear shared caches.
 - [ ] M3. Reconcile documentation and evidence before closing the item. The
   users' guide, developers' guide, technical design, repository layout,
   ADR-0015 and the contents index are written. `make fmt` (0 markdownlint
-  issues), `make spelling`, `make nixie` and `scripts/check_docs.py` pass; the
-  Rust `make lint` and `make test` gates remain.
+  issues), `make spelling`, `make nixie`, `scripts/check_docs.py` and
+  `make check-fmt` pass. `make lint` passes at `614cc19`
+  (`EXIT=0 DURATION=2875s`): both Clippy profiles, rustdoc, both Whitaker
+  profiles, `interrogate`, `yamllint` and `actionlint`. `make test` built the
+  whole suite (`Finished test profile in 21m 52s`) but nextest's
+  `warm-consumer-fixtures` setup script hit its fixed 600 s budget while its
+  nested fixture builds queued in the shared compile-admission pool; a rerun on
+  the warm target is in progress. The Rust `make test` gate remains.
 
 ## Surprises & discoveries
 
