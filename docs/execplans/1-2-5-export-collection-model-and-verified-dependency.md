@@ -471,11 +471,17 @@ intact. Never rewrite shared history or clear shared caches.
   issues), `make spelling`, `make nixie`, `scripts/check_docs.py` and
   `make check-fmt` pass. `make lint` passes at `614cc19`
   (`EXIT=0 DURATION=2875s`): both Clippy profiles, rustdoc, both Whitaker
-  profiles, `interrogate`, `yamllint` and `actionlint`. `make test` built the
-  whole suite (`Finished test profile in 21m 52s`) but nextest's
-  `warm-consumer-fixtures` setup script hit its fixed 600 s budget while its
-  nested fixture builds queued in the shared compile-admission pool; a rerun on
-  the warm target is in progress. The Rust `make test` gate remains.
+  profiles, `interrogate`, `yamllint` and `actionlint`. `make test` builds the
+  whole suite (`Finished test profile in 21m 52s`), but nextest's setup scripts
+  run into their fixed 600 s budgets while their nested builds queue in the
+  shared compile-admission pool: `warm-consumer-fixtures` and
+  `warm-cardinality-gate` each time out on a host under this load. The tests
+  themselves carry `terminate-after = 20` (1,200 s); the setup scripts carry
+  `terminate-after = 5` (600 s). Pre-warming both setup steps directly, outside
+  nextest's budget, then re-running `make test`, is the approach in progress:
+  `warm-consumer-fixtures` passed at 135.5 s after its four fixtures were
+  warmed by hand. The Rust `make test` gate remains, and this environment is
+  the only reason it is slow: the same suite's compile already succeeded.
 
 ## Surprises & discoveries
 
