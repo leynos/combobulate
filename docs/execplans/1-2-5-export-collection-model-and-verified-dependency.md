@@ -480,8 +480,12 @@ intact. Never rewrite shared history or clear shared caches.
   `terminate-after = 5` (600 s). Pre-warming both setup steps directly, outside
   nextest's budget, then re-running `make test`, is the approach in progress:
   `warm-consumer-fixtures` passed at 135.5 s after its four fixtures were
-  warmed by hand. The Rust `make test` gate remains, and this environment is
-  the only reason it is slow: the same suite's compile already succeeded.
+  warmed by hand. With both setups pre-warmed, the native-only profile's full
+  suite ran green: **1,029 tests run, 1,029 passed** (`Summary [1717.595s]`),
+  and its doctests passed (25 in `combobulate`, 10 in `combobulate-identity`, 0
+  failed). The harness's own background time limit then cut the run off before
+  the polars-enabled profile and remaining doctests, which are being run
+  directly. The Rust `make test` gate remains for that second profile.
 
 ## Surprises & discoveries
 
