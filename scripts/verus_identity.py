@@ -48,10 +48,9 @@ from cyclopts import App, Parameter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from verus_identity_artefacts import artefact_manifest, missing_library
 from verus_identity_controls import (
     _scratch_parent,
-    artefact_manifest,
-    missing_library,
     negative,
     positive,
     stale_metadata,

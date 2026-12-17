@@ -266,11 +266,17 @@ def stale_metadata(environment: dict[str, str], cargo: str, log: Path) -> tuple[
     )
     if not applied:
         return False, "the stale-metadata substitution did not apply"
-    in_producer = "combobulate-identity/src" in run.output or "combobulate_identity" in run.output
-    ok = run.exit_code != 0 and run.errors > 0 and in_producer
+    # The intended failure is an assertion in the producer's preservation
+    # witnesses (`i64_vector_contract.rs`), which the weakened contract no longer
+    # supports. An unrelated producer error would not show the contract is
+    # load-bearing, so the witness assertion is required explicitly.
+    at_witness = (
+        "assertion failed" in run.output and "i64_vector_contract.rs" in run.output
+    )
+    ok = run.exit_code != 0 and run.errors > 0 and at_witness
     return ok, (
         f"exit {run.exit_code}, {run.errors} errors, {run.verified} verified, "
-        f"failure in producer source: {in_producer}"
+        f"failure at the preservation witnesses: {at_witness}"
     )
 
 
@@ -290,100 +296,18 @@ def wrong_cells(environment: dict[str, str], cargo: str, log: Path) -> tuple[boo
     )
     if not applied:
         return False, "the wrong-cells substitution did not apply"
-    in_producer = "combobulate-identity/src" in run.output or "combobulate_identity" in run.output
-    ok = run.exit_code != 0 and run.errors > 0 and in_producer
-    return ok, f"exit {run.exit_code}, {run.errors} errors after a wrong-cells read body"
-
-
-def artefact_manifest(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, str]:
-    """Bind the producer library and verification metadata to source and lock.
-
-    The plan asks that the producer library and its exported verification
-    metadata come from one successful build, with paths and hashes bound to the
-    source and lock digests. This runs the positive build, then records the
-    producer's ``.rmeta`` library and ``.vir`` metadata digests with those
-    digests and the pinned tool identity, and requires both to exist.
-    """
-    run = verify_manifest(cargo, CONSUMER / "Cargo.toml", environment)
-    log.write_text(run.output, encoding="utf-8")
-    library, metadata = _producer_artefacts(environment)
-    source = PRODUCTION_SOURCE
-    manifest = {
-        "package": "combobulate-identity",
-        "source": {"path": str(source.relative_to(ROOT)),
-                   "sha256": _digest(source)},
-        "lock": {"path": "Cargo.lock", "sha256": _digest(ROOT / "Cargo.lock")},
-        "library": [_artefact(path) for path in library],
-        "metadata": [_artefact(path) for path in metadata],
-        "verus": (ROOT / "tools/verus/VERSION").read_text(encoding="utf-8").strip(),
-        "verified": run.verified,
-        "errors": run.errors,
-    }
-    (log.parent / "identity-artefacts.json").write_text(
-        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+    # The intended failure is a postcondition at the producer's `read_i64`
+    # definition, not any error: a compile failure or an unrelated obligation
+    # would not show the certified read's contract caught the wrong body.
+    at_read_contract = (
+        "postcondition not satisfied" in run.output
+        and "i64_vector.rs" in run.output
     )
-    ok = (
-        run.exit_code == 0
-        and run.errors == 0
-        and bool(library)
-        and bool(metadata)
-    )
+    ok = run.exit_code != 0 and run.errors > 0 and at_read_contract
     return ok, (
-        f"exit {run.exit_code}, {run.verified} verified; "
-        f"{len(library)} library, {len(metadata)} metadata recorded"
+        f"exit {run.exit_code}, {run.errors} errors, postcondition at the read "
+        f"contract: {at_read_contract}"
     )
-
-
-def _producer_artefacts(environment: dict[str, str]) -> tuple[list[Path], list[Path]]:
-    """Return the producer's emitted library and verification-metadata files.
-
-    ``cargo-verus`` writes the verified crate's artefacts under its build-output
-    directory, not the crate's ``deps`` directory: the library as a ``.rmeta``
-    and the verifier's exported metadata as a ``.vir`` beside it. Both are found
-    recursively so a path-layout change is a missing artefact rather than a
-    silent pass.
-    """
-    target = Path(environment["CARGO_TARGET_DIR"])
-    library = sorted(target.rglob("libcombobulate_identity-*.rmeta"))
-    metadata = sorted(target.rglob("libcombobulate_identity-*.vir"))
-    return library, metadata
-
-
-def missing_library(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, str]:
-    """Require a missing producer library to stop the consumer from verifying.
-
-    Removing the built producer library forces a rebuild; if the verifier then
-    reports the consumer as verified without rechecking the producer, it read a
-    stale artefact. The check renames any existing producer library out of the
-    way for the run and restores nothing, because the rebuild recreates it.
-    """
-    library, metadata = _producer_artefacts(environment)
-    removed = []
-    for path in library + metadata:
-        path.unlink()
-        removed.append(path.name)
-    run = verify_manifest(cargo, CONSUMER / "Cargo.toml", environment)
-    log.write_text(run.output, encoding="utf-8")
-    # A correct run rebuilds the producer and verifies both crates, so the
-    # consumer verified against a present, freshly built producer rather than a
-    # cached artefact: the counts are non-zero and the artefacts exist again.
-    rebuilt_library, rebuilt_metadata = _producer_artefacts(environment)
-    rebuilt = bool(rebuilt_library) and bool(rebuilt_metadata)
-    ok = run.exit_code == 0 and run.errors == 0 and rebuilt and run.verified > 0
-    return ok, (
-        f"removed {len(removed)} artefacts, rebuilt: {rebuilt}, "
-        f"exit {run.exit_code}, {run.verified} verified"
-    )
-
-
-def _digest(path: Path) -> str:
-    """Return the SHA-256 hex digest of one file."""
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def _artefact(path: Path) -> dict[str, str]:
-    """Return one artefact's repository-relative path and digest."""
-    return {"path": str(path.relative_to(ROOT)), "sha256": _digest(path)}
 
 
 def _scratch_parent() -> Path:
