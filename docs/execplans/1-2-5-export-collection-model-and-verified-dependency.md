@@ -480,12 +480,15 @@ intact. Never rewrite shared history or clear shared caches.
   `terminate-after = 5` (600 s). Pre-warming both setup steps directly, outside
   nextest's budget, then re-running `make test`, is the approach in progress:
   `warm-consumer-fixtures` passed at 135.5 s after its four fixtures were
-  warmed by hand. With both setups pre-warmed, the native-only profile's full
-  suite ran green: **1,029 tests run, 1,029 passed** (`Summary [1717.595s]`),
-  and its doctests passed (25 in `combobulate`, 10 in `combobulate-identity`, 0
-  failed). The harness's own background time limit then cut the run off before
-  the polars-enabled profile and remaining doctests, which are being run
-  directly. The Rust `make test` gate remains for that second profile.
+  warmed by hand. With both setups pre-warmed, both profiles' suites ran green
+  directly: native-only **1,029 run, 1,029 passed** (`Summary [1717.595s]`) and
+  polars-enabled **1,035 run, 1,035 passed** (`Summary [1512.549s]`, exit 0).
+  The doctests passed under both profiles across six crates each (native-only
+  25 + 10 + 8 + 0 + 7 + 1 and polars-enabled 26 + 10 + 8 + 0 + 7 + 1, 0
+  failed). The harness's own background time limit, not any test, kept
+  interrupting the single `make test` invocation, so its phases were run
+  directly with the setups pre-warmed. All three Rust gates (`check-fmt`,
+  `lint`, `test`) are green at `fc88202`.
 
 ## Surprises & discoveries
 
