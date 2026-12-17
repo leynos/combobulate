@@ -112,8 +112,12 @@ CARGO_VERUS ?= $(CURDIR)/.verus/$(shell cat tools/verus/VERSION)/verus/cargo-ver
 IDENTITY_TARGET := $(CURDIR)/target/verus-identity
 # Verus sets its own toolchain and refuses to sit behind a compiler wrapper, so
 # every proof run clears the variables this repository's build standard adds.
+# `cargo-verus` finds its sibling `verus` binary on PATH, and a hosted runner
+# does not have the release directory on PATH, so it is put first here.
+IDENTITY_VERUS_DIR := $(dir $(CARGO_VERUS))
 VERUS_CLEAN_ENV := env -u RUSTUP_TOOLCHAIN -u RUSTC_WRAPPER -u RUSTC_WORKSPACE_WRAPPER \
-	VERUS_Z3_PATH='$(VERUS_Z3_PATH)' CARGO_TARGET_DIR='$(IDENTITY_TARGET)'
+	VERUS_Z3_PATH='$(VERUS_Z3_PATH)' CARGO_TARGET_DIR='$(IDENTITY_TARGET)' \
+	PATH='$(IDENTITY_VERUS_DIR):$(PATH)'
 
 verus-identity-producer: ## Verify the identity crate's exported bodies and witnesses
 	@$(VERUS_CLEAN_ENV) '$(CARGO_VERUS)' verus verify \

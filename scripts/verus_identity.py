@@ -38,6 +38,7 @@ verus-identity`` does.
 
 from __future__ import annotations
 
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -89,10 +90,16 @@ def main(
         raise SystemExit("set VERUS_Z3_PATH or pass --z3")
     # A dedicated target directory keeps a proof run from queueing behind an
     # editor's `cargo check`, and gives every step the same fresh build to
-    # compare against.
+    # compare against. The Verus release directory is put on `PATH`: `cargo-verus`
+    # locates the `verus` binary by name, and a hosted runner does not have that
+    # directory on `PATH` (the install action reports the binary path instead of
+    # exporting `PATH`), so without this every `cargo-verus` call fails at once
+    # with `env: 'verus': No such file or directory`.
+    verus_dir = str(Path(cargo_verus_binary).resolve().parent)
     environment = {
         "VERUS_Z3_PATH": str(z3.resolve()),
         "CARGO_TARGET_DIR": str(ROOT / "target/verus-identity"),
+        "PATH": _with_prefix(verus_dir),
     }
     logs: Path
     if output is None:
@@ -101,32 +108,59 @@ def main(
         logs = output
         logs.mkdir(parents=True, exist_ok=True)
     steps = [
-        ("positive", positive(environment, cargo_verus_binary, logs / "positive.log")),
-        ("artefacts", artefact_manifest(environment, cargo_verus_binary, logs / "artefacts.log")),
-        ("negative", negative(environment, cargo_verus_binary, logs / "negative.log")),
-        ("restored-positive", positive(environment, cargo_verus_binary, logs / "restored.log")),
+        ("positive", logs / "positive.log",
+         positive(environment, cargo_verus_binary, logs / "positive.log")),
+        ("artefacts", logs / "artefacts.log",
+         artefact_manifest(environment, cargo_verus_binary, logs / "artefacts.log")),
+        ("negative", logs / "negative.log",
+         negative(environment, cargo_verus_binary, logs / "negative.log")),
+        ("restored-positive", logs / "restored.log",
+         positive(environment, cargo_verus_binary, logs / "restored.log")),
         (
-            "changed-producer",
+            "changed-producer", logs / "changed-producer.log",
             stale_metadata(environment, cargo_verus_binary, logs / "changed-producer.log"),
         ),
         (
-            "wrong-cells",
+            "wrong-cells", logs / "wrong-cells.log",
             wrong_cells(environment, cargo_verus_binary, logs / "wrong-cells.log"),
         ),
         (
-            "missing-library",
+            "missing-library", logs / "missing-library.log",
             missing_library(environment, cargo_verus_binary, logs / "missing-library.log"),
         ),
         # Restore the positive after the artefact and rebuild controls, so the
         # last observed state is a clean producer.
-        ("final-positive", positive(environment, cargo_verus_binary, logs / "final.log")),
+        ("final-positive", logs / "final.log",
+         positive(environment, cargo_verus_binary, logs / "final.log")),
     ]
     failures = 0
-    for name, (ok, detail) in steps:
+    for name, step_log, (ok, detail) in steps:
         print(f"{name}: {'ok' if ok else 'FAILED'} ({detail})", flush=True)
+        if not ok and step_log.exists():
+            # A failed step must name why in the step's own output: the hosted
+            # job log is the only place a reader can see it, and the per-step
+            # file otherwise disappears with the temporary directory.
+            print(_tail(step_log), flush=True)
         failures += not ok
     print(f"{len(steps) - failures} steps matched, {failures} did not", flush=True)
     return 1 if failures else 0
+
+
+def _tail(log: Path, lines: int = 20) -> str:
+    """Return the last ``lines`` of a step log, bounded for a job transcript."""
+    text = log.read_text(encoding="utf-8", errors="replace").splitlines()
+    return "\n".join(text[-lines:])
+
+
+def _with_prefix(directory: str) -> str:
+    """Return ``PATH`` with ``directory`` first, preserving the existing entries.
+
+    ``cargo-verus`` finds its sibling ``verus`` binary on ``PATH``; putting the
+    release directory first guarantees that lookup succeeds on a runner whose
+    ``PATH`` never named it.
+    """
+    current = os.environ.get("PATH", "")
+    return directory if not current else f"{directory}{os.pathsep}{current}"
 
 
 if __name__ == "__main__":
