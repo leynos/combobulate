@@ -93,6 +93,11 @@ jobs:
           prover-tools-sha: 0576ff63a35f702c727a9db9598b4bddb9926434
       - name: Run the cardinality probe's Kani harnesses
         run: make kani
+      - name: Run the identity proof subject's Kani harnesses
+        # The subject mixes three claim harnesses with a control that fails on
+        # purpose, so this step decides each run from its log (covers and the
+        # seeded control) rather than from the exit status alone.
+        run: make kani-identity
       - name: Check the Kani corpus against its recorded decisions
         # Most corpus harnesses fail by design (a counterexample, an
         # unsatisfied cover, a too-small unwind bound, a 5 s solver timeout), so
@@ -122,6 +127,14 @@ jobs:
         env:
           VERUS_Z3_PATH: ${{ steps.prover.outputs.z3-path }}
         run: make verus
+      - name: Verify the identity producer and its external consumer
+        # The producer is a verified cargo package; the consumer is a separate
+        # crate proving through its exported contracts. `make verus-identity`
+        # runs the positive proof, a seeded negative control, the restored
+        # positive, and a changed-producer control, deciding each from its log.
+        env:
+          VERUS_Z3_PATH: ${{ steps.prover.outputs.z3-path }}
+        run: make verus-identity
       - name: Verify the kernel proof and reject its mutants
         # The step order matters: this needs the pinned installation the
         # previous step proves still works.

@@ -1583,7 +1583,9 @@ where:
 | `tools/verifier-fixtures/kani-identity` (4 harnesses)          | `make kani-identity`           | Three claims verify with covers; the seeded control is rejected     |
 
 `.github/workflows/formal.yml` runs all of them on a pull request that touches
-them and weekly. The ordinary commit gates do not install or execute a
+them and weekly: the Kani job runs `make kani`, then `make kani-identity`, then
+`make kani-corpus`, and the Verus job runs `make verus`, `make verus-identity`
+and `make verus-kernel`. The ordinary commit gates do not install or execute a
 verifier. Install locally with `make install-kani` and `make install-verus`; CI
 installs through the shared `install-prover-tools` action and nothing else.
 
@@ -1866,18 +1868,28 @@ Three targets cover it, and none is part of `make test`:
   exactly `12 verified, 0 errors`. It builds into `target/verus-identity`, a
   dedicated directory that keeps a proof run from queueing behind an editor's
   `cargo check`.
-- `make verus-identity` runs `scripts/verus_identity.py`, which verifies the
-  external consumer, then a scratch copy whose one seeded expectation is
-  changed, then the restored consumer, then a consumer whose producer contract
-  has been weakened. Each step keeps its raw log under the run's output
-  directory; the summary line alone is not the evidence. A cached producer
-  prints no `verification results` line, so the script touches the producer's
-  source before every run that must show both crates.
+- `make verus-identity` runs `scripts/verus_identity.py`, which runs eight
+  steps in order and reports `8 steps matched, 0 did not`: the positive proof;
+  an artefact manifest; a negative control that changes one expected value in a
+  scratch copy; the restored positive; a changed-producer control that weakens
+  `identity_i64`'s contract; a wrong-cells control that makes `read_i64` return
+  the first cell; a missing-library control that deletes the producer artefacts
+  and requires a clean rebuild; and a final positive. Each step keeps its raw
+  log under the run's output directory, and the artefact step writes
+  `identity-artefacts.json` binding the producer's `.rmeta` library and `.vir`
+  verification metadata to the source and lock digests and the pinned Verus
+  version. The summary line alone is not the evidence. A cached producer prints
+  no `verification results` line, so the script touches the producer's source
+  before every run that must show both crates. A substitution that matched
+  nothing reports `applied=False` rather than passing.
 - `make kani-identity` runs `scripts/check_kani_identity.py`, which decides each
   harness in `tools/verifier-fixtures/kani-identity` from its log against that
-  subject's `harness-manifest.json`. The three claims must verify with every
-  declared cover satisfied; the concrete wrong-second-value control must fail
-  exactly its seeded `assertion.1`.
+  subject's `harness-manifest.json`. The manifest is narrowed by the
+  *requested* harness name, not the reported one, so a log from a stale build
+  is a structural error. The three claims must verify with every declared cover
+  `satisfied`, not merely reach a `verified` outcome; the concrete
+  wrong-second-value control must exit non-zero and be rejected exactly at its
+  seeded `assertion.1`.
 
 The consumer `tools/verifier-fixtures/identity-consumer` depends on the
 producer by path and calls only public names. It may not restate a producer

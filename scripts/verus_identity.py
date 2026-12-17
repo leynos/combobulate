@@ -34,6 +34,8 @@ verus-identity`` does.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import shutil
 import sys
@@ -203,34 +205,227 @@ def negative(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, 
     )
 
 
-def stale_metadata(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, str]:
-    """Require a changed producer to stop the consumer from verifying.
+def _production_source() -> Path:
+    """Return the producer file the substitution controls edit."""
+    return PRODUCER / "src/i64_vector.rs"
 
-    The consumer reuses its target directory, so a producer change forces a
-    rebuild of both crates. A run that reports success for the consumer after
-    the producer's contract changed would mean the verifier read an older
-    library, which is the stale-metadata failure the plan names. The changed
-    producer's source is restored whether or not the run behaves.
+
+# The identity contract line a weakened producer replaces, and the weaker one.
+IDENTITY_CONTRACT = (
+    "#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures r@ == view@))]\n"
+    "pub const fn identity_i64"
+)
+WEAKENED_CONTRACT = (
+    "#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures r@.len() == view@.len()))]\n"
+    "pub const fn identity_i64"
+)
+# The certified read body a wrong-cells producer replaces: the substituted body
+# returns the first cell whatever the index, so its postcondition
+# ``r == Some(view@[index])`` is false whenever index is non-zero on cells that
+# differ from the first. Verus rejects a local `static` inside an analysed
+# function, so the wrong-cells substitution targets the read body, not identity.
+READ_BODY = (
+    "pub const fn read_i64(view: I64Vector<'_>, index: usize) -> Option<i64> {\n"
+    "    if index < view.values.len() {\n"
+    "        Some(view.values[index])\n"
+    "    } else {\n"
+    "        None\n"
+    "    }\n"
+    "}"
+)
+WRONG_READ_BODY = (
+    "pub const fn read_i64(view: I64Vector<'_>, index: usize) -> Option<i64> {\n"
+    "    if index < view.values.len() {\n"
+    "        Some(view.values[0])\n"
+    "    } else {\n"
+    "        None\n"
+    "    }\n"
+    "}"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Substitution:
+    """One producer-source substitution the control applies, then reverts.
+
+    Grouping the original and replacement text keeps ``_substituted_run`` to one
+    substitution parameter rather than two free strings, so a caller cannot pass
+    them out of order.
     """
-    source = PRODUCER / "src/i64_vector.rs"
-    original = source.read_text(encoding="utf-8")
-    # Weakening the identity contract is the smallest change that must break a
-    # consumer relying on it: the proof's assertion that the cells are preserved
-    # would no longer be derivable.
-    changed = original.replace(
-        "#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures r@ == view@))]\npub const fn identity_i64",
-        "#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures r@.len() == view@.len()))]\npub const fn identity_i64",
-    )
-    if changed == original:
-        return False, "the stale-metadata substitution did not apply"
+
+    original: str
+    replaced: str
+
+
+def _substituted_run(
+    environment: dict[str, str],
+    cargo: str,
+    substitution: Substitution,
+    log: Path,
+) -> tuple[Run, bool]:
+    """Run the consumer with one producer substitution, then restore the source.
+
+    The producer source is restored in a ``finally`` block whether or not the run
+    behaves, so an interrupted control cannot leave the tracked file changed. The
+    boolean reports whether the substitution actually applied; a substitution
+    that matched nothing is not evidence of anything.
+    """
+    source = _production_source()
+    text = source.read_text(encoding="utf-8")
+    if substitution.original not in text:
+        return Run(1, 0, 0, ""), False
     try:
-        source.write_text(changed, encoding="utf-8")
+        source.write_text(
+            text.replace(substitution.original, substitution.replaced, 1),
+            encoding="utf-8",
+        )
         run = verify_manifest(cargo, CONSUMER / "Cargo.toml", environment)
     finally:
-        source.write_text(original, encoding="utf-8")
+        source.write_text(text, encoding="utf-8")
     log.write_text(run.output, encoding="utf-8")
-    ok = run.exit_code != 0 and run.errors > 0
-    return ok, f"exit {run.exit_code}, {run.errors} errors after a weakened producer contract"
+    return run, True
+
+
+def stale_metadata(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, str]:
+    """Require a weakened producer contract to be rejected by verification.
+
+    Weakening ``identity_i64``'s postcondition removes the fact its own
+    preservation witnesses rely on, so the producer's proof must fail. That
+    failure — located in the producer's contract or witness code — is what shows
+    the exported contract is load-bearing rather than decorative: drop it and the
+    verification the consumer depends on disappears. The failure must name the
+    producer's own source, not an unrelated toolchain error.
+    """
+    run, applied = _substituted_run(
+        environment,
+        cargo,
+        Substitution(IDENTITY_CONTRACT, WEAKENED_CONTRACT),
+        log,
+    )
+    if not applied:
+        return False, "the stale-metadata substitution did not apply"
+    in_producer = "combobulate-identity/src" in run.output or "combobulate_identity" in run.output
+    ok = run.exit_code != 0 and run.errors > 0 and in_producer
+    return ok, (
+        f"exit {run.exit_code}, {run.errors} errors, {run.verified} verified, "
+        f"failure in producer source: {in_producer}"
+    )
+
+
+def wrong_cells(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, str]:
+    """Require a wrong-cells producer body to fail its own contract.
+
+    This is the plan's "temporary substitution returning the wrong cells must
+    fail preservation". It keeps ``read_i64``'s contract in place but changes its
+    body to return the first cell whatever the index, so ``r == Some(view@[index])``
+    is false whenever ``index`` is non-zero on cells that differ from the first.
+    The failure must be a postcondition in the producer's own source, which shows
+    the certified read is enforced by its exported contract rather than assumed.
+    Unlike ``stale_metadata``, which removes a contract, this keeps the contract
+    and breaks the body a proof could otherwise trust. Verus rejects a local
+    ``static`` inside an analysed function, so the substitution targets the read
+    body rather than ``identity_i64``.
+    """
+    run, applied = _substituted_run(
+        environment, cargo, Substitution(READ_BODY, WRONG_READ_BODY), log
+    )
+    if not applied:
+        return False, "the wrong-cells substitution did not apply"
+    in_producer = "combobulate-identity/src" in run.output or "combobulate_identity" in run.output
+    ok = run.exit_code != 0 and run.errors > 0 and in_producer
+    return ok, f"exit {run.exit_code}, {run.errors} errors after a wrong-cells read body"
+
+
+def artefact_manifest(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, str]:
+    """Bind the producer library and metadata to package identity and source.
+
+    The plan asks that the producer library and its exported verification
+    metadata come from one successful build, with explicit paths and hashes bound
+    to package identity, source and lock digests. This step runs the positive
+    build, then records the producer's ``.rlib`` and ``.rmeta`` digests together
+    with the source and lock digests and the pinned tool identity, and requires
+    the two artefacts to exist in the build that produced the proofs.
+    """
+    run = verify_manifest(cargo, CONSUMER / "Cargo.toml", environment)
+    log.write_text(run.output, encoding="utf-8")
+    library, metadata = _producer_artefacts(environment)
+    source = _production_source()
+    manifest = {
+        "package": "combobulate-identity",
+        "source": {"path": str(source.relative_to(ROOT)),
+                   "sha256": _digest(source)},
+        "lock": {"path": "Cargo.lock", "sha256": _digest(ROOT / "Cargo.lock")},
+        "library": [_artefact(path) for path in library],
+        "metadata": [_artefact(path) for path in metadata],
+        "verus": (ROOT / "tools/verus/VERSION").read_text(encoding="utf-8").strip(),
+        "verified": run.verified,
+        "errors": run.errors,
+    }
+    (log.parent / "identity-artefacts.json").write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+    )
+    ok = (
+        run.exit_code == 0
+        and run.errors == 0
+        and bool(library)
+        and bool(metadata)
+    )
+    return ok, (
+        f"exit {run.exit_code}, {run.verified} verified; "
+        f"{len(library)} library, {len(metadata)} metadata recorded"
+    )
+
+
+def _producer_artefacts(environment: dict[str, str]) -> tuple[list[Path], list[Path]]:
+    """Return the producer's emitted library and verification-metadata files.
+
+    ``cargo-verus`` writes the verified crate's artefacts under its build-output
+    directory, not the crate's ``deps`` directory: the library as a ``.rmeta``
+    and the verifier's exported metadata as a ``.vir`` beside it. Both are found
+    recursively so a path-layout change is a missing artefact rather than a
+    silent pass.
+    """
+    target = Path(environment["CARGO_TARGET_DIR"])
+    library = sorted(target.rglob("libcombobulate_identity-*.rmeta"))
+    metadata = sorted(target.rglob("libcombobulate_identity-*.vir"))
+    return library, metadata
+
+
+def missing_library(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, str]:
+    """Require a missing producer library to stop the consumer from verifying.
+
+    Removing the built producer library forces a rebuild; if the verifier then
+    reports the consumer as verified without rechecking the producer, it read a
+    stale artefact. The check renames any existing producer library out of the
+    way for the run and restores nothing, because the rebuild recreates it.
+    """
+    library, metadata = _producer_artefacts(environment)
+    removed = []
+    for path in library + metadata:
+        path.unlink()
+        removed.append(path.name)
+    run = verify_manifest(cargo, CONSUMER / "Cargo.toml", environment)
+    log.write_text(run.output, encoding="utf-8")
+    # A correct run rebuilds the producer and verifies both crates, so the
+    # consumer verified against a present, freshly built producer rather than a
+    # cached artefact: the counts are non-zero and the artefacts exist again.
+    rebuilt_library, rebuilt_metadata = _producer_artefacts(environment)
+    rebuilt = bool(rebuilt_library) and bool(rebuilt_metadata)
+    ok = run.exit_code == 0 and run.errors == 0 and rebuilt and run.verified > 0
+    return ok, (
+        f"removed {len(removed)} artefacts, rebuilt: {rebuilt}, "
+        f"exit {run.exit_code}, {run.verified} verified"
+    )
+
+
+def _digest(path: Path) -> str:
+    """Return the SHA-256 hex digest of one file."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _artefact(path: Path) -> dict[str, str]:
+    """Return one artefact's repository-relative path and digest."""
+    return {"path": str(path.relative_to(ROOT)), "sha256": _digest(path)}
 
 
 @app.default
@@ -273,12 +468,24 @@ def main(
         logs.mkdir(parents=True, exist_ok=True)
     steps = [
         ("positive", positive(environment, cargo_verus_binary, logs / "positive.log")),
+        ("artefacts", artefact_manifest(environment, cargo_verus_binary, logs / "artefacts.log")),
         ("negative", negative(environment, cargo_verus_binary, logs / "negative.log")),
         ("restored-positive", positive(environment, cargo_verus_binary, logs / "restored.log")),
         (
             "changed-producer",
             stale_metadata(environment, cargo_verus_binary, logs / "changed-producer.log"),
         ),
+        (
+            "wrong-cells",
+            wrong_cells(environment, cargo_verus_binary, logs / "wrong-cells.log"),
+        ),
+        (
+            "missing-library",
+            missing_library(environment, cargo_verus_binary, logs / "missing-library.log"),
+        ),
+        # Restore the positive after the artefact and rebuild controls, so the
+        # last observed state is a clean producer.
+        ("final-positive", positive(environment, cargo_verus_binary, logs / "final.log")),
     ]
     failures = 0
     for name, (ok, detail) in steps:

@@ -34,6 +34,7 @@ from captured_command import run_captured
 from docs_validation.kani_log import (
     KaniLogError,
     REJECTED_AS_INTENDED,
+    SATISFIED,
     VERIFIED,
     decide,
     from_error,
@@ -46,12 +47,15 @@ SUBJECT = ROOT / "tools/verifier-fixtures/kani-identity"
 MANIFEST = SUBJECT / "harness-manifest.json"
 HARNESS_FLAG = "--harness"
 
-def decide_log(text: str) -> object:
+def decide_log(text: str, requested: str) -> object:
     """Decide one harness log against the subject's own manifest.
 
-    The manifest is narrowed to the single harness the run selected, so a log
-    that reports any other harness — a stale build, a selection that did not
-    take — is a structural error rather than a silent pass.
+    The manifest is narrowed to the harness *this script asked* Kani to run, not
+    the one the log happens to report: a log that reports a different harness —
+    a stale build, a selection that did not take — must not be judged against
+    another harness's covers and role. Selecting by the requested name turns
+    that mismatch into the structural error ``select`` raises, rather than a
+    silent pass against the wrong entry.
     """
     document = json.loads(MANIFEST.read_text(encoding="utf-8"))
     manifest = manifest_from_document(document)
@@ -59,8 +63,7 @@ def decide_log(text: str) -> object:
         log = parse(text)
     except KaniLogError as error:
         return from_error(error)
-    reported = log.harnesses
-    return decide(log, manifest.select(reported))
+    return decide(log, manifest.select((requested,)))
 
 
 def run_harness(name: str) -> tuple[int, str]:
@@ -86,44 +89,60 @@ def describe_decision(decision: object) -> str:
     return outcome if not rendered else f"{outcome} [{rendered}]"
 
 
-def _claim_problems(status: int, decision: object) -> list[str]:
-    """Return the ways a claim harness failed to verify cleanly."""
+def _claim_problems(status: int, decision: object, entry: dict) -> list[str]:
+    """Return the ways a claim harness failed to verify cleanly.
+
+    A claim passes only when Kani exits zero, the decision is ``verified``, and
+    every cover the manifest declares for it is ``satisfied``. An unsatisfied
+    cover means a case the claim exists to reach was never reached, so a
+    ``verified`` outcome alone does not clear the claim.
+    """
     outcome = getattr(decision, "outcome", "tool-error")
     problems = []
     if status != 0:
         problems.append(f"exit status {status}, expected 0 for a claim")
     if outcome != VERIFIED:
         problems.append(f"decided {describe_decision(decision)}, expected verified")
+    # ``witness_statuses`` holds one state per cover the manifest declared for
+    # this claim. Every one must be ``satisfied``: a cover left unsatisfied is a
+    # case the claim exists to reach that the run never exercised.
+    covers = tuple(entry.get("covers", ()))
+    statuses = tuple(getattr(decision, "witness_statuses", ()))
+    if statuses != (SATISFIED,) * len(covers):
+        problems.append(
+            f"covers {covers} were not all satisfied: reported {statuses}"
+        )
     return problems
 
 
 def _control_problems(status: int, decision: object) -> list[str]:
     """Return the ways a control harness failed to fail for its seeded check.
 
-    A control is accepted when the decision reports its seeded check as
-    rejected-as-intended. ``outcome`` ranks the *claims*, so it stays
-    ``verified`` here: the control failed as it was meant to, and nothing a
-    claim rests on went wrong. Requiring ``outcome == counterexample`` would
-    reject the one combination that is the control's success.
+    A control passes only when Kani exits non-zero and the decision reports its
+    seeded check as rejected-as-intended. ``outcome`` ranks the *claims*, so it
+    stays ``verified`` here: the control failed as it was meant to, and nothing
+    a claim rests on went wrong. Requiring ``outcome == counterexample`` would
+    reject the one combination that is the control's success, but a zero exit
+    is always a failure of the control.
     """
-    controls = getattr(decision, "negative_controls", ())
-    if any(state == REJECTED_AS_INTENDED for _, state in controls):
-        return []
-    problems = [
-        f"decided {describe_decision(decision)}, "
-        "expected the seeded assertion to be rejected"
-    ]
+    problems = []
     if status == 0:
         problems.append("exit status 0: the control harness passed, so it is no control")
+    controls = getattr(decision, "negative_controls", ())
+    if not any(state == REJECTED_AS_INTENDED for _, state in controls):
+        problems.append(
+            f"decided {describe_decision(decision)}, "
+            "expected the seeded assertion to be rejected"
+        )
     return problems
 
 
 def check(entry: dict) -> list[str]:
     """Run one manifest entry and return the ways it disagreed with its role."""
     status, text = run_harness(entry["name"])
-    decision = decide_log(text)
+    decision = decide_log(text, entry["name"])
     if entry["role"] == "claim":
-        return _claim_problems(status, decision)
+        return _claim_problems(status, decision, entry)
     return _control_problems(status, decision)
 
 

@@ -79,10 +79,12 @@ mod verification {
 
     /// Identity preserves an ordered pair of symbolic cells.
     ///
-    /// The two cells are independent, so an unequal ordered pair is reachable;
-    /// the cover requires it, and reading index one must return the input's
-    /// second cell rather than its first. That is what rejects a route that
-    /// repeated one cell or swapped them.
+    /// The harness drives the same certified route the consumer's ordinary run
+    /// does: `checked_i64_vector -> identity_i64 -> read`. The two cells are
+    /// independent, so an unequal ordered pair is reachable; the cover requires
+    /// it, and reading index one must return the input's second cell rather than
+    /// its first. That is what rejects a route that repeated one cell or swapped
+    /// them.
     #[kani::proof]
     #[kani::unwind(4)]
     fn identity_preserves_an_ordered_pair() {
@@ -90,7 +92,13 @@ mod verification {
         let second = kani::any::<i64>();
         let cells = [first, second];
 
-        let kept = identity_i64(total_i64_vector(&cells));
+        let admitted = checked_i64_vector(&cells, 2);
+        assert_eq!(admitted.is_ok(), true, "two cells fit a limit of two");
+        let view = match admitted {
+            Ok(view) => view,
+            Err(_) => panic!("the pair must be admitted"),
+        };
+        let kept = identity_i64(view);
 
         assert_eq!(kept.len(), 2, "the pair keeps both cells");
         assert_eq!(

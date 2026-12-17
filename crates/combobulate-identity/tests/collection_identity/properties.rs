@@ -102,15 +102,17 @@ fn repeated_cells_survive_intact() {
     assert_eq!(kept.len(), 6, "the duplicate cells must still be counted");
 }
 
-/// The seeded wrong route fails the value comparison before it is restored.
+/// The value oracle distinguishes a reordered sequence from the preserved one.
 ///
-/// This is the plan's local mutation check: reverse a non-palindromic input and
-/// require a mismatch, so the property above is shown to reject a wrong route
-/// rather than passing for some other reason. The mutation is applied to a
-/// test-local vector, and the original is compared again afterwards, so the
-/// crate is untouched either way.
+/// This proves the comparison the properties above use can reject a wrong
+/// answer: a reversed non-palindromic input differs from the preserved cells at
+/// index one, so a route returning reversed cells would fail. It is a value
+/// oracle over a test-local copy, not a mutation of the shipped route; the
+/// route mutation itself is the `wrong-cells` control in
+/// `scripts/verus_identity.py`, which substitutes a producer body that returns
+/// different cells and requires the consumer's preservation proof to fail.
 #[test]
-fn a_reversed_route_fails_the_value_comparison() {
+fn a_reversed_sequence_fails_the_value_comparison() {
     let cells = [7_i64, -3, 7, 0];
     let kept = identity_i64(total_i64_vector(&cells));
     let mut reversed = cells;
@@ -118,11 +120,11 @@ fn a_reversed_route_fails_the_value_comparison() {
     assert_ne!(
         kept.as_slice(),
         &reversed,
-        "a reversed route must disagree with the preserved cells"
+        "the preserved cells must differ from a reversed sequence"
     );
     assert_eq!(
         kept.as_slice(),
         &cells,
-        "the shipped route must still preserve the original order"
+        "the shipped route preserves the original order"
     );
 }

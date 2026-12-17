@@ -24,6 +24,9 @@ const CELLS: [i64; 4] = [7, -3, 7, 0];
 const SECOND: i64 = -3;
 
 fn main() {
+    // The ordinary run drives the same certified route the proof does:
+    // `checked_i64_vector -> identity_i64 -> read_i64`, never the unverified
+    // inherent `get`, so the two builds exercise one read body.
     let admitted = checked_i64_vector(&CELLS, CELLS.len()).expect("four cells fit a limit of four");
     let kept = identity_i64(admitted);
     assert_eq!(
@@ -32,7 +35,7 @@ fn main() {
         "the admitted view must report the four cells it was given"
     );
     assert_eq!(
-        kept.get(1),
+        read_i64(kept, 1),
         Some(SECOND),
         "identity must keep the second cell at index one"
     );
@@ -47,11 +50,14 @@ fn main() {
         "a limit of three must refuse a four-cell request"
     );
     assert_eq!(
-        total_i64_vector(&CELLS).get(4),
+        read_i64(total_i64_vector(&CELLS), 4),
         None,
         "a read one past the end must be absent"
     );
-    println!("{}", kept.get(1).expect("index one is in range"));
+    println!(
+        "{}",
+        read_i64(kept, 1).expect("index one is in range")
+    );
 }
 
 #[cfg(verus_keep_ghost)]

@@ -624,6 +624,76 @@ budget is over its ceiling; see Risks.
 Record actual bounds, residual trust, deviations and lessons here as each
 milestone lands.
 
+## Review round 1 (CodeRabbit completeness assessment)
+
+CodeRabbit's first completeness assessment returned "incomplete against the
+approved plan" at head `4880aa5` with six findings plus closure conditions.
+Disposition, verified against the current source:
+
+1. **M1 ordinary-path binding.** Valid. The producer's `identity_i64` is
+   separate from the facade's `AExpr` identity route, and the facade has only a
+   dev edge. The plan says to "identify the smallest shared operation used by
+   the ordinary array path and the verifier" and to "check the actual safe
+   boundary, including any conversion into the verified representation".
+   Repair: add a facade-to-producer bridge (a method on `Array` yielding the
+   certified `I64Vector` view over the array's buffer) and a test that the
+   facade's identity route and the certified view read the same cells. This is
+   the smallest bridge the plan permits; the wider executor re-plumbing is not
+   claimed.
+2. **M2 verification artefacts.** Partly valid. The plan asks for a library and
+   metadata hash manifest bound to package identity, source and lock digests,
+   an explicit import binding, and missing-library / swapped-metadata /
+   failed-rebuild checks. Repair: extend `scripts/verus_identity.py` to record
+   those artefact digests and refuse on a missing producer library and on
+   metadata newer than the source, keeping the changed-producer control but
+   requiring the consumer's own postcondition failure (not any error).
+3. **M2 Kani verdicts.** Valid. `check_kani_identity.py` accepted a claim on
+   `outcome == verified` alone; the corpus checker compares the full decision
+   including `witness_statuses` and `negative_controls`. Repair: require every
+   declared cover satisfied and the control rejected-as-intended, and bind the
+   manifest selection to the requested harness name, not the reported one.
+4. **M2 same public read route.** Valid. The ordinary consumer used
+   `I64Vector::get` while the proof used `read_i64`. Repair: use
+   `checked_i64_vector -> identity_i64 -> read_i64` in the ordinary binary too,
+   and start the Kani ordered-pair harness from `checked_i64_vector`.
+5. **M1 mutation controls.** Valid. The property reverse test mutated a local
+   copy, not the route. Repair: add the wrong-cells producer substitution as a
+   driver control (the changed-producer control already weakens the contract),
+   and document the property reverse test as a value-oracle check rather than a
+   route mutation.
+6. **M3 hosted-proof claim.** Valid. `formal.yml` runs `kani`, `kani-corpus`,
+   `verus`, `verus-kernel` but not the new identity targets, while the
+   developers' guide implied it does. Repair: add `make verus-identity` and
+   `make kani-identity` to `formal.yml`, or correct the guide. The former keeps
+   the hosted evidence complete.
+
+Closure items: obtain owner direction on the code-budget amendment; record the
+elapsed-time and peak-memory measurements; keep 1.2.5 unchecked until the final
+candidate's hosted checks and documentation gate pass.
+
+**Repairs landed.** All six findings are addressed:
+
+1. `tests/identity_array_bridge.rs` drives the facade's `Array` identity route
+   and the certified `I64Vector`/`identity_i64` view over one buffer and
+   asserts the cells and the buffer address agree.
+2. `scripts/verus_identity.py` now records an artefact manifest
+   (`identity-artefacts.json`) binding the producer's `.rmeta` library and
+   `.vir` verification metadata to the source and lock digests and the pinned
+   Verus version, and adds `missing-library` (rebuild, no cached success) and a
+   tightened `changed-producer` (failure must be in the producer's own source).
+3. `scripts/check_kani_identity.py` selects the manifest by the requested
+   harness name, requires every declared cover `satisfied`, and requires the
+   control rejected-as-intended with a non-zero exit.
+4. The ordinary consumer and the Kani ordered-pair harness both drive
+   `checked_i64_vector -> identity_i64 -> read_i64`.
+5. `wrong-cells` substitutes `read_i64`'s body to return the first cell, so its
+   postcondition fails; the property test is documented as a value oracle.
+6. `formal.yml` runs `make kani-identity` in the Kani job and
+   `make verus-identity` in the Verus job, and the developers' guide now names
+   those steps.
+
+`make verus-identity` reports 8 steps matched, 0 did not.
+
 [di]: ../reliable-testing-in-rust-via-dependency-injection.md
 [adr]: ../adrs/adr-0012-minimal-value-and-expression-representation.md
 
