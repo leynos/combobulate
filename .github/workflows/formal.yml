@@ -38,7 +38,14 @@ name: Formal verification
       - 'scripts/verus_kernel_record.py'
       - 'scripts/verus_identity.py'
       - 'scripts/verus_identity_controls.py'
+      - 'scripts/verus_identity_artefacts.py'
+      - 'scripts/verus_identity_mutations.py'
+      - 'scripts/verus_identity_ordinary.py'
+      - 'scripts/verus_identity_rebuild.py'
+      - 'scripts/verus_identity_scratch.py'
       - 'scripts/check_kani_identity.py'
+      - 'scripts/tests/test_verus_identity.py'
+      - 'scripts/tests/test_kani_control_strictness.py'
       - 'scripts/kernel_record.py'
       - 'scripts/tests/test_verus_kernel.py'
       - 'scripts/tests/test_verus_kernel_body.py'
@@ -145,8 +152,9 @@ jobs:
       - name: Verify the identity producer and its external consumer
         # The producer is a verified cargo package; the consumer is a separate
         # crate proving through its exported contracts. `make verus-identity`
-        # runs the positive proof, a seeded negative control, the restored
-        # positive, and a changed-producer control, deciding each from its log.
+        # runs the positive proof, the artefact binding, the ordinary consumer
+        # check, the mutation and rebuild controls, and the restored positive,
+        # deciding each from its log.
         env:
           VERUS_Z3_PATH: ${{ steps.prover.outputs.z3-path }}
         run: make verus-identity

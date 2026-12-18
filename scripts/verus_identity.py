@@ -9,28 +9,40 @@ The producer is ``crates/combobulate-identity``, a verified package whose
 exported contracts a consumer is allowed to rely on. The consumer is
 ``tools/verifier-fixtures/identity-consumer``, a separate binary crate that
 depends on the producer by path and calls only its public names. This script
-runs eight steps in order and refuses to report success unless each yields its
+runs these steps in order and refuses to report success unless each yields its
 intended outcome:
 
 1. **Positive.** The consumer verifies, which requires the producer's bodies to
-   verify first: ``cargo-verus`` checks the dependency chain before the
-   consumer's proof.
-2. **Artefacts.** The producer's library and verification metadata are bound to
-   the source, lock and pinned-tool identity in ``identity-artefacts.json``.
-3. **Negative.** One expected value in a scratch copy of the consumer is
-   changed; the copy must fail with exactly one consumer error.
-4. **Restored positive.** The original verifies again.
-5. **Changed producer.** A weakened producer contract must be rejected in the
-   producer's own source.
-6. **Wrong cells.** A ``read_i64`` body that returns the first cell must fail
-   its postcondition.
-7. **Missing library.** Deleting the producer artefacts must force a clean
-   rebuild, not a cached success.
-8. **Final positive.** The producer and consumer verify cleanly once more.
+   verify first.
+2. **Artefacts.** The actual imported producer ``.rmeta`` and sibling ``.vir``
+   are bound to the source, consumer lockfile, revision, features, target and
+   tool identity in ``identity-artefacts.json``, published only on success.
+3. **Ordinary.** The verifier-free consumer builds, runs and prints ``-3``,
+   with a graph carrying only the consumer and the producer.
+4. **Negative.** One expected value in a scratch copy of the consumer is
+   changed; the copy must fail at exactly that assertion line.
+5. **Restored positive.** The original verifies again.
+6. **Changed producer.** A weakened producer contract must fail exactly its two
+   witness assertions in the producer's own contract module.
+7. **Identity preservation.** An empty identity body must fail the identity
+   postcondition at its exact line.
+8. **Wrong cells.** A read body returning the first cell must fail its
+   postcondition at its exact contract line.
+9. **Route reversal.** Mutating the ordinary consumer's route expectation to a
+   reversed non-palindrome must fail the binary.
+10. **Swapped metadata.** Metadata from the changed producer copied over a
+    fresh positive build must fail the consumer's exact assertions.
+11. **Missing metadata.** Deleting the producer's ``.vir`` must refuse before
+    any consumer verification summary.
+12. **Missing library.** Deleting both producer artefacts must force a clean
+    rebuild, not a cached success.
+13. **Failed rebuild.** Breaking the producer source must fail the rebuild at
+    that scratch source with old outputs present and no verification summary.
+14. **Final positive.** The producer and consumer verify cleanly once more.
 
-The steps themselves live in ``verus_identity_controls``; this file is the
-pipeline and command-line entry point. Every step's raw status and output are
-kept beside the run so a reader can re-derive the verdict.
+The steps live in the role-split ``verus_identity_*`` modules; this file is
+the pipeline and command-line entry point. Every step's raw status and output
+are kept beside the run so a reader can re-derive the verdict.
 
 Run it from the repository root with the pinned Verus installed: ``make
 verus-identity`` does.
@@ -48,20 +60,24 @@ from cyclopts import App, Parameter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from verus_identity_artefacts import artefact_manifest, missing_library
-from verus_identity_controls import (
-    _scratch_parent,
-    negative,
-    positive,
+from verus_identity_artefacts import artefact_manifest
+from verus_identity_controls import negative, positive
+from verus_identity_mutations import (
+    identity_preservation,
+    route_reversal,
     stale_metadata,
     wrong_cells,
 )
-
-ROOT = Path(__file__).resolve().parents[1]
+from verus_identity_ordinary import ordinary_check
+from verus_identity_rebuild import (
+    failed_rebuild,
+    missing_library,
+    missing_metadata,
+    swapped_metadata,
+)
+from verus_identity_scratch import ROOT, scratch_parent
 
 app = App(help="Prove the identity producer and its external consumer.")
-
-
 
 
 @app.default
@@ -71,7 +87,7 @@ def main(
     z3: Annotated[Path | None, Parameter(env_var="VERUS_Z3_PATH")] = None,
     output: Path | None = None,
 ) -> int:
-    """Run the eight steps and report each one's intended outcome.
+    """Run the identity steps and report each one's intended outcome.
 
     Parameters
     ----------
@@ -111,36 +127,37 @@ def main(
     }
     logs: Path
     if output is None:
-        logs = Path(tempfile.mkdtemp(dir=_scratch_parent()))
+        logs = Path(tempfile.mkdtemp(dir=scratch_parent()))
     else:
         logs = output
         logs.mkdir(parents=True, exist_ok=True)
-    steps = [
-        ("positive", logs / "positive.log",
-         positive(environment, cargo_verus_binary, logs / "positive.log")),
-        ("artefacts", logs / "artefacts.log",
-         artefact_manifest(environment, cargo_verus_binary, logs / "artefacts.log")),
-        ("negative", logs / "negative.log",
-         negative(environment, cargo_verus_binary, logs / "negative.log")),
-        ("restored-positive", logs / "restored.log",
-         positive(environment, cargo_verus_binary, logs / "restored.log")),
-        (
-            "changed-producer", logs / "changed-producer.log",
-            stale_metadata(environment, cargo_verus_binary, logs / "changed-producer.log"),
-        ),
-        (
-            "wrong-cells", logs / "wrong-cells.log",
-            wrong_cells(environment, cargo_verus_binary, logs / "wrong-cells.log"),
-        ),
-        (
-            "missing-library", logs / "missing-library.log",
-            missing_library(environment, cargo_verus_binary, logs / "missing-library.log"),
-        ),
+    plan = [
+        ("positive", "positive.log", positive),
+        ("artefacts", "artefacts.log", artefact_manifest),
+        ("ordinary", "ordinary.log", ordinary_check),
+        ("negative", "negative.log", negative),
+        ("restored-positive", "restored.log", positive),
+        ("changed-producer", "changed-producer.log", stale_metadata),
+        ("identity-preservation", "identity-preservation.log", identity_preservation),
+        ("wrong-cells", "wrong-cells.log", wrong_cells),
+        ("route-reversal", "route-reversal.log", route_reversal),
+        ("swapped-metadata", "swapped-metadata.log", swapped_metadata),
+        ("missing-metadata", "missing-metadata.log", missing_metadata),
+        ("missing-library", "missing-library.log", missing_library),
+        ("failed-rebuild", "failed-rebuild.log", failed_rebuild),
         # Restore the positive after the artefact and rebuild controls, so the
         # last observed state is a clean producer.
-        ("final-positive", logs / "final.log",
-         positive(environment, cargo_verus_binary, logs / "final.log")),
+        ("final-positive", "final.log", positive),
     ]
+    steps = []
+    for name, filename, step in plan:
+        step_log = logs / filename
+        # Each step runs only after the previous one matched, so a failed control
+        # stops the run rather than letting later steps look like success.
+        outcome = step(environment, cargo_verus_binary, step_log)
+        steps.append((name, step_log, outcome))
+        if not outcome[0]:
+            break
     failures = 0
     for name, step_log, (ok, detail) in steps:
         print(f"{name}: {'ok' if ok else 'FAILED'} ({detail})", flush=True)
@@ -150,8 +167,11 @@ def main(
             # file otherwise disappears with the temporary directory.
             print(_tail(step_log), flush=True)
         failures += not ok
-    print(f"{len(steps) - failures} steps matched, {failures} did not", flush=True)
-    return 1 if failures else 0
+    skipped = len(plan) - len(steps)
+    if skipped:
+        print(f"{skipped} steps skipped after a failed step", flush=True)
+    print(f"{len(steps) - failures} steps matched, {failures + skipped} did not", flush=True)
+    return 1 if failures or skipped else 0
 
 
 def _tail(log: Path, lines: int = 20) -> str:

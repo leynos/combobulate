@@ -249,12 +249,15 @@ block, so only a free function's contract travels into another crate.
 
 Ordinary Rust callers need no verifier installed. Verifying the producer and a
 separate consumer is a maintainer task: `make verus-identity-producer` proves
-the producer alone, and `make verus-identity` runs eight steps and refuses the
-PR unless each yields its intended outcome: the positive proof; an artefact
-manifest binding the producer library and verification metadata to the source
-and lock digests; a negative control that changes one expected value; the
-restored positive; a changed-producer control; a wrong-cells control; a
-missing-library control; and a final positive. See the
+the producer alone, and `make verus-identity` runs fourteen steps and refuses
+the PR unless each yields its intended outcome: the positive proof; an artefact
+manifest binding the producer library, verification metadata, consumer imports,
+source and lock digests, revision, target and tool versions; the ordinary
+verifier-free consumer check; a negative control that changes one expected
+value; the restored positive; changed-producer, identity-preservation and
+wrong-cells controls; a route-reversal control; a swapped-metadata control; a
+missing-metadata refusal; a missing-library clean rebuild; a failed rebuild
+with old outputs present; and a final positive. See the
 [developers' guide](developers-guide.md#the-identity-proof-subject) for what
 each step establishes and how to read its logs.
 

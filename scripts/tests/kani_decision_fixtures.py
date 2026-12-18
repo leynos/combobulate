@@ -154,7 +154,9 @@ def _owned_checks(fact: HarnessFact) -> list[PropertyResult]:
         # A control's two dispositions are its *behaviour*: the seeded fault it
         # declares fired (assertion.1), or a different check did (assertion.2).
         AS_INTENDED: ('assertion.1', 'FAILURE', 'the seeded fault fires'),
-        OTHERWISE: ('assertion.2', 'FAILURE', 'an unrelated check fails'),
+        # The manifest expects ``assertion.2`` while this class fails
+        # ``assertion.3``, so the declaration and the failing check differ.
+        OTHERWISE: ('assertion.3', 'FAILURE', 'an unrelated check fails'),
         UNDETERMINED: ('assertion.1', 'UNDETERMINED', 'Kani could not decide this check'),
         UNWIND_FAILURE: ('unwind.0', 'FAILURE', 'unwinding assertion loop 0'),
         UNSUPPORTED_CHECK: ('unsupported_construct.1', 'FAILURE', UNSUPPORTED_WORDING),

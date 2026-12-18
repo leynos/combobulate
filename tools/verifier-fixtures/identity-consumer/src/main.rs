@@ -14,7 +14,7 @@
 //! establishing the length would not verify.
 
 use combobulate_identity::{
-    I64Vector, VectorLimit, checked_i64_vector, identity_i64, read_i64, total_i64_vector,
+    VectorLimit, checked_i64_vector, identity_i64, read_i64, total_i64_vector,
 };
 
 /// The witness cells, whose second element is the value the proof establishes.

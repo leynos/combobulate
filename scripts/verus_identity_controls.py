@@ -1,32 +1,32 @@
 #!/usr/bin/env python3
-"""The identity proof driver's run primitives, controls, and artefact binding.
+"""Run primitives and the positive/negative controls for the identity proof.
 
-This module holds what ``scripts/verus_identity.py`` drives: the wrapper that
-runs ``cargo-verus`` and reads its ``verification results`` summary, the
-positive and negative controls, the producer substitutions (a weakened
-contract and a wrong-cells read body), and the artefact manifest. The pipeline
-and entry point stay in the driver so each file stays under the per-file limit.
+This module owns the wrapper around ``cargo-verus``: it builds the command line,
+captures the verification summaries, and runs the tracked positive and negative
+controls. Mutation controls live in ``verus_identity_mutations``, artefact and
+rebuild controls in ``verus_identity_artefacts``, and the pipeline in
+``scripts/verus_identity.py``. Splitting by role keeps each file under the
+repository's per-file length limit.
 """
 
 from __future__ import annotations
 
-import hashlib
-import json
 import re
-import shutil
-import tempfile
-from typing import NamedTuple
-from pathlib import Path
-
 import sys
+from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from captured_command import run_captured
+from verus_identity_scratch import (
+    ROOT,
+    disposable_tree,
+    line_containing,
+    located_diagnostics,
+    replace_once,
+)
 
-ROOT = Path(__file__).resolve().parents[1]
-PRODUCER = ROOT / "crates/combobulate-identity"
-CONSUMER = ROOT / "tools/verifier-fixtures/identity-consumer"
 # The one value the negative control changes: the proof at this assertion is the
 # claim that identity kept the witness's second cell, so changing it must be the
 # only difference between the two runs.
@@ -36,12 +36,13 @@ SEEDED_REPLACEMENT = "assert(read == Some(7i64));"
 # verified, 0 errors". The counts are read from it rather than from the exit
 # status, because the consumer's proof and a mutant's rejection both exit
 # non-zero for reasons an exit status cannot tell apart.
-SUMMARY = re.compile(r"verification results:: (?P<verified>\d+) verified, (?P<errors>\d+) errors")
+SUMMARY = re.compile(
+    r"verification results:: (?P<verified>\d+) verified, (?P<errors>\d+) errors"
+)
 # Variables Verus must not inherit: it sets its own toolchain and refuses to sit
 # behind a compiler wrapper such as sccache.
 INHERITED_VARIABLES = ("RUSTUP_TOOLCHAIN", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER")
-# The producer file the substitution controls edit and restore.
-PRODUCTION_SOURCE = PRODUCER / "src/i64_vector.rs"
+
 
 class Run(NamedTuple):
     """One verifier invocation's captured facts; e.g. ``Run(0, 4, 0, '')``."""
@@ -55,6 +56,20 @@ class Run(NamedTuple):
     def succeeded(self) -> bool:
         """Report whether this run verified something with no error."""
         return self.exit_code == 0 and self.verified > 0 and self.errors == 0
+
+
+def summaries_end_with(output: str, tail: list[tuple[int, int]]) -> bool:
+    """Report whether ``output`` ends with ``tail`` and has no earlier errors.
+
+    ``cargo-verus`` may verify ``vstd`` ahead of the producer when the shared
+    target is cold, printing its summary first. The producer and consumer, or
+    the failing crate alone, are always the trailing summaries, so a check
+    compares the tail while still refusing any error in an earlier dependency.
+    """
+    found = summaries(output)
+    if not tail or len(found) < len(tail) or found[-len(tail):] != tail:
+        return False
+    return all(errors == 0 for _, errors in found[:-len(tail)])
 
 
 def summaries(output: str) -> list[tuple[int, int]]:
@@ -87,43 +102,55 @@ def verus(argv: list[str], cwd: Path, environment: dict[str, str]) -> Run:
     return Run(result.exit_code, verified, errors, result.output)
 
 
-def cargo_verus(cargo: str, manifest: Path) -> list[str]:
-    """Return the argv that verifies one manifest's crate and its dependencies."""
-    return [
+def cargo_verus(cargo: str, manifest: Path, *, verbose: bool = False) -> list[str]:
+    """Return the argv that verifies one manifest's crate and dependencies."""
+    argv = [
         cargo,
         "verus",
         "verify",
         "--manifest-path",
         str(manifest),
+        "--features",
+        "verus",
+        "--locked",
     ]
+    if verbose:
+        # Verbose output prints the ``Running`` command so the control can pair
+        # an imported artefact with the compiler invocation that consumed it.
+        argv += ["--verbose", "--message-format=json-render-diagnostics"]
+    return argv
 
 
-def _refresh_producer_fingerprint() -> None:
-    """Touch the producer's source so the next run re-verifies it.
+def verify_manifest(
+    cargo: str,
+    manifest: Path,
+    environment: dict[str, str],
+    *,
+    refresh_source: Path | None,
+    verbose: bool = False,
+) -> Run:
+    """Verify ``manifest``'s crate, optionally refreshing one source file first.
 
-    ``cargo-verus`` caches a verified dependency, and a cached producer prints no
-    ``verification results`` line. A positive run that reported only the
-    consumer's summary would say nothing about the producer's bodies, so the
-    producer's source is touched before every run that must show both. This is
-    the same fingerprint refresh ``scripts/verus_probe.py`` performs, for the
-    same reason.
+    ``cargo-verus`` caches a verified dependency, and a cached producer prints
+    no ``verification results`` line. Touching ``refresh_source`` forces it to
+    re-verify so the summaries cover both crates. The caller names the file
+    explicitly, so a control cannot accidentally touch the tracked producer and
+    a cached-artefact run passes ``None``.
     """
-    (PRODUCER / "src/i64_vector.rs").touch()
-
-
-def verify_manifest(cargo: str, manifest: Path, environment: dict[str, str]) -> Run:
-    """Verify ``manifest``'s crate, including its path dependencies.
-
-    The producer is forced to re-verify, so the summaries a caller reads cover
-    both crates rather than only the one named by ``manifest``.
-    """
-    _refresh_producer_fingerprint()
-    return verus(cargo_verus(cargo, manifest), ROOT, environment)
+    if refresh_source is not None:
+        refresh_source.touch()
+    return verus(cargo_verus(cargo, manifest, verbose=verbose), ROOT, environment)
 
 
 def positive(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, str]:
-    """Run the positive consumer proof and require both crates to verify."""
-    run = verify_manifest(cargo, CONSUMER / "Cargo.toml", environment)
+    """Run the positive consumer proof in a fresh copy and require both crates."""
+    with disposable_tree() as scratch:
+        run = verify_manifest(
+            cargo,
+            scratch.consumer_manifest,
+            environment,
+            refresh_source=scratch.producer_source,
+        )
     log.write_text(run.output, encoding="utf-8")
     found = summaries(run.output)
     ok = (
@@ -139,185 +166,39 @@ def positive(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, 
 def negative(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, str]:
     """Change one expected value and require exactly that assertion to fail.
 
-    The consumer's source is copied into a scratch tree rather than edited in
-    place, so an interrupted run cannot leave the tracked file changed.
+    Both the consumer source and the lockfile are copied into a scratch tree;
+    the producer is still re-verified so the run prints its clean summary too.
+    The diagnostic must name the substituted assertion's exact source line.
     """
-    with tempfile.TemporaryDirectory(dir=_scratch_parent()) as scratch:
-        tree = Path(scratch)
-        # Only the manifest and source are copied; the fixture's own `target`
-        # directory would make the copy large.
-        consumer = tree / "consumer"
-        consumer.mkdir()
-        shutil.copy2(CONSUMER / "Cargo.toml", consumer / "Cargo.toml")
-        shutil.copytree(CONSUMER / "src", consumer / "src")
-        source = consumer / "src/main.rs"
-        original = source.read_text(encoding="utf-8")
-        if original.count(SEEDED_EXPECTATION) != 1:
-            return False, (
-                f"the seeded expectation appears {original.count(SEEDED_EXPECTATION)} times, "
-                "so the control could change more than one assertion"
-            )
-        source.write_text(
-            original.replace(SEEDED_EXPECTATION, SEEDED_REPLACEMENT), encoding="utf-8"
+    with disposable_tree() as scratch:
+        expected_line = line_containing(scratch.consumer_source, SEEDED_EXPECTATION)
+        if expected_line is None:
+            return False, "the seeded expectation is not unique in the consumer source"
+        if not replace_once(
+            scratch.consumer_source, SEEDED_EXPECTATION, SEEDED_REPLACEMENT
+        ):
+            return False, "the seeded expectation substitution did not apply"
+        run = verify_manifest(
+            cargo,
+            scratch.consumer_manifest,
+            environment,
+            refresh_source=scratch.producer_source,
         )
-        run = verify_manifest(cargo, consumer / "Cargo.toml", environment)
+        found = summaries(run.output)
+        located = located_diagnostics(run.output, scratch.consumer)
+        matched = (
+            len(located) == 1
+            and located[0][1] == scratch.consumer_source.resolve()
+            and located[0][2] == expected_line
+            and "assertion failed" in located[0][0]
+        )
     log.write_text(run.output, encoding="utf-8")
-    consumer_errors = run.errors
-    located = SEEDED_REPLACEMENT in run.output
     ok = (
         run.exit_code != 0
-        and consumer_errors == 1
-        and located
+        and summaries_end_with(run.output, [(5, 1)])
+        and matched
     )
     return ok, (
-        f"exit {run.exit_code}, {consumer_errors} consumer errors, "
-        f"seeded line reported: {located}"
+        f"exit {run.exit_code}, summaries {found}, matched seeded line "
+        f"{expected_line}: {matched}"
     )
-
-
-# The identity contract line a weakened producer replaces, and the weaker one.
-IDENTITY_CONTRACT = (
-    "#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures r@ == view@))]\n"
-    "pub const fn identity_i64"
-)
-WEAKENED_CONTRACT = (
-    "#[cfg_attr(verus_keep_ghost, verus_spec(r => ensures r@.len() == view@.len()))]\n"
-    "pub const fn identity_i64"
-)
-# The certified read body a wrong-cells producer replaces: the substituted body
-# returns the first cell whatever the index, so its postcondition
-# ``r == Some(view@[index])`` is false whenever index is non-zero on cells that
-# differ from the first. Verus rejects a local `static` inside an analysed
-# function, so the wrong-cells substitution targets the read body, not identity.
-READ_BODY = (
-    "pub const fn read_i64(view: I64Vector<'_>, index: usize) -> Option<i64> {\n"
-    "    if index < view.values.len() {\n"
-    "        Some(view.values[index])\n"
-    "    } else {\n"
-    "        None\n"
-    "    }\n"
-    "}"
-)
-WRONG_READ_BODY = (
-    "pub const fn read_i64(view: I64Vector<'_>, index: usize) -> Option<i64> {\n"
-    "    if index < view.values.len() {\n"
-    "        Some(view.values[0])\n"
-    "    } else {\n"
-    "        None\n"
-    "    }\n"
-    "}"
-)
-
-
-class Substitution(NamedTuple):
-    """One producer-source substitution's original and replacement text.
-
-    A named tuple rather than two free strings keeps ``_substituted_run`` to one
-    parameter, so a caller cannot pass the two out of order.
-    """
-
-    original: str
-    replaced: str
-
-
-def _substituted_run(
-    environment: dict[str, str],
-    cargo: str,
-    substitution: Substitution,
-    log: Path,
-) -> tuple[Run, bool]:
-    """Run the consumer with one producer substitution, then restore the source.
-
-    The source is restored in a ``finally`` block, so an interrupted control
-    cannot leave the file changed. The boolean reports whether the substitution
-    applied; one that matched nothing is not evidence.
-    """
-    source = PRODUCTION_SOURCE
-    text = source.read_text(encoding="utf-8")
-    if substitution.original not in text:
-        return Run(1, 0, 0, ""), False
-    try:
-        source.write_text(
-            text.replace(substitution.original, substitution.replaced, 1),
-            encoding="utf-8",
-        )
-        run = verify_manifest(cargo, CONSUMER / "Cargo.toml", environment)
-    finally:
-        source.write_text(text, encoding="utf-8")
-    log.write_text(run.output, encoding="utf-8")
-    return run, True
-
-
-def stale_metadata(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, str]:
-    """Require a weakened producer contract to be rejected by verification.
-
-    Weakening ``identity_i64``'s postcondition removes the fact its own
-    preservation witnesses rely on, so the producer's proof must fail. That
-    failure — located in the producer's contract or witness code — is what shows
-    the exported contract is load-bearing rather than decorative: drop it and the
-    verification the consumer depends on disappears. The failure must name the
-    producer's own source, not an unrelated toolchain error.
-    """
-    run, applied = _substituted_run(
-        environment,
-        cargo,
-        Substitution(IDENTITY_CONTRACT, WEAKENED_CONTRACT),
-        log,
-    )
-    if not applied:
-        return False, "the stale-metadata substitution did not apply"
-    # The intended failure is an assertion in the producer's preservation
-    # witnesses (`i64_vector_contract.rs`), which the weakened contract no longer
-    # supports. An unrelated producer error would not show the contract is
-    # load-bearing, so the witness assertion is required explicitly.
-    at_witness = (
-        "assertion failed" in run.output and "i64_vector_contract.rs" in run.output
-    )
-    ok = run.exit_code != 0 and run.errors > 0 and at_witness
-    return ok, (
-        f"exit {run.exit_code}, {run.errors} errors, {run.verified} verified, "
-        f"failure at the preservation witnesses: {at_witness}"
-    )
-
-
-def wrong_cells(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, str]:
-    """Require a wrong-cells producer body to fail its own contract.
-
-    This is the plan's "temporary substitution returning the wrong cells must
-    fail preservation". It keeps ``read_i64``'s contract but makes its body
-    return the first cell whatever the index, so ``r == Some(view@[index])`` is
-    false for a non-zero index. The failure must be a postcondition in the
-    producer's own source, which shows the certified read is enforced by its
-    contract rather than assumed. Verus rejects a local ``static`` inside an
-    analysed function, so this targets the read body, not ``identity_i64``.
-    """
-    run, applied = _substituted_run(
-        environment, cargo, Substitution(READ_BODY, WRONG_READ_BODY), log
-    )
-    if not applied:
-        return False, "the wrong-cells substitution did not apply"
-    # The intended failure is a postcondition at the producer's `read_i64`
-    # definition, not any error: a compile failure or an unrelated obligation
-    # would not show the certified read's contract caught the wrong body.
-    at_read_contract = (
-        "postcondition not satisfied" in run.output
-        and "i64_vector.rs" in run.output
-    )
-    ok = run.exit_code != 0 and run.errors > 0 and at_read_contract
-    return ok, (
-        f"exit {run.exit_code}, {run.errors} errors, postcondition at the read "
-        f"contract: {at_read_contract}"
-    )
-
-
-def _scratch_parent() -> Path:
-    """Return the ``target`` directory scratch trees live under, creating it.
-
-    A fresh checkout and the hosted runner have no ``target`` until a build
-    runs, so creating it here avoids a ``FileNotFoundError`` before any proof.
-    """
-    parent = ROOT / "target"
-    parent.mkdir(parents=True, exist_ok=True)
-    return parent
-
-

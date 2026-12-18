@@ -123,9 +123,9 @@ verus-identity-producer: ## Verify the identity crate's exported bodies and witn
 	@$(VERUS_CLEAN_ENV) '$(CARGO_VERUS)' verus verify \
 		--manifest-path $(IDENTITY_CRATE)/Cargo.toml --features verus
 
-# Producer, consumer and both controls in one run. `scripts/verus_identity.py`
-# owns the order — positive, negative, restored positive — and refuses to let a
-# stale metadata file stand in for a rebuilt producer.
+# Producer, consumer, artefact binding, ordinary profile and every mutation and
+# rebuild control in one run. `scripts/verus_identity.py` owns the order and
+# refuses to let a stale metadata file stand in for a rebuilt producer.
 verus-identity: ## Prove the producer and its external consumer, then challenge the binding
 	@PROVER_TOOLS='$(PROVER_TOOLS)' VERUS_Z3_PATH='$(VERUS_Z3_PATH)' \
 		CARGO_VERUS='$(CARGO_VERUS)' \

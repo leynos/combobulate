@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted on 2026-12-16, with the task 1.2.5 ExecPlan.
+Accepted on 2026-12-16, with the task 1.2.5 ExecPlan. Amended by ADR-0015
+(2026-12-17) to widen the evidence and control set; see
+[Amendments](#amendments).
 
 ## Date
 
@@ -129,3 +131,40 @@ bounded symbolic domain and includes its own concrete wrong-value control.
   consumer's own crate is the stronger arrangement, because it proves the
   verification metadata travelled with the producer rather than with a package
   that could restate the producer's contract.
+
+## Amendments
+
+### 2026-12-17: the binding is challenged by fourteen steps
+
+The original decision above stands: a separate verified producer, a separate
+proving consumer, and a set of controls that challenge the metadata binding.
+Section 6 described three controls; review of the implementation widened the
+`make verus-identity` pipeline to fourteen ordered steps so each risk is
+exercised against disposable copies rather than asserted from one summary:
+
+1. **Positive** and the **artefact binding**: the actual produced `.rmeta` and
+   sibling `.vir`, the consumer's actual `--extern` imports, both crates'
+   source digests, the lockfile, revision, target, tool versions and flags are
+   bound in `identity-artefacts.json`, published only after validation.
+2. **Ordinary profile**: the same consumer builds and runs without a verifier,
+   over a graph of only the consumer and producer, recording
+   `identity-ordinary.json`.
+3. **Negative, restored positive, changed-producer, identity-preservation and
+   wrong-cells**: each substitution must fail at the named diagnostic line,
+   with the expected summary counts, in a temporary copy.
+4. **Route reversal**: the ordinary consumer's route is reversed in a copy; the
+   value mismatch must fail, and restoring the copy must print `-3` again.
+5. **Swapped metadata, missing metadata, missing library and failed rebuild**:
+   a changed producer's `.vir` paired with fresh positive `.rmeta` must fail
+   the consumer's exact assertions; a deleted `.vir` must refuse before any
+   consumer verification; deleted artefacts must force a clean rebuild; and a
+   broken producer must fail its rebuild with the old outputs present and no
+   verification summary.
+6. **Final positive**: the tracked pair verifies cleanly again.
+
+The Kani control rule is likewise stricter: a control must fail exactly its
+declared check and nothing else (no second own failure, called-routine failure,
+unwinding report, timeout or unsupported construct), and the identity checker
+requires that sole disposition. The facade bridge test remains a same-buffer
+agreement check; attributing the verified contract to the facade's
+`Unary::apply` route is outside this amendment and awaits owner direction.

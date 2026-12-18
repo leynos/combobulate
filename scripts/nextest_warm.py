@@ -47,6 +47,10 @@ FIXTURE_BUILDS = (
     ('tools/fixtures/polars-surface-absent/Cargo.toml', 'polars-surface-absent'),
     ('tools/fixtures/native-consumer/Cargo.toml', 'native-consumer'),
     (
+        'tools/verifier-fixtures/identity-consumer/Cargo.toml',
+        'identity-consumer',
+    ),
+    (
         'tools/fixtures/non-exhaustive-contract/Cargo.toml',
         'non-exhaustive-contract',
     ),

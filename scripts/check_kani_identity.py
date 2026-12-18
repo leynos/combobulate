@@ -129,10 +129,10 @@ def _control_problems(status: int, decision: object) -> list[str]:
     if status == 0:
         problems.append("exit status 0: the control harness passed, so it is no control")
     controls = getattr(decision, "negative_controls", ())
-    if not any(state == REJECTED_AS_INTENDED for _, state in controls):
+    if len(controls) != 1 or controls[0] != (True, REJECTED_AS_INTENDED):
         problems.append(
             f"decided {describe_decision(decision)}, "
-            "expected the seeded assertion to be rejected"
+            "expected the seeded assertion to be the sole failure rejected as intended"
         )
     return problems
 

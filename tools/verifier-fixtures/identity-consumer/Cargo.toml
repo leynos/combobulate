@@ -14,12 +14,16 @@ publish = false
 
 # The producer is a verified package: its exported specifications are what this
 # crate's proof is allowed to rely on. `default-features = false` keeps the
-# ordinary build verifier-free, and the `verus` feature turns the producer's
-# `verus!` material on for the proof build. `vstd` is this crate's own proof
-# dependency, pinned exactly as the producer pins it.
+# ordinary build verifier-free. The `verus` feature is the proof profile: it
+# turns on the producer's `verus!` material and this crate's own `vstd`
+# dependency, pinned exactly as the producer pins it, so an ordinary build has
+# neither in its graph.
+[features]
+verus = ["combobulate-identity/verus", "dep:vstd"]
+
 [dependencies]
-combobulate-identity = { path = "../../../crates/combobulate-identity", version = "0.1.0", default-features = false, features = ["verus"] }
-vstd = { version = "=0.0.0-2026-09-06-0133", default-features = false }
+combobulate-identity = { path = "../../../crates/combobulate-identity", version = "0.1.0", default-features = false }
+vstd = { version = "=0.0.0-2026-09-06-0133", default-features = false, optional = true }
 
 [package.metadata.verus]
 verify = true

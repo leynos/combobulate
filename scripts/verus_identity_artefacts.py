@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""The artefact-binding and rebuild controls for the identity proof driver.
+"""Bind the identity proof's actual imported artefacts to the source evidence.
 
-This module holds the step that binds the producer's library and verification
-metadata to the source, lock and consumer-dependency evidence, and the
-`missing-library` control that forces a clean rebuild. It sits apart from
-``verus_identity_controls`` and ``verus_identity`` so each file stays under the
-repository's per-file length limit; the split is by role, and this module never
-parses arguments or prints a verdict.
+The manifest records the producer ``.rmeta`` and sibling ``.vir`` that the
+consumer's rustc command actually named with ``--extern``, together with the
+producer and consumer source digests, consumer lockfile, revision, features,
+target, tool versions and flags. It is written only after the build and every
+binding check pass; a failed or inconsistent run leaves no manifest behind.
 """
 
 from __future__ import annotations
@@ -14,124 +13,23 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from captured_command import run_captured
-from verus_identity_controls import (
+from verus_identity_controls import INHERITED_VARIABLES, Run, summaries, verify_manifest
+from verus_identity_scratch import (
     CONSUMER,
-    INHERITED_VARIABLES,
-    PRODUCTION_SOURCE,
+    CONSUMER_LOCK,
+    CONSUMER_SOURCE,
+    PRODUCER,
     ROOT,
-    verify_manifest,
+    compiler_artifacts,
+    consumer_externs,
+    disposable_tree,
 )
-
-def artefact_manifest(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, str]:
-    """Bind the producer library and verification metadata to source and lock.
-
-    The plan asks that the producer library and its exported verification
-    metadata come from one successful build, with paths and hashes bound to the
-    source and lock digests. This runs the positive build, then records the
-    producer's ``.rmeta`` library and ``.vir`` metadata digests with those
-    digests and the pinned tool identity, and requires both to exist.
-    """
-    run = verify_manifest(cargo, CONSUMER / "Cargo.toml", environment)
-    log.write_text(run.output, encoding="utf-8")
-    library, metadata = _producer_artefacts(environment)
-    source = PRODUCTION_SOURCE
-    # The consumer's own dependency resolution, so the recorded artefacts are
-    # bound to the crate the consumer actually imports rather than to the
-    # producer in the abstract.
-    binding = _consumer_binding(environment)
-    manifest = {
-        "package": "combobulate-identity",
-        "source": {"path": str(source.relative_to(ROOT)),
-                   "sha256": _digest(source)},
-        "lock": {"path": "Cargo.lock", "sha256": _digest(ROOT / "Cargo.lock")},
-        "library": [_artefact(path) for path in library],
-        "metadata": [_artefact(path) for path in metadata],
-        "consumer_dependency": binding,
-        "verus": (ROOT / "tools/verus/VERSION").read_text(encoding="utf-8").strip(),
-        "verified": run.verified,
-        "errors": run.errors,
-    }
-    (log.parent / "identity-artefacts.json").write_text(
-        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
-    )
-    ok = (
-        run.exit_code == 0
-        and run.errors == 0
-        and bool(library)
-        and bool(metadata)
-        and binding is not None
-    )
-    return ok, (
-        f"exit {run.exit_code}, {run.verified} verified; "
-        f"{len(library)} library, {len(metadata)} metadata recorded"
-    )
-
-
-def _consumer_binding(environment: dict[str, str]) -> str | None:
-    """Return the consumer's resolved line for the producer, or ``None``.
-
-    The consumer names the producer by path; ``cargo tree`` renders that edge as
-    ``combobulate-identity v0.1.0 (<producer path>)``. Recording it binds the
-    artefact digests to the dependency the consumer actually imports, which is
-    what turns the manifest from a hash list into evidence about this consumer.
-    """
-    argv = ["cargo", "tree", "--manifest-path", str(CONSUMER / "Cargo.toml"),
-            "-p", "combobulate-identity", "--prefix", "none"]
-    unset = [flag for name in INHERITED_VARIABLES for flag in ("-u", name)]
-    result = run_captured(["env", *unset, *argv], cwd=ROOT, env=environment)
-    if result.exit_code != 0:
-        return None
-    for line in result.output.splitlines():
-        if line.startswith("combobulate-identity"):
-            return line.strip()
-    return None
-
-
-def _producer_artefacts(environment: dict[str, str]) -> tuple[list[Path], list[Path]]:
-    """Return the producer's emitted library and verification-metadata files.
-
-    ``cargo-verus`` writes the verified crate's artefacts under its build-output
-    directory, not the crate's ``deps`` directory: the library as a ``.rmeta``
-    and the verifier's exported metadata as a ``.vir`` beside it. Both are found
-    recursively so a path-layout change is a missing artefact rather than a
-    silent pass.
-    """
-    target = Path(environment["CARGO_TARGET_DIR"])
-    library = sorted(target.rglob("libcombobulate_identity-*.rmeta"))
-    metadata = sorted(target.rglob("libcombobulate_identity-*.vir"))
-    return library, metadata
-
-
-def missing_library(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, str]:
-    """Require a missing producer library to stop the consumer from verifying.
-
-    Removing the built producer library forces a rebuild; if the verifier then
-    reports the consumer as verified without rechecking the producer, it read a
-    stale artefact. The check renames any existing producer library out of the
-    way for the run and restores nothing, because the rebuild recreates it.
-    """
-    library, metadata = _producer_artefacts(environment)
-    removed = []
-    for path in library + metadata:
-        path.unlink()
-        removed.append(path.name)
-    run = verify_manifest(cargo, CONSUMER / "Cargo.toml", environment)
-    log.write_text(run.output, encoding="utf-8")
-    # A correct run rebuilds the producer and verifies both crates, so the
-    # consumer verified against a present, freshly built producer rather than a
-    # cached artefact: the counts are non-zero and the artefacts exist again.
-    rebuilt_library, rebuilt_metadata = _producer_artefacts(environment)
-    rebuilt = bool(rebuilt_library) and bool(rebuilt_metadata)
-    ok = run.exit_code == 0 and run.errors == 0 and rebuilt and run.verified > 0
-    return ok, (
-        f"removed {len(removed)} artefacts, rebuilt: {rebuilt}, "
-        f"exit {run.exit_code}, {run.verified} verified"
-    )
 
 
 def _digest(path: Path) -> str:
@@ -139,8 +37,198 @@ def _digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _artefact(path: Path) -> dict[str, str]:
-    """Return one artefact's repository-relative path and digest."""
-    return {"path": str(path.relative_to(ROOT)), "sha256": _digest(path)}
+def _record_path(path: Path) -> str:
+    """Return ``path`` relative to the repository when it lies inside it."""
+    resolved = path.resolve()
+    try:
+        return str(resolved.relative_to(ROOT))
+    except ValueError:
+        return str(resolved)
 
 
+def _entry(path: Path) -> dict[str, str]:
+    """Return one file's repository-relative path and SHA-256 digest."""
+    return {"path": _record_path(path), "sha256": _digest(path)}
+
+
+def _producer_artifacts(output: str) -> tuple[Path | None, Path | None]:
+    """Return the producer ``.rmeta`` and sibling ``.vir`` named by this build."""
+    libraries = [
+        Path(name)
+        for artifact in compiler_artifacts(output, "combobulate_identity")
+        for name in artifact.get("filenames", [])
+        if name.endswith(".rmeta")
+    ]
+    if len(libraries) != 1:
+        return None, None
+    library = libraries[0].resolve()
+    return library, library.with_suffix(".vir")
+
+
+def _producer_artifact(output: str) -> dict[str, object] | None:
+    """Return the fresh producer compiler-artifact JSON message, if any."""
+    candidates = [
+        item
+        for item in compiler_artifacts(output, "combobulate_identity")
+        if item.get("fresh") is False and "verus" in item.get("features", [])
+    ]
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def _version_output(argv: list[str], environment: dict[str, str]) -> str:
+    """Run one version query with Verus's inherited variables removed."""
+    unset = [flag for name in INHERITED_VARIABLES for flag in ("-u", name)]
+    return run_captured(["env", *unset, *argv], cwd=ROOT, env=environment).output.strip()
+
+
+def _tool_evidence(environment: dict[str, str]) -> dict[str, object]:
+    """Return revision, target, versions and flags for the manifest."""
+    cargo_verbose = _version_output(["cargo", "-vV"], environment)
+    lines = cargo_verbose.splitlines()
+    host = next(
+        (line.split(":", 1)[1].strip() for line in lines if line.startswith("host:")),
+        "",
+    )
+    rustc_release = next(
+        (line.split(":", 1)[1].strip() for line in lines if line.startswith("release:")),
+        "",
+    )
+    revision = run_captured(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, env=environment
+    ).output.strip()
+    return {
+        "revision": revision,
+        "target": {"triple": host, "profile": "dev"},
+        "tool_versions": {
+            "verus": (ROOT / "tools/verus/VERSION").read_text(encoding="utf-8").strip(),
+            "rustc": rustc_release,
+            "cargo": lines[0] if lines else "",
+            "z3": _version_output([environment["VERUS_Z3_PATH"], "--version"], environment),
+        },
+        "flags": {
+            "RUSTFLAGS": environment.get("RUSTFLAGS", ""),
+            "CARGO_ENCODED_RUSTFLAGS": environment.get("CARGO_ENCODED_RUSTFLAGS", ""),
+            "CARGO_PROFILE_DEV_CODEGEN_BACKEND": environment.get(
+                "CARGO_PROFILE_DEV_CODEGEN_BACKEND", ""
+            ),
+            "features": ["verus"],
+        },
+    }
+
+
+def _sources() -> list[dict[str, str]]:
+    """Return every tracked producer source file's digest, sorted by path."""
+    paths = [PRODUCER / "Cargo.toml", *sorted((PRODUCER / "src").rglob("*.rs"))]
+    return [_entry(path) for path in paths]
+
+
+def _consumer_evidence() -> dict[str, object]:
+    """Return the consumer manifest, source and lockfile digests."""
+    return {
+        "manifest": _entry(CONSUMER / "Cargo.toml"),
+        "source": _entry(CONSUMER_SOURCE),
+        "lock": _entry(CONSUMER_LOCK),
+        "package": tomllib.loads((CONSUMER / "Cargo.toml").read_text(encoding="utf-8"))["package"],
+    }
+
+
+def _build_evidence(
+    run: Run,
+    scratch_producer: Path,
+    scratch_consumer_manifest: Path,
+    environment: dict[str, str],
+) -> tuple[bool, dict[str, object]]:
+    """Validate one verbose build and assemble its evidence record."""
+    library, metadata = _producer_artifacts(run.output)
+    artifact = _producer_artifact(run.output)
+    bindings = consumer_externs(run.output)
+    named = [path for name, path in bindings if name == "combobulate_identity"]
+    found = summaries(run.output)
+    producer_and_consumer = len(found) >= 2 and found[-2:] == [(12, 0), (6, 0)]
+    copied_manifest = scratch_consumer_manifest.read_bytes() == (
+        CONSUMER / "Cargo.toml"
+    ).read_bytes()
+    copied_producer = all(
+        (scratch_producer / entry["path"].removeprefix("crates/combobulate-identity/")).read_bytes()
+        == (ROOT / entry["path"]).read_bytes()
+        for entry in _sources()
+    )
+    actual_import = (
+        len(named) == 1
+        and library is not None
+        and named[0].resolve() == library
+    )
+    ok = (
+        run.exit_code == 0
+        and run.errors == 0
+        and producer_and_consumer
+        and all(errors == 0 for _, errors in found)
+        and library is not None
+        and metadata is not None
+        and metadata.exists()
+        and artifact is not None
+        and actual_import
+        and copied_manifest
+        and copied_producer
+    )
+    package = tomllib.loads((PRODUCER / "Cargo.toml").read_text(encoding="utf-8"))["package"]
+    evidence = _tool_evidence(environment)
+    record: dict[str, object] = {
+        **evidence,
+        "package": {
+            "name": package["name"],
+            "version": package["version"],
+            "manifest": _entry(PRODUCER / "Cargo.toml"),
+        },
+        "producer_sources": _sources(),
+        "features": artifact.get("features", []) if artifact else [],
+        "artefacts": {
+            "library": _entry(library) if library else None,
+            "metadata": _entry(metadata) if metadata else None,
+        },
+        "consumer": {
+            **_consumer_evidence(),
+            "imports": [
+                {"name": name, "path": _record_path(path), "sha256": _digest(path)}
+                for name, path in bindings
+                if path.exists()
+            ],
+            "actual_import_matches_library": actual_import,
+            "copied_manifest_matches": copied_manifest,
+            "copied_producer_matches": copied_producer,
+        },
+        "verification": {
+            "exit_code": run.exit_code,
+            "summaries": found,
+            "verified": run.verified,
+            "errors": run.errors,
+        },
+    }
+    return ok, record
+
+
+def artefact_manifest(
+    environment: dict[str, str], cargo: str, log: Path
+) -> tuple[bool, str]:
+    """Build into a fresh scratch tree and publish evidence only after validation."""
+    evidence = log.parent / "identity-artefacts.json"
+    evidence.unlink(missing_ok=True)
+    with disposable_tree() as scratch:
+        run = verify_manifest(
+            cargo,
+            scratch.consumer_manifest,
+            environment,
+            refresh_source=scratch.producer_source,
+            verbose=True,
+        )
+        log.write_text(run.output, encoding="utf-8")
+        ok, record = _build_evidence(
+            run, scratch.producer, scratch.consumer_manifest, environment
+        )
+    if ok:
+        evidence.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    artefacts = record.get("artefacts", {})
+    return ok, (
+        f"exit {run.exit_code}, {run.verified} verified, library "
+        f"{artefacts.get('library')}, metadata {artefacts.get('metadata')}"
+    )

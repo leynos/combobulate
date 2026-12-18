@@ -408,22 +408,31 @@ after any change to a premise, result clause or build profile.
 
 ## Risks
 
-### Budget status (2026-12-16)
+### Budget status (2026-12-17)
 
 Measured by the rule above (cumulative additions plus deletions from the
-implementation base, whole files counted once, ExecPlans excluded):
+recorded implementation base, whole files counted once, ExecPlans excluded):
 
-- **Code: 1,930 lines across 15 files**, against a ceiling of 1,600 across 24.
-  Files are within the 400-line per-file limit. The overrun is real and is
-  recorded rather than absorbed: the producer's contracts and witnesses, three
-  executable test modules, the BDD binding, the consumer fixture, the Kani
-  subject, and two Python control drivers are more than the draft anticipated.
-  Proposed resolution, pending owner direction: amend the code ceiling to 2,000
-  lines for this task, or move the executable conformance test (which binds
-  this crate's rule to the kernel's) to a later task. No scope was cut to fit
-  the number.
-- **Configuration: 406 lines across 8 files**, within 800.
-- **Documentation: 234 lines across 7 files**, within 400.
+- **Code: 4,044 lines across 31 files**, against a ceiling of 1,600 across 24.
+  Every file is within the 400-line per-file limit (`export_roadmap.py` at 405
+  lines is pre-existing and untouched). The overrun is real and is recorded
+  rather than absorbed. The producer's contracts and witnesses, the executable
+  and property tests, the BDD binding, the consumer fixture, the Kani subject,
+  the fourteen-step identity pipeline split over seven Python modules, the Kani
+  strictness rules and their tests, and the new ordinary end-to-end Rust test
+  are together more than the draft anticipated. Owner direction on amending the
+  ceiling has been requested and has not been received; under the task
+  instruction to continue to completion, no scope was cut and the evidence was
+  completed. The earlier proposal was to amend the code ceiling to 2,000 lines
+  or move the executable conformance test to a later task; the delivered code
+  also exceeds 2,000, so the amendment asked for is correspondingly larger.
+- **Configuration: 454 lines across 11 files**, within 800 lines but across
+  three more files than the eight-file ceiling (the extra files are the
+  consumer fixture's manifest and lockfile, the Kani subject's manifest and
+  lockfile, and the workflow and nextest configuration). No production
+  dependency was added.
+- **Documentation: 372 lines across 7 files**, within 400 lines and eight
+  files.
 
 The pinned verifiers may reject shared storage or a facade dependency. Probe
 the smallest real path first. A narrower certified boundary requires owner
@@ -609,15 +618,32 @@ acceptance. Implementation began on 2026-12-16.
 - The external consumer `tools/verifier-fixtures/identity-consumer` verifies
   through the producer's exported contracts at **6 verified, 0 errors**, exit
   0. This is the plan's separate-crate claim, discharged.
-- `make verus-identity` reports `4 steps matched, 0 did not`: positive and
-  restored positive each `18 verified over 2 crates`; negative
-  `exit 101, 1 consumer errors, seeded line reported: True`; changed-producer
-  `exit 101, 2 errors after a weakened producer contract`.
+- `make verus-identity` reports `14 steps matched, 0 did not`. Positive and
+  restored/final positive verify 12 and 6 declarations (18 over 2 crates); the
+  negative control fails only the seeded consumer assertion at 5 verified with
+  1 error; changed-producer fails both producer witnesses at 10 verified and 2
+  errors; identity-preservation and wrong-cells each fail their own contract at
+  11 verified and 1 error; route-reversal fails the ordinary binary on the
+  wrong value and prints `-3` after restoring the copy; swapped-metadata fails
+  the consumer's two assertions at 4 verified and 2 errors; missing metadata
+  refuses before any summary; missing library forces a clean 12/6 rebuild;
+  failed-rebuild reports the seeded diagnostic with old outputs removed and no
+  summary.
+- The artefact step publishes `identity-artefacts.json` after validating the
+  imported `.rmeta`/`.vir` digests, the consumer's actual `--extern` imports,
+  source and lock digests, revision, target, tool versions and flags. The
+  ordinary step publishes `identity-ordinary.json` with a two-package graph and
+  the exact `-3` output.
+- `tests/identity_consumer.rs` builds and runs the ordinary consumer under
+  Cargo: 7 passed (2 identity tests plus 5 shared helper tests). The consumer's
+  `verus` feature is opt-in, so its ordinary dependency graph is only the
+  consumer and producer.
 - The Kani subject `tools/verifier-fixtures/kani-identity` runs
   `Complete - 3 successfully verified harnesses, 1 failures, 4 total`: the
   three claims verify and the seeded wrong-second-value control fails, which is
   the intended outcome. `make kani-identity` decides each harness from its log
-  and reports `4 harnesses matched, 0 did not`.
+  and reports `4 harnesses matched, 0 did not`; the strict rule requires that
+  sole failure, with no unwinding report, timeout or unsupported construct.
 - `cargo test -p combobulate-identity` reports **22 passed, 0 failed**,
   including the four `conformance` cases that bind this crate's admission rule
   to the kernel's cardinality answer on generated lengths.
@@ -642,6 +668,55 @@ budget is over its ceiling; see Risks.
 
 Record actual bounds, residual trust, deviations and lessons here as each
 milestone lands.
+
+## Review round 3 (CodeRabbit findings at head d9073d8)
+
+Disposition of the round-3 findings, all addressed in the working tree:
+
+1. **Façade boundary.** The bridge test now also asserts the collected façade
+   result shares the input buffer, and its module documentation limits the
+   claim to the certified route. Attributing the producer's verified contract
+   to the facade's `Unary::apply` route (which clones the handle rather than
+   calling `identity_i64`) needs owner direction and is recorded as an open
+   boundary rather than claimed.
+2. **Artefact evidence.** `verus_identity_artefacts.py` binds the actual
+   `.rmeta` and sibling `.vir` from the fresh producer build, the consumer's
+   actual `--extern` imports and hashes, both crates' source digests, the
+   consumer manifest/source/lock, revision, target, tool versions and flags,
+   and writes the manifest only after every binding check passes.
+3. **Mutation and rebuild controls.** `verus_identity_mutations.py` and
+   `verus_identity_rebuild.py` add changed-producer, identity-preservation,
+   wrong-cells, route-reversal, swapped-metadata, missing-metadata,
+   missing-library and failed-rebuild controls. Every control uses disposable
+   copies under `target/`, checks each diagnostic's exact path and line, and
+   can only pass when the precise obligation failed. The swapped-metadata
+   control builds the changed and positive producers from one scratch path so
+   the weakened `.vir` resolves the producer sources in the tree that owns it.
+4. **Kani strictness.** `decide._rejected_as_intended` now requires exactly one
+   failure across owned and foreign checks, owned by the control, with no
+   unwinding report, timeout, unsupported construct or blank expectation, and
+   `check_kani_identity._control_problems` requires that sole disposition. New
+   cases in `scripts/tests/test_kani_control_strictness.py` pin each refusal.
+5. **Ordinary end-to-end.** The consumer's `verus` feature is now opt-in, so
+   the ordinary graph holds only the consumer and producer.
+   `tests/identity_consumer.rs` builds and runs it under nextest, and
+   `scripts/verus_identity_ordinary.py` records `identity-ordinary.json`. Both
+   strip host queue notices before recording.
+6. **Workflow filter.** Every new identity module and test is in
+   `formal.yml`'s `pull_request.paths`, and `tests/formal_workflow_contract.rs`
+   requires each one to stay listed.
+7. **Closure evidence.** Proof elapsed time and peak memory were measured on
+   this candidate (recorded below); the owner-direction request on the façade
+   boundary and code-budget amendment remains open. 1.2.5 stays unchecked until
+   the final candidate's hosted checks and documentation gate pass.
+
+**Verification (2026-12-17).** `make verus-identity` reports
+`14 steps matched, 0 did not`; `make kani-identity` reports
+`4 harnesses matched, 0 did not` with the strict sole-failure rule. A wrapper
+around `make verus-identity` measured 361.3 s elapsed and 281,728 KiB peak
+child RSS on this contended host (the elapsed time includes compile-admission
+queue waits). The same wrapper around a warmed `make kani-identity` measured
+3.4 s elapsed and 46,812 KiB peak child RSS.
 
 ## Review round 1 (CodeRabbit completeness assessment)
 

@@ -11,6 +11,11 @@
 //! The bridge is the array's borrowed slice: `Array::as_i64_slice` is the public
 //! safe boundary the plan names, and `checked_i64_vector` is the conversion into
 //! the verified representation. Nothing here reads private representation.
+//!
+//! Boundary limit: the facade's `Unary::apply` clones the expression handle and
+//! does not call `identity_i64`, so this test shows value agreement and shared
+//! buffers; it does not attribute the producer's verified contract to the facade
+//! executor. That wider boundary requires owner direction.
 
 use combobulate::{Array, identity};
 use combobulate_identity::{I64Vector, VectorLimit, checked_i64_vector, identity_i64, read_i64};
@@ -56,6 +61,14 @@ fn the_array_route_and_the_certified_view_agree() {
             .expect("the array's buffer is I64")
             .as_ptr(),
         "the certified view borrows the array's buffer rather than copying it (V032)"
+    );
+    assert_eq!(
+        facade_cells.as_ptr(),
+        array
+            .as_i64_slice()
+            .expect("the array's buffer is I64")
+            .as_ptr(),
+        "the collected facade result shares the input buffer rather than copying it"
     );
 }
 
