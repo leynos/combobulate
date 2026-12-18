@@ -2,11 +2,11 @@
 
 /// Cargo fixture that validates supported gate commands and nextest selection.
 ///
-/// The two `fetch` forms are the preparation steps. Their manifests differ, so
+/// The three `fetch` forms are the preparation steps. Their manifests differ, so
 /// the fixture distinguishes them: the root fetch has no `--manifest-path`,
-/// while the gate fetch names the separate workspace it must populate. Any
-/// other `fetch` shape is unexpected, which keeps the preparation contract and
-/// the Make route from drifting apart silently.
+/// while the gate and identity-consumer fetches name the separate workspaces
+/// they must populate. Any other `fetch` shape is unexpected, which keeps the
+/// preparation contract and the Make route from drifting apart silently.
 ///
 /// The two `fmt --check` forms are reported as distinct stages for the same
 /// reason. `tools/gates/cardinality-ui` is its own workspace, so the root
@@ -23,6 +23,9 @@ case "$1" in
     elif [ "$#" -eq 4 ] && [ "$2" = --locked ] && [ "$3" = --manifest-path ] &&
         [ "$4" = tools/gates/cardinality-ui/Cargo.toml ]; then
       stage=prepare-ui-gate-dependencies
+    elif [ "$#" -eq 4 ] && [ "$2" = --locked ] && [ "$3" = --manifest-path ] &&
+        [ "$4" = tools/verifier-fixtures/identity-consumer/Cargo.toml ]; then
+      stage=prepare-identity-consumer-dependencies
     else stage=unexpected-cargo; fi
     ;;
   fmt)

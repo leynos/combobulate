@@ -1,7 +1,8 @@
 # 1.2.5. Export the first collection model and verified dependency for an external identity consumer
 
-Status: APPROVED (2026-12-16; the additive checked constructor and the rank-one
-I64 view were approved as part of plan approval).
+Status: APPROVED (approved 2026-12-16; the additive checked constructor and the
+rank-one I64 view were approved as part of plan approval; implementation is
+complete and closure awaits the final hosted verification).
 
 ## Purpose and big picture
 
@@ -11,9 +12,9 @@ calls as ordinary Rust. Verify the dependency, then the separate consumer.
 Changing just the expected second value must break that proof. This makes an
 incorrect binding or a proof that never reaches a successful read observable.
 
-This change supplies the plan only. The owner must explicitly approve this
-ExecPlan before implementation. Leave [roadmap item 1.2.5](../roadmap.md)
-unchecked until the executable, proof, controls and documentation all pass.
+The ExecPlan was approved on 2026-12-16 and implemented on 2026-12-18.
+[Roadmap item 1.2.5](../roadmap.md) remains unchecked until the closing commit,
+after the final candidate's hosted checks and documentation gates pass.
 
 ## Conformance basis
 
@@ -408,31 +409,35 @@ after any change to a premise, result clause or build profile.
 
 ## Risks
 
-### Budget status (2026-12-17)
+### Budget status (2026-12-18)
 
 Measured by the rule above (cumulative additions plus deletions from the
 recorded implementation base, whole files counted once, ExecPlans excluded):
 
-- **Code: 4,044 lines across 31 files**, against a ceiling of 1,600 across 24.
-  Every file is within the 400-line per-file limit (`export_roadmap.py` at 405
-  lines is pre-existing and untouched). The overrun is real and is recorded
-  rather than absorbed. The producer's contracts and witnesses, the executable
-  and property tests, the BDD binding, the consumer fixture, the Kani subject,
-  the fourteen-step identity pipeline split over seven Python modules, the Kani
-  strictness rules and their tests, and the new ordinary end-to-end Rust test
-  are together more than the draft anticipated. Owner direction on amending the
-  ceiling has been requested and has not been received; under the task
-  instruction to continue to completion, no scope was cut and the evidence was
-  completed. The earlier proposal was to amend the code ceiling to 2,000 lines
-  or move the executable conformance test to a later task; the delivered code
-  also exceeds 2,000, so the amendment asked for is correspondingly larger.
-- **Configuration: 454 lines across 11 files**, within 800 lines but across
-  three more files than the eight-file ceiling (the extra files are the
-  consumer fixture's manifest and lockfile, the Kani subject's manifest and
-  lockfile, and the workflow and nextest configuration). No production
-  dependency was added.
-- **Documentation: 372 lines across 7 files**, within 400 lines and eight
-  files.
+- **Code: 6,651 lines across 52 files**, against a ceiling of 1,600 across 24.
+  Every new code file is within the 400-line per-file limit
+  (`export_roadmap.py` at 405 lines is pre-existing and untouched). The overrun
+  is real and is recorded rather than absorbed. The producer's contracts and
+  witnesses, the executable and property tests, the BDD binding, the consumer
+  fixture and its proof-control corpus (positive and four control logs), the
+  Kani subject, the fourteen-step identity pipeline split over seven Python
+  modules, the Kani strictness rules and their tests, the compile-time contract
+  fixture with its cfg-gated failing binaries, and the new ordinary end-to-end
+  Rust test are together more than the draft anticipated. Owner direction on
+  amending the ceiling has been requested and has not been received; under the
+  task instruction to continue to completion, no scope was cut and the evidence
+  was completed. The earlier proposal was to amend the code ceiling to 2,000
+  lines; the delivered code also exceeds 2,000, so the amendment asked for is
+  correspondingly larger.
+- **Configuration: 419 lines across 12 files**, within the 800-line ceiling but
+  four files over the eight-file limit: the compile-time contract fixture's
+  manifest and lockfile, the identity consumer's manifest and lockfile, the
+  Kani subject's manifest and lockfile, and the changed workflow and nextest
+  configuration join the root manifests, producer manifest and toolchain
+  profile record. No production dependency was added.
+- **Documentation: 636 lines across 8 files**, over the 400-line ceiling at the
+  eight-file limit. The overrun is ADR-0015, the proof and fixture descriptions
+  in the guides and repository layout, and the regenerated validation report.
 
 The pinned verifiers may reject shared storage or a facade dependency. Probe
 the smallest real path first. A narrower certified boundary requires owner
@@ -469,35 +474,38 @@ intact. Never rewrite shared history or clear shared caches.
   passed, 0 failed**.
 - [x] M2 (proof half). The external consumer verifies through the producer's
   exported contracts at **6 verified, 0 errors**, exit 0, and
-  `make verus-identity` reports `4 steps matched, 0 did not`.
+  `make verus-identity` reports `14 steps matched, 0 did not`.
   `make kani-identity` reports `4 harnesses matched, 0 did not`.
 - [x] M1/M2 (ordinary half). `tests/collection_identity_bdd.rs` runs its three
   scenarios with `3 passed; 0 failed`, and `cargo test -p combobulate-identity`
   reports `22 passed; 0 failed`.
+- [x] 2026-12-18. Hosted checks on `5d484f7` passed `design-check`, `Verus`,
+  `Kani`, `polars-lint` and `Gecko Security Review`; `build-test` and
+  `polars-test` failed in `tests/identity_consumer.rs` because the fixture's
+  separate workspace had not fetched its proof-profile registry packages
+  (`indexmap 2.15.0`) for the offline ordinary build. Added a locked fetch for
+  `tools/verifier-fixtures/identity-consumer/Cargo.toml` to
+  `make prepare-dependencies`, updated the Make command contracts and the
+  developer guide, and reran the affected tests and local gates.
 - [ ] M3. Reconcile documentation and evidence before closing the item. The
   users' guide, developers' guide, technical design, repository layout,
-  ADR-0015 and the contents index are written. `make fmt` (0 markdownlint
-  issues), `make spelling`, `make nixie`, `scripts/check_docs.py` and
-  `make check-fmt` pass. `make lint` passes at `614cc19`
-  (`EXIT=0 DURATION=2875s`): both Clippy profiles, rustdoc, both Whitaker
-  profiles, `interrogate`, `yamllint` and `actionlint`. `make test` builds the
-  whole suite (`Finished test profile in 21m 52s`), but nextest's setup scripts
-  run into their fixed 600 s budgets while their nested builds queue in the
-  shared compile-admission pool: `warm-consumer-fixtures` and
-  `warm-cardinality-gate` each time out on a host under this load. The tests
-  themselves carry `terminate-after = 20` (1,200 s); the setup scripts carry
-  `terminate-after = 5` (600 s). Pre-warming both setup steps directly, outside
-  nextest's budget, then re-running `make test`, is the approach in progress:
-  `warm-consumer-fixtures` passed at 135.5 s after its four fixtures were
-  warmed by hand. With both setups pre-warmed, both profiles' suites ran green
-  directly: native-only **1,029 run, 1,029 passed** (`Summary [1717.595s]`) and
-  polars-enabled **1,035 run, 1,035 passed** (`Summary [1512.549s]`, exit 0).
-  The doctests passed under both profiles across six crates each (native-only
-  25 + 10 + 8 + 0 + 7 + 1 and polars-enabled 26 + 10 + 8 + 0 + 7 + 1, 0
-  failed). The harness's own background time limit, not any test, kept
-  interrupting the single `make test` invocation, so its phases were run
-  directly with the setups pre-warmed. All three Rust gates (`check-fmt`,
-  `lint`, `test`) are green at `fc88202`.
+  ADR-0015, the contents index and the evidence corpus descriptions are
+  written. On the repaired implementation candidate, `make check-fmt`,
+  `make markdownlint` (0 issues, with the spelling gate passing), `make nixie`,
+  `make design-check`, `make kani-identity` (`4 harnesses matched, 0 did not`),
+  `make verus-identity` (`14 steps matched, 0 did not`), `make lint` (rustdoc,
+  both Clippy profiles, both Whitaker profiles, `interrogate`, `yamllint`,
+  `actionlint`) and `make test` (both Nextest profiles and doctests) pass.
+  Hosted `design-check`, `build-test`, `polars-test`, `polars-lint`, `Verus`,
+  `Kani` and `Gecko Security Review` remain to be confirmed on this repaired
+  candidate before the closing commit ticks
+  [roadmap item 1.2.5](../roadmap.md), adds `spec/evidence/EV-0003.json` and
+  its binding and task-completion records, and records the final budget
+  numbers. The hosted failure that preceded this repair (`build-test` and
+  `polars-test` could not resolve `indexmap 2.15.0` under `--frozen` because
+  the identity consumer fixture's proof profile is a separate workspace) is
+  fixed by fetching `tools/verifier-fixtures/identity-consumer/Cargo.toml` in
+  `make prepare-dependencies`, with the Make contract stages and tests updated.
 
 ## Surprises & discoveries
 

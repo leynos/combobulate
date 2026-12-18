@@ -210,6 +210,11 @@ TEST_CMD := $(if $(shell $(CARGO) nextest --version 2>/dev/null),nextest run,tes
 # directory. `make prepare-dependencies` fetches it; the preparation and direct
 # routes below share one script that records the built binary and runs it. The
 # root suite reaches the same record through `tests/cardinality_probe_ui.rs`.
+#
+# The identity consumer is also its own workspace. Its proof profile pins `vstd`
+# and its verifier dependencies, and Cargo resolves the whole lockfile even for
+# the ordinary `--frozen` test build, so `make prepare-dependencies` fetches
+# that workspace too before the offline fixture builds start.
 UI_GATE_MANIFEST ?= tools/gates/cardinality-ui/Cargo.toml
 UI_GATE_SCRIPT ?= scripts/cardinality_ui_gate.py
 # The script composes RUSTFLAGS from these flags, so they are passed by value.
@@ -333,6 +338,14 @@ prepare-dependencies: check-build-tools ## Acquire locked dependencies before an
 			"make prepare-dependencies could not acquire $(UI_GATE_MANIFEST)." \
 			"Run it directly to read the full error. That package is its own workspace," \
 			"so the workspace fetch above does not cover it." >&2; \
+		exit 1; \
+	fi
+	@if ! $(BUILD_STANDARD_ENV) $(CARGO) fetch --locked --manifest-path '$(IDENTITY_CONSUMER)/Cargo.toml'; then \
+		printf '\n%s\n\n' \
+			"make prepare-dependencies could not acquire $(IDENTITY_CONSUMER)/Cargo.toml." \
+			"Run it directly to read the full error. That package is its own workspace," \
+			"and its proof profile's locked registry packages must be present for the" \
+			"offline ordinary fixture build, so the root fetch does not cover it." >&2; \
 		exit 1; \
 	fi
 

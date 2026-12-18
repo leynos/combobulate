@@ -35,27 +35,27 @@ fn available_nextest_selects_the_nextest_run_branch() {
             "the first Cargo call must probe Nextest",
         ),
         (
-            5,
+            6,
             vec!["fetch", "--locked"],
             "the test recipe must fetch, success-gated, before its first test run",
         ),
         (
-            6,
+            7,
             vec!["nextest", "run", "--all-targets", "--no-default-features"],
             "a successful Nextest probe must select its run command for the first gate profile",
         ),
         (
-            7,
+            8,
             vec!["test", "--doc", "--workspace", "--no-default-features"],
             "doctests must still follow Nextest",
         ),
         (
-            8,
+            9,
             vec!["nextest", "run", "--all-targets"],
             "the Polars-enabled profile must run in its own Nextest invocation",
         ),
         (
-            9,
+            10,
             vec!["test", "--doc", "--workspace"],
             "the Polars-enabled profile must run in its own doctest invocation",
         ),
@@ -84,13 +84,13 @@ fn unavailable_nextest_fetches_before_the_first_plain_cargo_test() {
     );
     assert_arguments_at(
         &invocations,
-        5,
+        6,
         &["fetch", "--locked"],
         "the test recipe must fetch, success-gated, before its first test run",
     );
     assert_arguments_at(
         &invocations,
-        6,
+        7,
         &["test", "--all-targets", "--no-default-features"],
         "the plain Cargo test branch must run only after that fetch",
     );
@@ -98,15 +98,15 @@ fn unavailable_nextest_fetches_before_the_first_plain_cargo_test() {
 
 /// Checks a failed fetch in the test recipe stops it before any test or Act run.
 ///
-/// Fetches are numbered from 1: the first two belong to preparation and the
-/// third is the test recipe's own, so failing it proves the recipe waits on it.
+/// Fetches are numbered from 1: the first three belong to preparation and the
+/// fourth is the test recipe's own, so failing it proves the recipe waits on it.
 #[test]
 fn failed_test_recipe_fetch_runs_no_test_and_no_act() {
     let harness = MakeHarness::new().expect("create the Make harness");
     let output = harness
         .run_make_test(MakeOptions {
             with_act: true,
-            fail_fetch_invocation: Some(3),
+            fail_fetch_invocation: Some(4),
             ..MakeOptions::default()
         })
         .expect("run Make with the recipe's fetch failing");
@@ -116,17 +116,17 @@ fn failed_test_recipe_fetch_runs_no_test_and_no_act() {
         !output.status.success(),
         "a failed fetch in the test recipe must fail make"
     );
-    // The recipe's own fetch is the sixth recorded call (index 5), and it is the
-    // last: the failure came from it, not from an earlier preflight or gate.
+    // The recipe's own fetch is the seventh recorded call (index 6), and it is
+    // the last: the failure came from it, not from an earlier preflight or gate.
     assert_arguments_at(
         &invocations,
-        5,
+        6,
         &["fetch", "--locked"],
         "the recipe's own fetch must be the call that failed",
     );
     assert_eq!(
         invocations.len(),
-        6,
+        7,
         "nothing may be recorded after the recipe's failed fetch"
     );
     assert!(

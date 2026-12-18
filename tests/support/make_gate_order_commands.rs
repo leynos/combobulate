@@ -34,6 +34,7 @@ pub(super) const ALL_STAGES: &[&str] = &[
     "preflight",
     "prepare-dependencies",
     "prepare-ui-gate-dependencies",
+    "prepare-identity-consumer-dependencies",
     "prepare-ui-gate",
     "preflight",
     "doc",
@@ -46,6 +47,7 @@ pub(super) const ALL_STAGES: &[&str] = &[
     "preflight",
     "prepare-dependencies",
     "prepare-ui-gate-dependencies",
+    "prepare-identity-consumer-dependencies",
     "prepare-ui-gate",
     // The test recipe's own success-gated fetch, which the classifier names as
     // the root fetch it repeats.
@@ -61,7 +63,7 @@ pub(super) const ALL_STAGES: &[&str] = &[
 ///
 /// Kept out of the assertion function so the table stays readable: the
 /// expectations are data, and the function that walks them is three lines.
-const EXPECTED_COMMANDS: [(&str, &str, &[&str]); 18] = [
+const EXPECTED_COMMANDS: [(&str, &str, &[&str]); 19] = [
     (
         "prepare-dependencies",
         "probe-cargo",
@@ -75,6 +77,16 @@ const EXPECTED_COMMANDS: [(&str, &str, &[&str]); 18] = [
             "--locked",
             "--manifest-path",
             "tools/gates/cardinality-ui/Cargo.toml",
+        ],
+    ),
+    (
+        "prepare-identity-consumer-dependencies",
+        "probe-cargo",
+        &[
+            "fetch",
+            "--locked",
+            "--manifest-path",
+            "tools/verifier-fixtures/identity-consumer/Cargo.toml",
         ],
     ),
     ("fmt", "probe-cargo", &["fmt", "--all", "--", "--check"]),

@@ -329,9 +329,13 @@ was measured overrunning 600 s after a change to the formatter invalidated the
 cache; the cold build is what both fixtures pay, and it scales with the compile
 queue.
 
-`make prepare-dependencies` runs `cargo fetch --locked` for the root workspace
-and for the cardinality gate's separate workspace. `make prepare-ui-gate`
-chains onto it and builds the gate's test binary with `--no-run`.
+`make prepare-dependencies` runs `cargo fetch --locked` for the root workspace,
+the cardinality gate's separate workspace, and the identity consumer fixture's
+separate workspace. The fixture's proof profile pins `vstd` and its verifier
+dependencies, and Cargo resolves its whole lockfile even for the ordinary
+`--frozen` test build, so a hosted runner needs those locked packages cached
+before the offline fixture build starts. `make prepare-ui-gate` chains onto it
+and builds the gate's test binary with `--no-run`.
 `tests/cardinality_probe_ui.rs` then reads the recorded executable path and
 runs that binary; it does not search a build directory. `make test-ui` is the
 direct route that prepares and runs the same gate in one command.
@@ -457,8 +461,8 @@ preparation every route depends on.
 
 ### Cold-cache diagnostics
 
-A failure here is reported where it happened, not inside a test. Both fetch
-steps print the manifest that failed and name the likely causes: a cold cache,
+A failure here is reported where it happened, not inside a test. Each fetch
+step prints the manifest that failed and names the likely causes: a cold cache,
 an unreachable registry, or a lockfile that needs regenerating. `--locked` is
 deliberate, so a stale lockfile fails at preparation rather than silently
 resolving new versions.
