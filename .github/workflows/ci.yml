@@ -188,6 +188,12 @@ jobs:
           # The publisher in coverage-main.yml owns the coverage artefact and
           # the ratchet baseline; this lane only compares against it.
           publish-artefact: 'false'
+          # The action's own cargo cache restores ~/.cargo/registry after
+          # `make lint` has fetched every locked workspace, so a restore-key
+          # hit from an older lockfile can replace the sparse index and break
+          # the offline fixture builds. `setup-rust` already owns the job's
+          # cargo cache and lint prepares the dependencies.
+          cache-provider: 'external'
           # DL-03/DL-18: coverage measures the native-only profile, which is
           # also the profile this job lints and tests. Naming it explicitly
           # keeps this measurement equal to the baseline coverage-main.yml

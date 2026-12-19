@@ -196,13 +196,16 @@ runs for usage errors, an already-failing test baseline, or internal errors.
 `coverage-main.yml` measures coverage on pushes to `main` and on dispatch from
 `main`, and is the only CodeScene caller; `ci.yml` measures pull requests for
 their own ratchet, at the same `generate-coverage` revision with
-`publish-artefact: 'false'`, and names no CodeScene token, host or command. The
-publisher job declares the `codescene` environment. Before provisioning a
-`CS_ACCESS_TOKEN`, configure that environment to admit `main` alone and store
-the token as its environment secret. The scaffold does not create remote
-environment protection or provision a CodeScene project. Without a token, the
-upload step skips; coverage measurement and publication still run. A
-`Check CodeScene token availability` step (id `codescene_token`) runs exactly
+`publish-artefact: 'false'`, and names no CodeScene token, host or command.
+Both lanes pass `cache-provider: 'external'` so the action does not restore a
+stale Cargo registry archive after the job's preparation targets have fetched
+the locked packages. The publisher job declares the `codescene` environment.
+Before provisioning a `CS_ACCESS_TOKEN`, configure that environment to admit
+`main` alone and store the token as its environment secret. The scaffold does
+not create remote environment protection or provision a CodeScene project.
+Without a token, the upload step skips; coverage measurement and publication
+still run. A `Check CodeScene token availability` step (id `codescene_token`)
+runs exactly
 `echo "available=${{ secrets.CS_ACCESS_TOKEN != '' }}" >> "$GITHUB_OUTPUT"`,
 with no `if:` and no `env`. The upload runs only when that output is `true` and
 `github.ref` is `refs/heads/main`, takes the token as its `access-token` input
@@ -440,11 +443,23 @@ the redirecting variables so the recorded path and the run cannot disagree.
 `prepare-dependencies` and `prepare-ui-gate` also hang off `make lint`, not only
 `make test`. The hosted lane runs `make lint` and then the coverage action,
 which runs `cargo llvm-cov nextest` itself; it never runs `make test`. Without
-the fetch a hosted runner reaches the offline `cargo tree` boundary checks with
-whatever the action's own install steps happened to cache, and without the gate
-build the root `cardinality_probe_ui` test finds no prebuilt binary.
-`make coverage` depends on `prepare-ui-gate` for the same reason: the coverage
-run executes the ordinary suite, including that root test.
+the fetch a hosted runner reaches the offline `cargo tree` boundary checks and
+the offline fixture builds without the locked registry packages for the
+separate workspaces, and without the gate build the root `cardinality_probe_ui`
+test finds no prebuilt binary. `make coverage` depends on `prepare-ui-gate` for
+the same reason: the coverage run executes the ordinary suite, including that
+root test.
+
+Both hosted coverage steps pass `cache-provider: 'external'` to the action.
+With its default `github` provider the action restores a `Linux-llvmcov-` Cargo
+cache keyed on `**/Cargo.lock`; after a lockfile change the primary key misses
+and the prefix restore-key can extract an older `~/.cargo/registry` over the
+sparse index that `make prepare-dependencies` has just refreshed. The offline
+`--frozen` fixture build then cannot resolve its locked package: the measured
+failure named `indexmap 2.15.0` against a restored index that offered only
+`2.14.2`. The job's `setup-rust` cache owns Cargo state and is restored before
+the preparation fetches, so the coverage action leaves its own Cargo cache off.
+Its ratchet-baseline cache is separate and still restores.
 
 Anything the suite needs prepared must therefore hang off `lint`, or off a
 target the hosted lane runs before it. A prerequisite on `test` alone is

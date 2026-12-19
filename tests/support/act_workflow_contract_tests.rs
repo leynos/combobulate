@@ -44,6 +44,10 @@ fn workflow_mutations_break_the_contract() {
             CI_WORKFLOW.replace("if: env.ACT != 'true'", "if: env.ACT == 'true'"),
         ),
         (
+            "coverage cargo cache restored",
+            CI_WORKFLOW.replace("cache-provider: 'external'", "cache-provider: 'github'"),
+        ),
+        (
             "changed Whitaker action",
             super::super::action_ref::repoint_action(
                 CI_WORKFLOW,
