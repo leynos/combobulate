@@ -160,6 +160,59 @@ const VERDICT_SOURCES: [&str; 8] = [
     "scripts/kernel_record.py",
 ];
 
+/// The scripts that decide the identity proof's verdict and its controls.
+///
+/// The identity job runs the producer, the external consumer and every
+/// mutation, rebuild and ordinary-profile control through these modules. A PR
+/// changing only one of them must still start the formal workflow, because a
+/// changed refusal or control rule moves the job's verdict. The list is stated
+/// here as well as in the workflow filter so a new module cannot be added to
+/// one without the other.
+const IDENTITY_SOURCES: [&str; 10] = [
+    "scripts/verus_identity.py",
+    "scripts/verus_identity_controls.py",
+    "scripts/verus_identity_artefacts.py",
+    "scripts/verus_identity_mutations.py",
+    "scripts/verus_identity_ordinary.py",
+    "scripts/verus_identity_rebuild.py",
+    "scripts/verus_identity_scratch.py",
+    "scripts/check_kani_identity.py",
+    "scripts/tests/test_verus_identity.py",
+    "scripts/tests/test_kani_control_strictness.py",
+];
+
+/// The sources a route requires and what a change to one of them moves.
+struct ExpectedSources<'a> {
+    /// Repository-relative paths that must trigger the formal workflow.
+    sources: &'a [&'a str],
+    /// The verdict a change to one of those sources would move.
+    consequence: &'a str,
+}
+
+/// Requires every listed source path to appear in the formal workflow trigger filter.
+fn requires_listed_sources(expected: &ExpectedSources<'_>) -> Result<(), String> {
+    let workflow: Value =
+        serde_yaml::from_str(FORMAL).map_err(|error| format!("formal.yml must parse: {error}"))?;
+    let paths = at(&workflow, &["on", "pull_request", "paths"])
+        .and_then(Value::as_sequence)
+        .ok_or_else(|| "the workflow must filter pull requests by path".to_owned())?;
+    let listed: Vec<&str> = paths.iter().filter_map(Value::as_str).collect();
+    let missing: Vec<&str> = expected
+        .sources
+        .iter()
+        .copied()
+        .filter(|source| !listed.contains(source))
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "a change to {missing:?} {}, so the formal workflow must list each of them under \
+         `on.pull_request.paths`",
+        expected.consequence
+    ))
+}
+
 /// Requires every verdict-deciding script to start the formal workflow.
 ///
 /// The filter is a list of literals, so a new sibling module is invisible to it
@@ -170,24 +223,19 @@ const VERDICT_SOURCES: [&str; 8] = [
 /// the two cannot drift apart silently.
 #[test]
 fn every_verdict_source_triggers_the_formal_workflow() -> Result<(), String> {
-    let workflow: Value =
-        serde_yaml::from_str(FORMAL).map_err(|error| format!("formal.yml must parse: {error}"))?;
-    let paths = at(&workflow, &["on", "pull_request", "paths"])
-        .and_then(Value::as_sequence)
-        .ok_or_else(|| "the workflow must filter pull requests by path".to_owned())?;
-    let listed: Vec<&str> = paths.iter().filter_map(Value::as_str).collect();
-    let missing: Vec<&str> = VERDICT_SOURCES
-        .iter()
-        .copied()
-        .filter(|source| !listed.contains(source))
-        .collect();
-    if !missing.is_empty() {
-        return Err(format!(
-            "a change to {missing:?} moves a kernel verdict, so the formal workflow must list \
-             each of them under `on.pull_request.paths`"
-        ));
-    }
-    Ok(())
+    requires_listed_sources(&ExpectedSources {
+        sources: &VERDICT_SOURCES,
+        consequence: "moves a kernel verdict",
+    })
+}
+
+/// Requires every identity script to start the formal workflow.
+#[test]
+fn every_identity_source_triggers_the_formal_workflow() -> Result<(), String> {
+    requires_listed_sources(&ExpectedSources {
+        sources: &IDENTITY_SOURCES,
+        consequence: "moves an identity proof verdict",
+    })
 }
 
 /// Requires the kernel log to be uploaded even when the proof fails.

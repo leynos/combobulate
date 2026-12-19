@@ -285,6 +285,7 @@ fn valid_coverage_route(ci: &Value) -> bool {
         text(item, &["if"]) == Some("env.ACT != 'true'")
             && text(item, &["env", "CARGO_PROFILE_DEV_CODEGEN_BACKEND"]) == Some("llvm")
             && text(item, &["with", "publish-artefact"]) == Some("false")
+            && text(item, &["with", "cache-provider"]) == Some("external")
             && text(item, &["with", "with-default-features"]) == Some("false")
             && text(item, &["with", "features"]) == Some("")
     })

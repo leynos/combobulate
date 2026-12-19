@@ -196,13 +196,16 @@ runs for usage errors, an already-failing test baseline, or internal errors.
 `coverage-main.yml` measures coverage on pushes to `main` and on dispatch from
 `main`, and is the only CodeScene caller; `ci.yml` measures pull requests for
 their own ratchet, at the same `generate-coverage` revision with
-`publish-artefact: 'false'`, and names no CodeScene token, host or command. The
-publisher job declares the `codescene` environment. Before provisioning a
-`CS_ACCESS_TOKEN`, configure that environment to admit `main` alone and store
-the token as its environment secret. The scaffold does not create remote
-environment protection or provision a CodeScene project. Without a token, the
-upload step skips; coverage measurement and publication still run. A
-`Check CodeScene token availability` step (id `codescene_token`) runs exactly
+`publish-artefact: 'false'`, and names no CodeScene token, host or command.
+Both lanes pass `cache-provider: 'external'` so the action does not restore a
+stale Cargo registry archive after the job's preparation targets have fetched
+the locked packages. The publisher job declares the `codescene` environment.
+Before provisioning a `CS_ACCESS_TOKEN`, configure that environment to admit
+`main` alone and store the token as its environment secret. The scaffold does
+not create remote environment protection or provision a CodeScene project.
+Without a token, the upload step skips; coverage measurement and publication
+still run. A `Check CodeScene token availability` step (id `codescene_token`)
+runs exactly
 `echo "available=${{ secrets.CS_ACCESS_TOKEN != '' }}" >> "$GITHUB_OUTPUT"`,
 with no `if:` and no `env`. The upload runs only when that output is `true` and
 `github.ref` is `refs/heads/main`, takes the token as its `access-token` input
@@ -300,34 +303,42 @@ rather than the incident's shape. `tests/native_consumer_e2e.rs` builds
 `tools/fixtures/native-consumer/`, `tests/non_exhaustive_contract.rs` builds
 `tools/fixtures/non-exhaustive-contract/`, and `tests/reference_oracle_ui.rs`
 builds `tools/fixtures/reference-verdict-ui/`; each is a separate workspace
-whose only dependency is the facade or the reference crate by path, and the
-consumer fixtures take the facade with default features off. What that excludes
-is the root suite's dev-dependency graph: nothing either fixture compiles is a
-dev-dependency of this suite, which is the graph the incident compiled. The
-facade and the kernel still build through the facade's normal dependencies, and
-that cold build is a real part of both fixtures' cost — it is what the
-`non_exhaustive_contract` measurement below records. That separation is the
-point: the tests exist to prove the facade works for a consumer outside the
-workspace, which cannot be shown by anything already inside it. All three run
-their nested Cargo with `--locked` and a target directory under
-`CARGO_TARGET_TMPDIR`, so none resolves a new lockfile or writes into the
-repository, and a later build in the same run reuses the first's output.
-`native_consumer_e2e` carries the twenty-period override: its four-second warm
-measurement on an idle host describes the case where the fixture's target
-directory already holds the facade and kernel, and its first build compiles
-them cold. Measured at 7 m 30 s locally while the shared compile queue held
-about 376 waiting builds, and it timed out at the default 300 s in the suite
-when a change to the facade invalidated the cache. `non_exhaustive_contract`
-carries the same override for the same reason, and its first build measured the
-same order of cost: 4 m 07 s at about 230 waiting builds, 7 m 32 s at about
-376, and 76 s for the whole binary on an idle host when it stated three
-contracts. It carried ten periods until the covered half was measured
-overrunning 600 s after a change to the formatter invalidated the cache; the
-cold build is what both fixtures pay, and it scales with the compile queue.
+whose only dependencies are the facade, the identity producer or the reference
+crate by path, and the consumer fixtures take their dependencies with default
+features off. The non-exhaustive contract fixture states the identity
+producer's compile-time contracts beside the facade's: its `VectorLimit` match,
+private cell read and struct-literal construction must fail downstream, while
+its public API still builds. What that excludes is the root suite's
+dev-dependency graph: nothing either fixture compiles is a dev-dependency of
+this suite, which is the graph the incident compiled. The facade and the kernel
+still build through the facade's normal dependencies, and that cold build is a
+real part of both fixtures' cost — it is what the `non_exhaustive_contract`
+measurement below records. That separation is the point: the tests exist to
+prove the facade works for a consumer outside the workspace, which cannot be
+shown by anything already inside it. All three run their nested Cargo with
+`--locked` and a target directory under `CARGO_TARGET_TMPDIR`, so none resolves
+a new lockfile or writes into the repository, and a later build in the same run
+reuses the first's output. `native_consumer_e2e` carries the twenty-period
+override: its four-second warm measurement on an idle host describes the case
+where the fixture's target directory already holds the facade and kernel, and
+its first build compiles them cold. Measured at 7 m 30 s locally while the
+shared compile queue held about 376 waiting builds, and it timed out at the
+default 300 s in the suite when a change to the facade invalidated the cache.
+`non_exhaustive_contract` carries the same override for the same reason, and
+its first build measured the same order of cost: 4 m 07 s at about 230 waiting
+builds, 7 m 32 s at about 376, and 76 s for the whole binary on an idle host
+when it stated three contracts. It carried ten periods until the covered half
+was measured overrunning 600 s after a change to the formatter invalidated the
+cache; the cold build is what both fixtures pay, and it scales with the compile
+queue.
 
-`make prepare-dependencies` runs `cargo fetch --locked` for the root workspace
-and for the cardinality gate's separate workspace. `make prepare-ui-gate`
-chains onto it and builds the gate's test binary with `--no-run`.
+`make prepare-dependencies` runs `cargo fetch --locked` for the root workspace,
+the cardinality gate's separate workspace, and the identity consumer fixture's
+separate workspace. The fixture's proof profile pins `vstd` and its verifier
+dependencies, and Cargo resolves its whole lockfile even for the ordinary
+`--frozen` test build, so a hosted runner needs those locked packages cached
+before the offline fixture build starts. `make prepare-ui-gate` chains onto it
+and builds the gate's test binary with `--no-run`.
 `tests/cardinality_probe_ui.rs` then reads the recorded executable path and
 runs that binary; it does not search a build directory. `make test-ui` is the
 direct route that prepares and runs the same gate in one command.
@@ -355,25 +366,26 @@ sibling prerequisite of `prepare-dependencies`.
 
 ### Nextest warms the nested builds first
 
-Five tests still start a nested build by design: the three consumer fixtures
-(`polars_surface_ui`, `native_consumer_e2e` and `non_exhaustive_contract`), the
-reference crate's compile-fail fixture (`reference_oracle_ui`), and the
-cardinality gate's `trybuild` cases (run by `cardinality_probe_ui`). The first
-four are warmed by `warm-consumer-fixtures`, which builds
-`tools/fixtures/reference-verdict-ui/` alongside the other three fixtures. On a
-cold `target` directory, or on a host whose compile pool is queueing, that
-first build used to spend a test's whole allowance and end it with a timeout
-instead of an assertion. `.config/nextest.toml` therefore selects a setup
-script for each family, which `scripts/nextest_warm.py` runs once before the
-family's tests, under an allowance of its own. The script repeats what the
-tests do (the same scrubbed environment, the same target directory under
-`<target>/tmp`, the recorded gate binary run from the gate's directory), so the
-timed body finds the build done. It judges nothing; every assertion stays in
-the tests, and a fixture or gate that fails is reported by its own test. A
-third script, `warm-workspace-reads`, resolves the workspace once for the
-read-only `cargo tree` and `cargo metadata` tests (`workspace_profiles`,
-`workspace_boundaries`, `workspace_reference_boundary` and
-`build_toolchain_contract`).
+Six tests still start a nested build by design: the four consumer fixtures
+(`polars_surface_ui`, `native_consumer_e2e`, `identity_consumer` and
+`non_exhaustive_contract`), the reference crate's compile-fail fixture
+(`reference_oracle_ui`), and the cardinality gate's `trybuild` cases (run by
+`cardinality_probe_ui`). The first five are warmed by `warm-consumer-fixtures`,
+which builds `tools/fixtures/reference-verdict-ui/` and
+`tools/verifier-fixtures/identity-consumer/` alongside the other three
+fixtures. On a cold `target` directory, or on a host whose compile pool is
+queueing, that first build used to spend a test's whole allowance and end it
+with a timeout instead of an assertion. `.config/nextest.toml` therefore
+selects a setup script for each family, which `scripts/nextest_warm.py` runs
+once before the family's tests, under an allowance of its own. The script
+repeats what the tests do (the same scrubbed environment, the same target
+directory under `<target>/tmp`, the recorded gate binary run from the gate's
+directory), so the timed body finds the build done. It judges nothing; every
+assertion stays in the tests, and a fixture or gate that fails is reported by
+its own test. A third script, `warm-workspace-reads`, resolves the workspace
+once for the read-only `cargo tree` and `cargo metadata` tests
+(`workspace_profiles`, `workspace_boundaries`, `workspace_reference_boundary`
+and `build_toolchain_contract`).
 
 A setup script is given none of the build's arguments, so the fixture warm-up
 finds the test build's target directory from the environment: the directory
@@ -431,11 +443,23 @@ the redirecting variables so the recorded path and the run cannot disagree.
 `prepare-dependencies` and `prepare-ui-gate` also hang off `make lint`, not only
 `make test`. The hosted lane runs `make lint` and then the coverage action,
 which runs `cargo llvm-cov nextest` itself; it never runs `make test`. Without
-the fetch a hosted runner reaches the offline `cargo tree` boundary checks with
-whatever the action's own install steps happened to cache, and without the gate
-build the root `cardinality_probe_ui` test finds no prebuilt binary.
-`make coverage` depends on `prepare-ui-gate` for the same reason: the coverage
-run executes the ordinary suite, including that root test.
+the fetch a hosted runner reaches the offline `cargo tree` boundary checks and
+the offline fixture builds without the locked registry packages for the
+separate workspaces, and without the gate build the root `cardinality_probe_ui`
+test finds no prebuilt binary. `make coverage` depends on `prepare-ui-gate` for
+the same reason: the coverage run executes the ordinary suite, including that
+root test.
+
+Both hosted coverage steps pass `cache-provider: 'external'` to the action.
+With its default `github` provider the action restores a `Linux-llvmcov-` Cargo
+cache keyed on `**/Cargo.lock`; after a lockfile change the primary key misses
+and the prefix restore-key can extract an older `~/.cargo/registry` over the
+sparse index that `make prepare-dependencies` has just refreshed. The offline
+`--frozen` fixture build then cannot resolve its locked package: the measured
+failure named `indexmap 2.15.0` against a restored index that offered only
+`2.14.2`. The job's `setup-rust` cache owns Cargo state and is restored before
+the preparation fetches, so the coverage action leaves its own Cargo cache off.
+Its ratchet-baseline cache is separate and still restores.
 
 Anything the suite needs prepared must therefore hang off `lint`, or off a
 target the hosted lane runs before it. A prerequisite on `test` alone is
@@ -452,8 +476,8 @@ preparation every route depends on.
 
 ### Cold-cache diagnostics
 
-A failure here is reported where it happened, not inside a test. Both fetch
-steps print the manifest that failed and name the likely causes: a cold cache,
+A failure here is reported where it happened, not inside a test. Each fetch
+step prints the manifest that failed and names the likely causes: a cold cache,
 an unreachable registry, or a lockfile that needs regenerating. `--locked` is
 deliberate, so a stale lockfile fails at preparation rather than silently
 resolving new versions.
@@ -1567,20 +1591,25 @@ the kernel's own proofs are `make verus-kernel` and the proof subject in
 `tools/verifier-fixtures/kani-kernel`, which `make kani` runs. What runs, and
 where:
 
-| Proof                                                          | Target              | What it must show                                                   |
-| -------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------- |
-| `tools/calibration/cardinality-probe` (2 Kani harnesses)       | `make kani`         | Both verify                                                         |
-| `tools/verifier-fixtures/kani-native-workspace` (1 harness)    | `make kani`         | The facade's target-facts harness verifies, cover satisfied         |
-| `tools/verifier-fixtures/kani-corpus` (9 mixed Kani harnesses) | `make kani-corpus`  | Each run decides as `kani_logs/expected.json` records               |
-| `tools/verifier-fixtures/kani-kernel` (5 harnesses)            | `make kani`         | Structural, boundary and add cross-check harnesses verify           |
-| `tools/verifier-fixtures/kani-mutation` (1 control harness)    | `make kani`         | The derived zero-scan deletion fails the shipped triple within 60 s |
-| `tools/calibration/cardinality-probe/verus/cardinality.rs`     | `make verus`        | 8 functions verified, 0 errors                                      |
-| `tools/verifier-fixtures/verus-wiring-probe` (4 Verus wirings) | `make verus`        | Macro, attributes and single-root qualify; companion is refused     |
-| `crates/combobulate-kernel/verus/elementwise_add.rs`           | `make verus-kernel` | 20 verified, 0 errors; five mutants and `wrap` rejected             |
-| `crates/combobulate-kernel/verus/cardinality.rs`               | `make verus-kernel` | 30 verified, 0 errors; ten mutants and `wrap` rejected              |
+| Proof                                                          | Target                         | What it must show                                                    |
+| -------------------------------------------------------------- | ------------------------------ | -------------------------------------------------------------------- |
+| `tools/calibration/cardinality-probe` (2 Kani harnesses)       | `make kani`                    | Both verify                                                          |
+| `tools/verifier-fixtures/kani-native-workspace` (1 harness)    | `make kani`                    | The facade's target-facts harness verifies, cover satisfied          |
+| `tools/verifier-fixtures/kani-corpus` (9 mixed Kani harnesses) | `make kani-corpus`             | Each run decides as `kani_logs/expected.json` records                |
+| `tools/verifier-fixtures/kani-kernel` (5 harnesses)            | `make kani`                    | Structural, boundary and add cross-check harnesses verify            |
+| `tools/verifier-fixtures/kani-mutation` (1 control harness)    | `make kani`                    | The derived zero-scan deletion fails the shipped triple within 60 s  |
+| `tools/calibration/cardinality-probe/verus/cardinality.rs`     | `make verus`                   | 8 functions verified, 0 errors                                       |
+| `tools/verifier-fixtures/verus-wiring-probe` (4 Verus wirings) | `make verus`                   | Macro, attributes and single-root qualify; companion is refused      |
+| `crates/combobulate-kernel/verus/elementwise_add.rs`           | `make verus-kernel`            | 20 verified, 0 errors; five mutants and `wrap` rejected              |
+| `crates/combobulate-kernel/verus/cardinality.rs`               | `make verus-kernel`            | 30 verified, 0 errors; ten mutants and `wrap` rejected               |
+| `crates/combobulate-identity` (`--features verus`)             | `make verus-identity-producer` | 12 verified, 0 errors; construction, observation and V032            |
+| `tools/verifier-fixtures/identity-consumer/src/main.rs`        | `make verus-identity`          | Fourteen steps: positive, artefacts, ordinary, mutations and rebuild |
+| `tools/verifier-fixtures/kani-identity` (4 harnesses)          | `make kani-identity`           | Three claims verify with covers; the seeded control is rejected      |
 
 `.github/workflows/formal.yml` runs all of them on a pull request that touches
-them and weekly. The ordinary commit gates do not install or execute a
+them and weekly: the Kani job runs `make kani`, then `make kani-identity`, then
+`make kani-corpus`, and the Verus job runs `make verus`, `make verus-identity`
+and `make verus-kernel`. The ordinary commit gates do not install or execute a
 verifier. Install locally with `make install-kani` and `make install-verus`; CI
 installs through the shared `install-prover-tools` action and nothing else.
 
@@ -1847,6 +1876,74 @@ failed. The target is not part of `make test`, `make lint` or `make all`,
 because it needs an installed Verus release that most checkouts do not have. It
 is the Make target that verifies product code; `make kani` runs the cardinality
 probe's, the native-workspace fixture's and the kernel subject's harnesses.
+
+### The identity proof subject
+
+`crates/combobulate-identity` is a verified cargo package rather than a proof
+root included by `#[path]`. It sets `[package.metadata.verus] verify = true`
+and gates its `vstd` dependency and specification material behind a `verus`
+feature, so an ordinary build compiles plain Rust and `cargo-verus` with
+`--features verus` compiles the same bodies with their contracts. The split
+between the two is the attribute on a function, never a second body.
+
+Three targets cover it, and none is part of `make test`:
+
+- `make verus-identity-producer` proves the producer alone, and must report
+  exactly `12 verified, 0 errors`. It builds into `target/verus-identity`, a
+  dedicated directory that keeps a proof run from queueing behind an editor's
+  `cargo check`.
+- `make verus-identity` runs `scripts/verus_identity.py`, which runs fourteen
+  steps in order and reports `14 steps matched, 0 did not`: the positive proof;
+  an artefact manifest; the ordinary verifier-free consumer check; a negative
+  control that changes one expected value in a scratch copy; the restored
+  positive; a changed-producer control that weakens `identity_i64`'s contract
+  and requires both producer witness lines; an identity-preservation control
+  whose empty body fails the postcondition; a wrong-cells control that makes
+  `read_i64` return the first cell; a route-reversal control on the ordinary
+  consumer; a swapped-metadata control that pairs fresh positive `.rmeta` with
+  a changed producer's `.vir`; a missing-metadata refusal; a missing-library
+  clean rebuild; a failed-rebuild control with old outputs present; and a final
+  positive. Each step keeps its raw log under the run's output directory. The
+  artefact step writes `identity-artefacts.json` binding the producer's
+  `.rmeta` library and `.vir` verification metadata, the consumer's actual
+  `--extern` imports, producer and consumer source digests, lockfile digest,
+  revision, target, tool versions and flags, and publishes it only after every
+  binding check passes. The summary line alone is not the evidence. A cached
+  producer prints no `verification results` line, so the script touches the
+  producer's source before every run that must show both crates. Mutation
+  controls work on disposable copies under `target/`, never the tracked files.
+  The ordinary check writes `identity-ordinary.json` after a clean graph and
+  binary run, and strips host queue notices before recording.
+- `make kani-identity` runs `scripts/check_kani_identity.py`, which decides each
+  harness in `tools/verifier-fixtures/kani-identity` from its log against that
+  subject's `harness-manifest.json`. The manifest is narrowed by the
+  *requested* harness name, not the reported one, so a log from a stale build
+  is a structural error. The three claims must verify with every declared cover
+  `satisfied`, not merely reach a `verified` outcome; the concrete
+  wrong-second-value control must exit non-zero and be rejected exactly at its
+  seeded `assertion.1`, with no second failing check, unwinding report, timeout
+  or unsupported construct.
+
+The consumer `tools/verifier-fixtures/identity-consumer` depends on the
+producer by path and calls only public names. It may not restate a producer
+postcondition as its own `ensures` clause — Verus reports "cannot call function
+with mode exec" — so its obligations are calls followed by assertions. The
+producer's certified operations are free functions for the same reason: a
+consumer's proof cannot rely on an inherent method declared outside a `verus!`
+block, so `read_i64` and `identity_i64` carry the contracts and
+`I64Vector::get` stays the ordinary-Rust convenience. ADR-0015 records the
+decision.
+
+The committed evidence corpus under
+`tools/verifier-fixtures/identity-consumer/verus/` holds the closure record's
+positive log, four control logs and result manifest. `controls.rs` seeds one
+wrong body per contract clause — identity preservation, the in-range read, the
+admission equivalence and the consumer's concrete second-cell claim — and each
+control is verified alone with `--verify-root --verify-function=<name>` so the
+log parser binds its diagnostic to that function's own source span. The closure
+record in `spec/evidence/` binds this manifest through the registered Verus
+adapter; regenerate the logs from the pinned tools and update the digests if
+either producer or consumer source changes.
 
 ## YAML lint
 

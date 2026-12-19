@@ -193,6 +193,74 @@ vectors, and `cardinality` is a query on the shape you pass rather than a
 method on an array. Task 2.1.1 supplies the array-level `size` operation the
 [language reference](language-reference.md) catalogues as V034.
 
+### The certified rank-one I64 view
+
+`combobulate-identity` exports the first collection model a downstream crate
+can prove through. `I64Vector` is an immutable, borrowed view over typed I64
+cells; `checked_i64_vector` admits it when its length fits an inclusive limit,
+and `identity_i64` is catalogue operation V032 over that view. The crate is
+`#![no_std]`, owns no buffer and copies no cell: a view borrows the caller's
+slice for its whole life.
+
+```rust
+use combobulate_identity::{I64Vector, VectorLimit, checked_i64_vector, identity_i64};
+
+let cells = [7_i64, -3, 7, 0];
+let view = checked_i64_vector(&cells, 4).expect("four cells fit a limit of four");
+let kept = identity_i64(view);
+assert_eq!(kept.len(), 4, "the view reports one cell per element");
+assert_eq!(kept.get(1), Some(-3), "the cells keep their order");
+assert_eq!(
+    checked_i64_vector(&cells, 3).err(),
+    Some(VectorLimit::ExceedsLimit),
+    "one below the cell count refuses instead of truncating"
+);
+```
+
+Admission is exactly `len <= limit`: an empty view is admitted at a zero limit,
+a singleton is admitted at one, and a longer view is refused with
+[`VectorLimit::ExceedsLimit`] before any handle is published. The limit is the
+rank-one form of the [shape cardinality](#shape-cardinality) rule — a
+one-extent shape is its own product — and a test checks the two rules agree on
+every generated length.
+
+A refused request publishes nothing: the caller receives the failure, not a
+truncated view. Nothing in this view claims to be a general array: it does not
+flatten a matrix, treat a scalar as a singleton, or convert between dtypes.
+
+### Proving through the exported contract
+
+The crate's executable bodies and their Verus specifications are one source.
+The specifications are gated behind `cfg(verus_keep_ghost)`, so an ordinary
+build compiles plain Rust and needs no verifier, while the `verus` feature
+compiles the same bodies with their contracts. A consumer that depends on the
+crate with that feature can prove, in its own crate and using only the exported
+names:
+
+- `checked_i64_vector(values, limit)` succeeds exactly when the cell count fits
+  the limit, and its view then holds the caller's cells;
+- a refusal is `VectorLimit::ExceedsLimit`, so a caller can match on it;
+- `identity_i64(view)` preserves every cell, at every index, in order.
+
+`read_i64(view, index)` is the certified read; the inherent `I64Vector::get` is
+the ordinary-Rust equivalent. A consumer's proof calls the free functions,
+because Verus does not verify an inherent method declared outside its own
+block, so only a free function's contract travels into another crate.
+
+Ordinary Rust callers need no verifier installed. Verifying the producer and a
+separate consumer is a maintainer task: `make verus-identity-producer` proves
+the producer alone, and `make verus-identity` runs fourteen steps and refuses
+the PR unless each yields its intended outcome: the positive proof; an artefact
+manifest binding the producer library, verification metadata, consumer imports,
+source and lock digests, revision, target and tool versions; the ordinary
+verifier-free consumer check; a negative control that changes one expected
+value; the restored positive; changed-producer, identity-preservation and
+wrong-cells controls; a route-reversal control; a swapped-metadata control; a
+missing-metadata refusal; a missing-library clean rebuild; a failed rebuild
+with old outputs present; and a final positive. See the
+[developers' guide](developers-guide.md#the-identity-proof-subject) for what
+each step establishes and how to read its logs.
+
 ### Copying and sharing
 
 `Array::from_i64` moves your vector into the array's shared buffer, so building

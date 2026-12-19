@@ -258,8 +258,9 @@ project:
     `cargo fmt`, `mdtablefix --in-place` with the same selection and rules, and
     then `markdownlint-cli2 --fix "**/*.md"`.
   - `make lint` first runs `prepare-dependencies`, which executes
-    `cargo fetch --locked` for the root workspace and for the cardinality gate
-    manifest, and then `prepare-ui-gate`, which builds that gate's test binary.
+    `cargo fetch --locked` for the root workspace, the cardinality gate
+    manifest and the identity consumer fixture manifest, and then
+    `prepare-ui-gate`, which builds that gate's test binary.
     It then runs `lint-clippy`, `lint-whitaker`, and `lint-python` through
     recursive Make calls in that order, so `make -j lint` cannot overlap their
     Cargo work. Their effective commands are:

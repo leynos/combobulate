@@ -244,6 +244,12 @@ pub(crate) const ACTIONS: &[ActionContract] = &[
             ("format", "lcov"),
             ("with-ratchet", "true"),
             ("publish-artefact", "false"),
+            // The action's cargo cache restores ~/.cargo/registry after
+            // `make lint` has fetched every locked workspace. A restore-key
+            // hit from an older lockfile can replace the sparse index and
+            // break the offline fixture builds, so the job's `setup-rust`
+            // cache owns cargo state instead.
+            ("cache-provider", "external"),
             // DL-03/DL-18: measured coverage is the native-only profile, so
             // both the pull-request lane and the `main` baseline name it.
             ("with-default-features", "false"),

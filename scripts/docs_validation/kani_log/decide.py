@@ -74,6 +74,7 @@ class _Observed:
     failure_messages: tuple[str, ...] = field(default_factory=tuple)
     timed_out: bool = False
     panics_as_expected: bool = False
+    unwinding_reported: bool = False
 
     @property
     def failures(self) -> tuple[PropertyResult, ...]:
@@ -208,6 +209,7 @@ def _observations(log: KaniLog, manifest: Manifest) -> dict[str, _Observed]:
             failure_messages=tuple(item.message for item in block.failures),
             timed_out=block.timed_out,
             panics_as_expected=block.panics_as_expected,
+            unwinding_reported=block.unwinding_reported,
         )
     return observed
 
@@ -246,24 +248,58 @@ def _control_statuses(manifest: Manifest, observed: dict[str, _Observed]) -> tup
     return tuple(statuses)
 
 
+def _failure_matches(failure: PropertyResult, expected: str) -> bool:
+    """Report whether ``failure`` names ``expected`` by identifier, property or kind."""
+    return expected in (failure.identifier, failure.property, failure.kind)
+
+
+def _is_unsupported_failure(failure: PropertyResult) -> bool:
+    """Report whether a failed check names an unsupported construct."""
+    return failure.kind == UNSUPPORTED_KIND or UNSUPPORTED_MARKER in failure.description.lower()
+
+
+def _sole_failure(seen: _Observed) -> PropertyResult | None:
+    """Return the control's only failed check across owned and foreign checks."""
+    failures = tuple(
+        item
+        for item in (*seen.properties, *seen.unattributed)
+        if item.status == 'FAILURE'
+    )
+    return failures[0] if len(failures) == 1 else None
+
+
+def _is_isolated_failure(control: Harness, seen: _Observed, failure: PropertyResult) -> bool:
+    """Report whether the failed check belongs to the seeded control alone."""
+    if failure.owner != control.name:
+        return False
+    if seen.unwinding_reported and not failure.is_unwinding:
+        return False
+    return not _is_unsupported_failure(failure)
+
+
 def _rejected_as_intended(control: Harness, seen: _Observed) -> bool:
-    """Report whether a control failed exactly the property the manifest expects.
+    """Report whether a control failed only the property the manifest expects.
 
     The manifest may name the check three ways, each a narrowing of the last:
     its full identifier, the property within the harness (``assertion.1``), or
-    the check kind (``unwind``). Anything else is ``rejected-otherwise``,
-    including a control that failed a different property of the same harness,
-    because a seeded fault that trips an unrelated check has not shown the
-    claim would be caught.
+    the check kind (``unwind``). The expected check must be the control's sole
+    failure: a second failed assertion in the harness, a failed check owned by
+    a called routine, or an unwinding failure reported alongside it all mean
+    the run did not isolate the seeded fault. A timeout, an unsupported
+    construct and a blank expectation are likewise rejected, because none of
+    them shows the claim would be caught.
     """
     expected = (control.expected_failure or '').strip()
     # A blank expectation matches nothing. `PropertyResult.kind` is '' for an
     # identifier with fewer than three dot-separated parts, so without this
     # guard such a failure would match the empty expectation and be reported as
     # intended without the manifest ever naming a property.
-    if not expected:
+    if not expected or seen.timed_out:
         return False
-    return any(expected in (item.identifier, item.property, item.kind) for item in seen.failures)
+    failure = _sole_failure(seen)
+    if failure is None or not _is_isolated_failure(control, seen, failure):
+        return False
+    return _failure_matches(failure, expected)
 
 
 def _outcome(log: KaniLog, claims: list[_Observed | None], manifest: Manifest) -> str:

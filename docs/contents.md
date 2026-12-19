@@ -46,6 +46,7 @@ implemented API or completed verification.
 - [ADR-0012: minimal value and expression representation][adr-0012].
 - [ADR-0013: independent reference oracle and route identity][adr-0013].
 - [ADR-0014: one checked cardinality kernel under four readers][adr-0014].
+- [ADR-0015: a verified producer crate for the identity consumer][adr-0015].
 
 ## Execution plans
 
@@ -77,6 +78,7 @@ implemented API or completed verification.
 [adr-0012]: adrs/adr-0012-minimal-value-and-expression-representation.md
 [adr-0013]: adrs/adr-0013-independent-reference-oracle-and-route-identity.md
 [adr-0014]: adrs/adr-0014-one-checked-cardinality-kernel-under-four-readers.md
+[adr-0015]: adrs/adr-0015-a-verified-producer-crate-for-the-identity-consumer.md
 
 ## Project guides
 

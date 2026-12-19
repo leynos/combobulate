@@ -1,4 +1,4 @@
-//! The compile-**pass** half of the facade's `#[non_exhaustive]` contract.
+//! The compile-**pass** half of the facade and identity public contracts.
 //!
 //! `tests/non_exhaustive_contract.rs` builds this binary and requires it to
 //! succeed. It is the evidence that a downstream caller can still use every
@@ -11,6 +11,9 @@
 //! to build.
 
 use combobulate::{Array, Dtype, Failure, NativeExecutor, Stage, add};
+use combobulate_identity::{
+    I64Vector, VectorLimit, checked_i64_vector, identity_i64, read_i64, total_i64_vector,
+};
 
 /// Names the [`Dtype`] a value holds, allowing for a variant added later.
 fn describe_dtype(dtype: Dtype) -> &'static str {
@@ -52,8 +55,35 @@ fn engines() -> (NativeExecutor, NativeExecutor) {
     (NativeExecutor::sequential(), NativeExecutor::default())
 }
 
+/// Matches a refusal while tolerating a variant a later release adds.
+fn describe_refusal(limit: VectorLimit) -> &'static str {
+    match limit {
+        VectorLimit::ExceedsLimit => "exceeds-limit",
+        _ => "another-refusal",
+    }
+}
+
+/// Uses the identity producer through its public view and operations only.
+fn identity_cells() -> Vec<i64> {
+    let cells = [7_i64, -3, 7, 0];
+    let admitted = checked_i64_vector(&cells, 4).expect("four cells fit four");
+    let kept = identity_i64(admitted);
+    let read: Option<i64> = read_i64(kept, 1);
+    let total: I64Vector<'_> = total_i64_vector(&cells);
+    assert_eq!(read, Some(-3), "identity keeps the second cell");
+    assert_eq!(kept.as_slice(), &cells, "the view borrows the original cells");
+    assert_eq!(total.get(3), Some(0), "the public getter reads the last cell");
+    assert_eq!(
+        describe_refusal(VectorLimit::ExceedsLimit),
+        "exceeds-limit",
+        "the refusal is still matchable with a wildcard"
+    );
+    kept.as_slice().to_vec()
+}
+
 fn main() {
     let engine = engines().0;
+    let _ = identity_cells();
     let values = Array::from_i64(vec![1, 2, 3]);
     println!("dtype: {}", describe_dtype(values.dtype()));
 

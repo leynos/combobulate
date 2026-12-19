@@ -53,8 +53,8 @@ const ACT_PATH_SHIM: &str = concat!(
 /// `FAIL_CARGO_INVOCATION` counts only the test-bearing Cargo commands, so a
 /// preparation fetch or the gate build cannot shift the invocation numbering
 /// those failure cases assert. Fetches succeed unless `FAIL_FETCH_INVOCATION`
-/// names one by its position among the fetches (1 and 2 are preparation, 3 is
-/// the test recipe's own), so a failed fetch can be proved to stop the run.
+/// names one by its position among the fetches (1, 2 and 3 are preparation, 4
+/// is the test recipe's own), so a failed fetch can be proved to stop the run.
 const CARGO_SCRIPT: &str = concat!(
     "#!/bin/sh\n",
     include_str!("act_make_record.sh"),

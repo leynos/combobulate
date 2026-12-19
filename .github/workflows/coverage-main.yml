@@ -121,6 +121,13 @@ jobs:
           output-path: lcov.info
           format: lcov
           with-ratchet: 'true'
+          # The action's own cargo cache restores ~/.cargo/registry after
+          # `make prepare-ui-gate` has fetched every locked workspace, so a
+          # restore-key hit from an older lockfile can replace the sparse index
+          # and break the offline fixture builds. `setup-rust` already owns the
+          # job's cargo cache and the preparation targets fetch the
+          # dependencies.
+          cache-provider: 'external'
           # DL-03: coverage keeps measuring the native-only profile, so this
           # baseline uses the same features the pull-request lane measures.
           # An empty `features` list adds no `--features` flag, and

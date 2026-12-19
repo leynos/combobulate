@@ -2,6 +2,7 @@
 members = ["crates/*"]
 default-members = [
     ".",
+    "crates/combobulate-identity",
     "crates/combobulate-kernel",
     "crates/combobulate-macros",
     "crates/combobulate-reference",
@@ -45,6 +46,10 @@ polars = { version = "0.55.2", default-features = false, features = ["lazy"], op
 
 [dev-dependencies]
 cardinality-probe = { path = "tools/calibration/cardinality-probe" }
+# Test-only: the BDD scenarios in `tests/collection_identity_bdd.rs` bind the
+# certified rank-one I64 view, which is a published crate rather than a facade
+# module. The edge is dev-only, so the facade's shipped closure is unchanged.
+combobulate-identity = { path = "crates/combobulate-identity", version = "0.1.0" }
 # Test-only: emits the two attributes a `#[fixture]` expansion needs, so the
 # suppression is stated once at the macro boundary instead of copied per
 # fixture. It is not re-exported and is outside the shipped closure.

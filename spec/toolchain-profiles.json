@@ -167,7 +167,10 @@
         "tools/verifier-fixtures/verus-wiring-probe/companion/Cargo.toml",
         "tools/verifier-fixtures/verus-wiring-probe/Cargo.lock",
         "tests/fixtures/cargo/facade-reaches-vstd.tree",
-        "scripts/tests/test_toolchain_profiles.py"
+        "scripts/tests/test_toolchain_profiles.py",
+        "crates/combobulate-identity/Cargo.toml",
+        "tools/verifier-fixtures/identity-consumer/Cargo.toml",
+        "tools/verifier-fixtures/identity-consumer/Cargo.lock"
       ]
     },
     "polars_release": {
