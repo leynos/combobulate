@@ -255,11 +255,13 @@ manifest binding the producer library, verification metadata, consumer imports,
 source and lock digests, revision, target and tool versions; the ordinary
 verifier-free consumer check; a negative control that changes one expected
 value; the restored positive; changed-producer, identity-preservation and
-wrong-cells controls; a route-reversal control; a swapped-metadata control; a
-missing-metadata refusal; a missing-library clean rebuild; a failed rebuild
-with old outputs present; and a final positive. See the
-[developers' guide](developers-guide.md#the-identity-proof-subject) for what
-each step establishes and how to read its logs.
+wrong-cells controls; a route-reversal control; swapped-metadata and
+missing-library controls refused before the perturbed pair is verified; a
+missing-metadata refusal; a failed rebuild with old outputs present; and a
+final positive. The Verus and Kani identity runs retain their raw per-step or
+per-harness logs and status records so hosted failures remain inspectable. See
+the [developers' guide](developers-guide.md#the-identity-proof-subject) for
+what each step establishes and where its logs are kept.
 
 ### Copying and sharing
 

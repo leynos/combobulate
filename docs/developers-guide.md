@@ -1900,15 +1900,20 @@ Three targets cover it, and none is part of `make test`:
   and requires both producer witness lines; an identity-preservation control
   whose empty body fails the postcondition; a wrong-cells control that makes
   `read_i64` return the first cell; a route-reversal control on the ordinary
-  consumer; a swapped-metadata control that pairs fresh positive `.rmeta` with
-  a changed producer's `.vir`; a missing-metadata refusal; a missing-library
-  clean rebuild; a failed-rebuild control with old outputs present; and a final
-  positive. Each step keeps its raw log under the run's output directory. The
-  artefact step writes `identity-artefacts.json` binding the producer's
-  `.rmeta` library and `.vir` verification metadata, the consumer's actual
-  `--extern` imports, producer and consumer source digests, lockfile digest,
-  revision, target, tool versions and flags, and publishes it only after every
-  binding check passes. The summary line alone is not the evidence. A cached
+  consumer; swapped-metadata and missing-library controls refused by the
+  artefact digest preflight before the perturbed pair is verified; a
+  missing-metadata refusal before any verification summary; a failed-rebuild
+  control with old outputs present; and a final positive. Each step keeps its
+  raw log and the `identity-status.json` summary under
+  `$VERUS_IDENTITY_LOG_DIR` (default `target/identity-proof-logs`), and the
+  hosted job uploads that directory as `verus-identity-logs` even when a step
+  fails. The artefact step writes `identity-artefacts.json` binding the
+  producer's `.rmeta` library and `.vir` verification metadata, the consumer's
+  actual `--extern` imports, producer and consumer source digests, lockfile
+  digest, revision, target, tool versions and flags, and publishes it only
+  after every binding check passes. Rust compiler provenance comes from the
+  verification toolchain named by Verus's `version.json`, not from the host
+  `cargo -vV` output. The summary line alone is not the evidence. A cached
   producer prints no `verification results` line, so the script touches the
   producer's source before every run that must show both crates. Mutation
   controls work on disposable copies under `target/`, never the tracked files.
@@ -1922,7 +1927,10 @@ Three targets cover it, and none is part of `make test`:
   `satisfied`, not merely reach a `verified` outcome; the concrete
   wrong-second-value control must exit non-zero and be rejected exactly at its
   seeded `assertion.1`, with no second failing check, unwinding report, timeout
-  or unsupported construct.
+  or unsupported construct. Each harness's raw log and decided status JSON are
+  kept under `$KANI_IDENTITY_LOG_DIR` (default `target/kani-identity-logs`),
+  and the hosted job uploads that directory as `kani-identity-logs` even when a
+  harness fails.
 
 The consumer `tools/verifier-fixtures/identity-consumer` depends on the
 producer by path and calls only public names. It may not restate a producer

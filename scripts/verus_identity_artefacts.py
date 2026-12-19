@@ -87,29 +87,107 @@ def _version_output(argv: list[str], environment: dict[str, str]) -> str:
     return run_captured(["env", *unset, *argv], cwd=ROOT, env=environment).output.strip()
 
 
-def _tool_evidence(environment: dict[str, str]) -> dict[str, object]:
-    """Return revision, target, versions and flags for the manifest."""
-    cargo_verbose = _version_output(["cargo", "-vV"], environment)
-    lines = cargo_verbose.splitlines()
-    host = next(
-        (line.split(":", 1)[1].strip() for line in lines if line.startswith("host:")),
+def _version_lines(argv: list[str], environment: dict[str, str]) -> list[str]:
+    """Run a version query and return its lines, or none when it has no output."""
+    try:
+        output = _version_output(argv, environment)
+    except OSError:
+        return []
+    return output.splitlines()
+
+
+def _field(lines: list[str], name: str) -> str:
+    """Return the value of one ``name: value`` version line."""
+    prefix = f"{name}:"
+    return next(
+        (line.split(":", 1)[1].strip() for line in lines if line.startswith(prefix)),
         "",
     )
-    rustc_release = next(
-        (line.split(":", 1)[1].strip() for line in lines if line.startswith("release:")),
-        "",
+
+
+def _verus_toolchain(cargo: str) -> str:
+    """Return the first toolchain token named by Verus's release metadata."""
+    try:
+        document = json.loads(
+            (Path(cargo).resolve().parent / "version.json").read_text(encoding="utf-8")
+        )
+    except (OSError, ValueError):
+        return ""
+    verus = document.get("verus")
+    if not isinstance(verus, dict):
+        return ""
+    toolchain = verus.get("toolchain")
+    if not isinstance(toolchain, str):
+        return ""
+    tokens = toolchain.split()
+    return tokens[0] if tokens else ""
+
+
+class _VersionFacts(NamedTuple):
+    """The compiler and Cargo facts reported by the verification toolchain."""
+
+    rustc: str
+    rustc_release: str
+    host: str
+    cargo: str
+
+
+def _version_facts(
+    rustc_lines: list[str], cargo_lines: list[str]
+) -> _VersionFacts:
+    """Read compiler facts from ``rustc -vV`` and the Cargo line separately."""
+    rustc = next((line for line in rustc_lines if line.startswith("rustc ")), "")
+    cargo = next((line for line in cargo_lines if line.startswith("cargo ")), "")
+    return _VersionFacts(
+        rustc=rustc,
+        rustc_release=_field(rustc_lines, "release"),
+        host=_field(rustc_lines, "host"),
+        cargo=cargo,
     )
+
+
+class _ToolEvidence(NamedTuple):
+    """The manifest's version section and whether verification evidence was found."""
+
+    record: dict[str, object]
+    ok: bool
+
+
+def _tool_evidence(environment: dict[str, str], cargo: str) -> _ToolEvidence:
+    """Return revision, target, versions and flags for the manifest.
+
+    ``cargo -vV`` reports the host Cargo's release, not the compiler Verus
+    actually invokes. The verification toolchain is taken from the release's
+    sibling ``version.json`` and queried through ``rustup run`` so ``rustc``
+    records the compiler that checked the proof.
+    """
+    toolchain = _verus_toolchain(cargo)
+    rustc_lines = (
+        _version_lines(["rustup", "run", toolchain, "rustc", "-vV"], environment)
+        if toolchain
+        else []
+    )
+    cargo_lines = (
+        _version_lines(["rustup", "run", toolchain, "cargo", "-vV"], environment)
+        if toolchain
+        else []
+    )
+    facts = _version_facts(rustc_lines, cargo_lines)
     revision = run_captured(
         ["git", "rev-parse", "HEAD"], cwd=ROOT, env=environment
     ).output.strip()
-    return {
+    z3_path = environment.get("VERUS_Z3_PATH", "")
+    z3 = _version_output([z3_path, "--version"], environment) if z3_path else ""
+    record: dict[str, object] = {
         "revision": revision,
-        "target": {"triple": host, "profile": "dev"},
+        "target": {"triple": facts.host, "profile": "dev"},
         "tool_versions": {
             "verus": (ROOT / "tools/verus/VERSION").read_text(encoding="utf-8").strip(),
-            "rustc": rustc_release,
-            "cargo": lines[0] if lines else "",
-            "z3": _version_output([environment["VERUS_Z3_PATH"], "--version"], environment),
+            "rustc": facts.rustc or facts.rustc_release,
+            "rustc_release": facts.rustc_release,
+            "rustc_toolchain": toolchain,
+            "cargo": facts.cargo,
+            "z3": z3,
         },
         "flags": {
             "RUSTFLAGS": environment.get("RUSTFLAGS", ""),
@@ -120,6 +198,8 @@ def _tool_evidence(environment: dict[str, str]) -> dict[str, object]:
             "features": ["verus"],
         },
     }
+    ok = bool(toolchain and facts.rustc and facts.rustc_release and facts.host and facts.cargo)
+    return _ToolEvidence(record=record, ok=ok)
 
 
 def _sources() -> list[dict[str, str]]:
@@ -226,11 +306,14 @@ def _build_ok(facts: _BuildFacts) -> bool:
     ))
 
 
-def _evidence_record(facts: _BuildFacts, environment: dict[str, str]) -> dict[str, object]:
-    """Assemble the evidence record from a validated build."""
+def _evidence_record(
+    facts: _BuildFacts, environment: dict[str, str], cargo: str
+) -> tuple[dict[str, object], bool]:
+    """Assemble the evidence record and report whether tool provenance was found."""
     package = tomllib.loads((PRODUCER / "Cargo.toml").read_text(encoding="utf-8"))["package"]
+    tools = _tool_evidence(environment, cargo)
     record: dict[str, object] = {
-        **_tool_evidence(environment),
+        **tools.record,
         "package": {
             "name": package["name"],
             "version": package["version"],
@@ -260,18 +343,15 @@ def _evidence_record(facts: _BuildFacts, environment: dict[str, str]) -> dict[st
             "errors": facts.run.errors,
         },
     }
-    return record
+    return record, tools.ok
 
 
 def _build_evidence(
-    run: Run,
-    scratch_producer: Path,
-    scratch_consumer_manifest: Path,
-    environment: dict[str, str],
+    facts: _BuildFacts, environment: dict[str, str], cargo: str
 ) -> tuple[bool, dict[str, object]]:
     """Validate one verbose build and assemble its evidence record."""
-    facts = _build_facts(run, scratch_producer, scratch_consumer_manifest)
-    return _build_ok(facts), _evidence_record(facts, environment)
+    record, tools_ok = _evidence_record(facts, environment, cargo)
+    return _build_ok(facts) and tools_ok, record
 
 
 def artefact_manifest(
@@ -288,9 +368,8 @@ def artefact_manifest(
             refresh_source=scratch.producer_source,
         )
         log.write_text(run.output, encoding="utf-8")
-        ok, record = _build_evidence(
-            run, scratch.producer, scratch.consumer_manifest, environment
-        )
+        facts = _build_facts(run, scratch.producer, scratch.consumer_manifest)
+        ok, record = _build_evidence(facts, environment, cargo)
     if ok:
         evidence.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     artefacts = record.get("artefacts")

@@ -17,16 +17,22 @@ operation, a failed unwinding check, a solver timeout — is reported as itself
 rather than counted as the control's intended rejection. Exit status is checked
 too, because a claim that exits non-zero has not verified.
 
+Each harness's raw log and status JSON are retained in the output directory
+(``target/kani-identity-logs`` by default) so a reviewer can inspect the exact
+hosted or local diagnostics, not only the printed decision summary.
+
 Run it from the repository root with the pinned Kani installed: ``make
 kani-identity`` does.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -46,6 +52,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SUBJECT = ROOT / "tools/verifier-fixtures/kani-identity"
 MANIFEST = SUBJECT / "harness-manifest.json"
 HARNESS_FLAG = "--harness"
+DEFAULT_LOG_DIR = ROOT / "target/kani-identity-logs"
 
 def decide_log(text: str, requested: str) -> object:
     """Decide one harness log against the subject's own manifest.
@@ -137,27 +144,90 @@ def _control_problems(status: int, decision: object) -> list[str]:
     return problems
 
 
-def check(entry: dict) -> list[str]:
-    """Run one manifest entry and return the ways it disagreed with its role."""
+def _status_record(
+    entry: dict,
+    status: int,
+    decision: object,
+    problems: list[str],
+) -> dict[str, object]:
+    """Return the retained structured status for one decided harness."""
+    controls = [
+        {"ok": bool(ok), "disposition": state}
+        for ok, state in getattr(decision, "negative_controls", ())
+    ]
+    return {
+        "harness": entry["name"],
+        "role": entry["role"],
+        "exit_code": status,
+        "outcome": getattr(decision, "outcome", "tool-error"),
+        "witness_statuses": list(getattr(decision, "witness_statuses", ())),
+        "negative_controls": controls,
+        "problems": list(problems),
+    }
+
+
+class _Retained(NamedTuple):
+    """One decided harness's exit status, log, decision and found problems."""
+
+    status: int
+    text: str
+    decision: object
+    problems: list[str]
+
+
+def _retain(log_dir: Path, entry: dict, retained: _Retained) -> None:
+    """Write one harness's raw log and decided status under ``log_dir``."""
+    log_dir.mkdir(parents=True, exist_ok=True)
+    short = entry["name"].split("::")[-1]
+    (log_dir / f"{short}.log").write_text(retained.text, encoding="utf-8")
+    record = _status_record(entry, retained.status, retained.decision, retained.problems)
+    (log_dir / f"{short}.status.json").write_text(
+        json.dumps(record, indent=2) + "\n", encoding="utf-8"
+    )
+
+
+def _clear_previous(log_dir: Path, harnesses: list[dict]) -> None:
+    """Remove earlier retained files for the current harnesses only."""
+    for entry in harnesses:
+        short = entry["name"].split("::")[-1]
+        for suffix in ("log", "status.json"):
+            (log_dir / f"{short}.{suffix}").unlink(missing_ok=True)
+
+
+def check(entry: dict, log_dir: Path) -> list[str]:
+    """Run one manifest entry, retain its evidence and return its failures."""
     status, text = run_harness(entry["name"])
     decision = decide_log(text, entry["name"])
     if entry["role"] == "claim":
-        return _claim_problems(status, decision, entry)
-    return _control_problems(status, decision)
+        problems = _claim_problems(status, decision, entry)
+    else:
+        problems = _control_problems(status, decision)
+    _retain(log_dir, entry, _Retained(status, text, decision, problems))
+    return problems
 
 
-def main() -> int:
-    """Check every harness in the manifest and report each one."""
+def main(argv: list[str] | None = None) -> int:
+    """Check every harness, retain each log and report each one."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=DEFAULT_LOG_DIR,
+        help="directory that receives each harness's raw log and status",
+    )
+    log_dir = parser.parse_args(argv).output
     document = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    harnesses = document["harnesses"]
+    _clear_previous(log_dir, harnesses)
     failures = 0
-    for entry in document["harnesses"]:
-        problems = check(entry)
+    for entry in harnesses:
+        problems = check(entry, log_dir)
         short = entry["name"].split("::")[-1]
         print(f"{short}: {'ok' if not problems else 'FAILED'}", flush=True)
         for problem in problems:
             print(f"  {problem}", flush=True)
         failures += bool(problems)
-    total = len(document["harnesses"])
+    total = len(harnesses)
     print(f"{total - failures} harnesses matched, {failures} did not", flush=True)
     return 1 if failures else 0
 

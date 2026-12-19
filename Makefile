@@ -110,6 +110,8 @@ CARGO_VERUS ?= $(CURDIR)/.verus/$(shell cat tools/verus/VERSION)/verus/cargo-ver
 # fresh directory per candidate, and a dedicated one also keeps a proof run from
 # queueing behind an editor's `cargo check`, which holds the shared build lock.
 IDENTITY_TARGET := $(CURDIR)/target/verus-identity
+VERUS_IDENTITY_LOG_DIR ?= target/identity-proof-logs
+KANI_IDENTITY_LOG_DIR ?= target/kani-identity-logs
 # Verus sets its own toolchain and refuses to sit behind a compiler wrapper, so
 # every proof run clears the variables this repository's build standard adds.
 # `cargo-verus` finds its sibling `verus` binary on PATH, and a hosted runner
@@ -129,10 +131,12 @@ verus-identity-producer: ## Verify the identity crate's exported bodies and witn
 verus-identity: ## Prove the producer and its external consumer, then challenge the binding
 	@PROVER_TOOLS='$(PROVER_TOOLS)' VERUS_Z3_PATH='$(VERUS_Z3_PATH)' \
 		CARGO_VERUS='$(CARGO_VERUS)' \
-		$(UV) run --script scripts/verus_identity.py
+		$(UV) run --script scripts/verus_identity.py \
+		--output '$(VERUS_IDENTITY_LOG_DIR)'
 
 kani-identity: ## Run the identity proof subject's Kani harnesses and decide each
-	KANI='$(KANI)' $(UV) run --script scripts/check_kani_identity.py
+	KANI='$(KANI)' $(UV) run --script scripts/check_kani_identity.py \
+		--output '$(KANI_IDENTITY_LOG_DIR)'
 
 TARGET ?= libcombobulate.rlib
 

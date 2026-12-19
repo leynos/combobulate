@@ -2,8 +2,8 @@
 
 ## Status
 
-Accepted on 2026-12-16, with the task 1.2.5 ExecPlan. Amended by ADR-0015
-(2026-12-17) to widen the evidence and control set; see
+Accepted on 2026-12-16, with the task 1.2.5 ExecPlan. Amended on 2026-12-17 and
+2026-12-19 to widen and tighten the evidence and control set; see
 [Amendments](#amendments).
 
 ## Date
@@ -168,3 +168,31 @@ unwinding report, timeout or unsupported construct), and the identity checker
 requires that sole disposition. The facade bridge test remains a same-buffer
 agreement check; attributing the verified contract to the facade's
 `Unary::apply` route is outside this amendment and awaits owner direction.
+
+### 2026-12-19: preflight refusal, compiler provenance and retained logs
+
+The 2026-12-17 amendment's points 5 and 6 are tightened in response to the
+production review:
+
+1. **Preflight refusal.** A missing producer library or metadata whose digest
+   differs from the fresh positive pair is refused by the guarded verification
+   path's artefact preflight before `verify_manifest` invokes cargo-verus for
+   the perturbed pair. These controls replace the earlier clean-rebuild and
+   consumer-assertion substitutions, which did not establish refusal before
+   verification. The metadata-deletion control still requires cargo-verus to
+   refuse before any verification summary, and the failed-rebuild control still
+   requires the producer rebuild to fail with the old outputs present and no
+   summary.
+2. **Compiler provenance.** The artefact manifest records the `rustc` and
+   `cargo` reported by the toolchain named in Verus's sibling `version.json`
+   through `rustup run`, not the host `cargo -vV` release.
+3. **Positive verdict.** A positive run must end with the producer's 12 and the
+   consumer's 6 clean obligations; two arbitrary clean summaries no longer
+   suffice.
+4. **Raw logs and statuses.** The Verus pipeline writes `identity-status.json`
+   beside its per-step logs, and the Kani checker writes one raw log and
+   `.status.json` per harness. Both identity jobs upload these directories as
+   workflow artefacts even when a step fails.
+5. **Observation boundary.** The module documentation names `read_i64` as the
+   certified read and keeps the inherent `len`, `get` and `as_slice` methods as
+   ordinary-Rust accessors with no exported contract.

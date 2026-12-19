@@ -45,6 +45,7 @@ name: Formal verification
       - 'scripts/verus_identity_scratch.py'
       - 'scripts/check_kani_identity.py'
       - 'scripts/tests/test_verus_identity.py'
+      - 'scripts/tests/test_verus_identity_evidence.py'
       - 'scripts/tests/test_kani_control_strictness.py'
       - 'scripts/kernel_record.py'
       - 'scripts/tests/test_verus_kernel.py'
@@ -106,8 +107,17 @@ jobs:
       - name: Run the identity proof subject's Kani harnesses
         # The subject mixes three claim harnesses with a control that fails on
         # purpose, so this step decides each run from its log (covers and the
-        # seeded control) rather than from the exit status alone.
-        run: make kani-identity
+        # seeded control) rather than from the exit status alone. Retain each
+        # raw log and decided status under formal-results for review.
+        run: make kani-identity KANI_IDENTITY_LOG_DIR=formal-results/identity-kani
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        # `always()` so a failed or rejected harness still leaves its raw log
+        # and status for inspection.
+        if: always()
+        with:
+          name: kani-identity-logs
+          path: formal-results/identity-kani
+          if-no-files-found: warn
       - name: Check the Kani corpus against its recorded decisions
         # Most corpus harnesses fail by design (a counterexample, an
         # unsatisfied cover, a too-small unwind bound, a 5 s solver timeout), so
@@ -154,10 +164,19 @@ jobs:
         # crate proving through its exported contracts. `make verus-identity`
         # runs the positive proof, the artefact binding, the ordinary consumer
         # check, the mutation and rebuild controls, and the restored positive,
-        # deciding each from its log.
+        # deciding each from its log. Retain every step log and status under
+        # formal-results for review.
         env:
           VERUS_Z3_PATH: ${{ steps.prover.outputs.z3-path }}
-        run: make verus-identity
+        run: make verus-identity VERUS_IDENTITY_LOG_DIR=formal-results/identity-verus
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        # `always()` so a failed control still leaves its raw diagnostic and
+        # status manifest for inspection.
+        if: always()
+        with:
+          name: verus-identity-logs
+          path: formal-results/identity-verus
+          if-no-files-found: warn
       - name: Verify the kernel proof and reject its mutants
         # The step order matters: this needs the pinned installation the
         # previous step proves still works.

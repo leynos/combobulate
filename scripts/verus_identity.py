@@ -31,18 +31,21 @@ intended outcome:
 9. **Route reversal.** Mutating the ordinary consumer's route expectation to a
    reversed non-palindrome must fail the binary.
 10. **Swapped metadata.** Metadata from the changed producer copied over a
-    fresh positive build must fail the consumer's exact assertions.
+    fresh positive build must be refused by the digest preflight before the
+    consumer is verified.
 11. **Missing metadata.** Deleting the producer's ``.vir`` must refuse before
     any consumer verification summary.
-12. **Missing library.** Deleting both producer artefacts must force a clean
-    rebuild, not a cached success.
+12. **Missing library.** Deleting the producer's library must be refused by
+    the digest preflight before the consumer is verified.
 13. **Failed rebuild.** Breaking the producer source must fail the rebuild at
     that scratch source with old outputs present and no verification summary.
 14. **Final positive.** The producer and consumer verify cleanly once more.
 
 The steps live in the role-split ``verus_identity_*`` modules; this file is
 the pipeline and command-line entry point. Every step's raw status and output
-are kept beside the run so a reader can re-derive the verdict.
+are kept beside the run, with an ``identity-status.json`` summary of which
+steps ran, which were skipped and why each failed, so a reader can re-derive
+the verdict.
 
 Run it from the repository root with the pinned Verus installed: ``make
 verus-identity`` does.
@@ -50,6 +53,7 @@ verus-identity`` does.
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 import tempfile
@@ -160,6 +164,47 @@ def _run_plan(
     return steps
 
 
+def _clear_previous(logs: Path, plan: list[tuple[str, str, Step]]) -> None:
+    """Remove this driver's earlier files so a failed run leaves no stale log."""
+    names = [filename for _, filename, _ in plan] + [
+        "identity-status.json",
+        "identity-artefacts.json",
+        "identity-ordinary.json",
+    ]
+    for name in names:
+        (logs / name).unlink(missing_ok=True)
+
+
+def _write_status(
+    plan: list[tuple[str, str, Step]],
+    steps: list[tuple[str, Path, tuple[bool, str]]],
+    logs: Path,
+) -> None:
+    """Write the retained status manifest for the steps that ran and were skipped."""
+    entries = [
+        {
+            "name": name,
+            "ok": ok,
+            "detail": detail,
+            "log": step_log.name,
+            "log_exists": step_log.exists(),
+        }
+        for name, step_log, (ok, detail) in steps
+    ]
+    skipped = [name for name, _, _ in plan[len(steps):]]
+    failures = sum(not ok for _, _, (ok, _) in steps)
+    document = {
+        "schema_version": 1,
+        "steps": entries,
+        "skipped": skipped,
+        "matched": len(steps) - failures,
+        "did_not_match": failures + len(skipped),
+    }
+    (logs / "identity-status.json").write_text(
+        json.dumps(document, indent=2) + "\n", encoding="utf-8"
+    )
+
+
 def _report(
     plan: list[tuple[str, str, Step]],
     steps: list[tuple[str, Path, tuple[bool, str]]],
@@ -207,7 +252,9 @@ def main(
     environment = _verus_environment(cargo_verus_binary, z3)
     logs = _log_directory(output)
     plan = _step_plan()
+    _clear_previous(logs, plan)
     steps = _run_plan(plan, environment, cargo_verus_binary, logs)
+    _write_status(plan, steps, logs)
     return _report(plan, steps)
 
 

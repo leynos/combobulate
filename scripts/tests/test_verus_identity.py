@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from captured_command import CapturedResult
-from verus_identity_controls import summaries_end_with
+from verus_identity_controls import Run, _positive_ok, summaries_end_with
 from verus_identity_mutations import DiagnosticExpectation, _diagnostics_match
 from verus_identity_ordinary import (
     _ordinary_run_ok,
@@ -216,6 +216,30 @@ class SummaryTailTests(unittest.TestCase):
         self.assertFalse(
             summaries_end_with('verification results:: 12 verified, 0 errors', [(12, 0), (6, 0)]),
             'a shorter summary list than the expected tail must fail',
+        )
+
+    def test_positive_requires_the_producer_and_consumer_tail(self) -> None:
+        """Two clean summaries are insufficient when the consumer is absent."""
+        cold = (
+            'verification results:: 1864 verified, 0 errors\n'
+            'verification results:: 12 verified, 0 errors\n'
+            'verification results:: 6 verified, 0 errors\n'
+        )
+        self.assertTrue(
+            _positive_ok(Run(0, 1882, 0, cold)),
+            'the producer and consumer clean tail must pass even after a cold vstd summary',
+        )
+        dependency_and_producer = (
+            'verification results:: 1864 verified, 0 errors\n'
+            'verification results:: 12 verified, 0 errors\n'
+        )
+        self.assertFalse(
+            _positive_ok(Run(0, 1876, 0, dependency_and_producer)),
+            'a dependency and producer must not stand in for the missing consumer',
+        )
+        self.assertFalse(
+            _positive_ok(Run(1, 18, 0, cold)),
+            'a non-zero positive exit must fail even with the right summaries',
         )
 
 

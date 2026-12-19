@@ -13,9 +13,9 @@
 //! - **Construction.** `checked_i64_vector(values, limit)` succeeds exactly when `values.len() <=
 //!   limit`, and its view on success is the caller's sequence. A refusal names
 //!   [`VectorLimit::ExceedsLimit`] and publishes no handle.
-//! - **Observation.** `len` and `get` read the view: the length is the cell count, `get(i)` is the
-//!   cell at `i` for `i` inside the length and absent outside it. The cells stay private, so a
-//!   consumer learns them only through the exported view.
+//! - **Observation.** `read_i64` is the certified read: inside the view it yields `Some` of the
+//!   cell at the index and outside it `None`. The inherent `len`, `get` and `as_slice` are
+//!   ordinary-Rust accessors; cells stay private.
 //! - **Execution.** `identity_i64` returns a view whose cells are the operand's cells, at every
 //!   index, in order. It is catalogue operation V032.
 //!
@@ -53,9 +53,9 @@ pub enum VectorLimit {
 ///
 /// A view borrows the cells it describes and never copies them. Its length is
 /// the number of cells, which is also its single axis extent, so an empty view
-/// has shape `[0]` and no cells. The cells are private: a consumer reads them
-/// through [`I64Vector::len`], [`I64Vector::get`] or [`I64Vector::as_slice`],
-/// and proves what it read through the exported view.
+/// has shape `[0]` and no cells. The cells are private: ordinary Rust reads
+/// them through [`I64Vector::len`], [`I64Vector::get`] or [`I64Vector::as_slice`];
+/// a proof reads a cell through the exported [`read_i64`] contract.
 ///
 /// ```
 /// use combobulate_identity::checked_i64_vector;
@@ -209,8 +209,8 @@ pub const fn checked_i64_vector(
 ///
 /// The operation returns the operand itself rather than a node or a copy, which
 /// is what V032's "shares the input handle; no evaluation or copy" requires. A
-/// consumer reads the result's cells with [`I64Vector::get`], and proves the
-/// cells are the operand's through the exported view.
+/// consumer reads the result's cells with [`I64Vector::get`] in ordinary Rust
+/// or [`read_i64`] in a proof through the exported view.
 ///
 /// # Examples
 ///

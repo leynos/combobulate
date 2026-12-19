@@ -12,7 +12,7 @@
     "statement": "Deductive over all admitted slice lengths and index values on the bound 64-bit target; no bounded encoding."
   },
   "binding": {
-    "executable_digest": "b8070b792aa791375e3f2da04df17b97dd0c27d36b6c664cfab970a45b7fd5fd",
+    "executable_digest": "d8783a315690b1a1ca8a8a77465369247260283e18d1dcc74dbfec1f3ebacc7c",
     "specification_digest": "8909d1495500e404c57f222da488ad92cf9865dc499e598a0088388592fd431d",
     "source_revision": "20f366c3e30e1dfb830b15b0181dc6e081351770",
     "target": "x86_64-unknown-linux-gnu",
@@ -105,7 +105,7 @@
   "result_artefacts": [
     {
       "path": "tools/verifier-fixtures/identity-consumer/verus/manifest.json",
-      "sha256": "4ba9f612ed3ae71a49f1737427b1b4e1a31a91f6d50815e4e384b9f083f420b0"
+      "sha256": "797d973fbb120a137b22aec3014cd03b756bd79ada23934a7b0cf0fb3468ad0f"
     }
   ]
 }

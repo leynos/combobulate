@@ -166,6 +166,17 @@ def _verify(
     return verus(cargo_verus(cargo, manifest, verbose=options.verbose), ROOT, environment)
 
 
+def _positive_ok(run: Run) -> bool:
+    """Report whether a positive run verified the producer and consumer tail.
+
+    An earlier clean dependency summary (``vstd`` on a cold target) is
+    tolerated, but the run must end with the producer's 12 and the consumer's
+    6 obligations. Requiring only two clean summaries could let a dependency
+    and the producer stand in for a missing consumer verification.
+    """
+    return run.exit_code == 0 and summaries_end_with(run.output, [(12, 0), (6, 0)])
+
+
 def positive(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, str]:
     """Run the positive consumer proof in a fresh copy and require both crates."""
     with disposable_tree() as scratch:
@@ -177,13 +188,7 @@ def positive(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, 
         )
     log.write_text(run.output, encoding="utf-8")
     found = summaries(run.output)
-    ok = (
-        run.exit_code == 0
-        and run.errors == 0
-        and run.verified > 0
-        and len(found) >= 2
-        and all(errors == 0 for _, errors in found)
-    )
+    ok = _positive_ok(run)
     return ok, f"exit {run.exit_code}, {run.verified} verified over {len(found)} crates"
 
 

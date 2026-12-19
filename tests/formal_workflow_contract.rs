@@ -22,6 +22,12 @@ const INSTALL_PROVER_PATH: &str = "leynos/shared-actions/.github/actions/install
 /// The step that runs the shipped proof and the seeded mutants.
 const KERNEL_STEP: &str = "Verify the kernel proof and reject its mutants";
 
+/// The step that runs the external identity proof and its controls.
+const IDENTITY_VERUS_STEP: &str = "Verify the identity producer and its external consumer";
+
+/// The step that runs the identity subject's bounded Kani harnesses.
+const IDENTITY_KANI_STEP: &str = "Run the identity proof subject's Kani harnesses";
+
 /// The step that proves the pinned installation still works.
 const WIRING_STEP: &str = "Run the Verus proofs and wiring candidates";
 
@@ -38,28 +44,41 @@ fn string<'a>(value: &'a Value, keys: &[&str]) -> Option<&'a str> {
     at(value, keys).and_then(Value::as_str)
 }
 
-/// Returns the Verus job's steps.
-fn verus_steps(workflow: &Value) -> Result<&[Value], String> {
-    at(workflow, &["jobs", "verus", "steps"])
+/// The name of a workflow job whose steps are inspected.
+#[derive(Clone, Copy)]
+struct JobName(&'static str);
+
+/// The name of one step within a workflow job.
+#[derive(Clone, Copy)]
+struct StepName<'a>(&'a str);
+
+/// Returns the steps of the named job.
+fn job_steps(workflow: &Value, job: JobName) -> Result<&[Value], String> {
+    at(workflow, &["jobs", job.0, "steps"])
         .and_then(Value::as_sequence)
         .map(Vec::as_slice)
-        .ok_or_else(|| "the formal workflow must declare the Verus job's steps".to_owned())
+        .ok_or_else(|| format!("the formal workflow must declare the {} job's steps", job.0))
+}
+
+/// Returns the Verus job's steps.
+fn verus_steps(workflow: &Value) -> Result<&[Value], String> {
+    job_steps(workflow, JobName("verus"))
 }
 
 /// Returns the index of the step called `name`.
-fn step_index(steps: &[Value], name: &str) -> Result<usize, String> {
+fn step_index(steps: &[Value], name: StepName<'_>) -> Result<usize, String> {
     steps
         .iter()
-        .position(|step| string(step, &["name"]) == Some(name))
-        .ok_or_else(|| format!("the Verus job must contain the step {name:?}"))
+        .position(|step| string(step, &["name"]) == Some(name.0))
+        .ok_or_else(|| format!("the Verus job must contain the step {:?}", name.0))
 }
 
 /// Returns the shell body of the step called `name`.
-fn step_script<'a>(steps: &'a [Value], name: &str) -> Result<&'a str, String> {
+fn step_script<'a>(steps: &'a [Value], name: StepName<'_>) -> Result<&'a str, String> {
     let step = steps
         .get(step_index(steps, name)?)
-        .ok_or_else(|| format!("the step {name:?} must exist"))?;
-    string(step, &["run"]).ok_or_else(|| format!("the step {name:?} must run a script"))
+        .ok_or_else(|| format!("the step {:?} must exist", name.0))?;
+    string(step, &["run"]).ok_or_else(|| format!("the step {:?} must run a script", name.0))
 }
 
 /// Returns the lines of a shell script that run, ignoring comments.
@@ -80,9 +99,9 @@ fn the_kernel_proof_runs_after_the_pinned_installation() -> Result<(), String> {
     let workflow: Value =
         serde_yaml::from_str(FORMAL).map_err(|error| format!("formal.yml must parse: {error}"))?;
     let steps = verus_steps(&workflow)?;
-    let install = step_index(steps, INSTALL_STEP)?;
-    let wiring = step_index(steps, WIRING_STEP)?;
-    let kernel = step_index(steps, KERNEL_STEP)?;
+    let install = step_index(steps, StepName(INSTALL_STEP))?;
+    let wiring = step_index(steps, StepName(WIRING_STEP))?;
+    let kernel = step_index(steps, StepName(KERNEL_STEP))?;
     if !(install < wiring && wiring < kernel) {
         return Err(format!(
             "the kernel proof must run after the install and wiring steps, but their indices are \
@@ -99,7 +118,7 @@ fn the_installation_uses_the_pinned_shared_action() -> Result<(), String> {
         serde_yaml::from_str(FORMAL).map_err(|error| format!("formal.yml must parse: {error}"))?;
     let steps = verus_steps(&workflow)?;
     let install = steps
-        .get(step_index(steps, INSTALL_STEP)?)
+        .get(step_index(steps, StepName(INSTALL_STEP))?)
         .ok_or("the installation step must exist")?;
     let uses = string(install, &["uses"]).ok_or("the installation step must call an action")?;
     if !action_ref::matches_pinned_action(uses, INSTALL_PROVER_PATH) {
@@ -120,7 +139,7 @@ fn the_kernel_proof_fails_the_step_on_a_failed_proof() -> Result<(), String> {
     let workflow: Value =
         serde_yaml::from_str(FORMAL).map_err(|error| format!("formal.yml must parse: {error}"))?;
     let steps = verus_steps(&workflow)?;
-    let script = step_script(steps, KERNEL_STEP)?;
+    let script = step_script(steps, StepName(KERNEL_STEP))?;
     let lines: Vec<&str> = executed_lines(script).collect();
     if !lines.contains(&"set -o pipefail") {
         return Err(
@@ -168,7 +187,7 @@ const VERDICT_SOURCES: [&str; 8] = [
 /// changed refusal or control rule moves the job's verdict. The list is stated
 /// here as well as in the workflow filter so a new module cannot be added to
 /// one without the other.
-const IDENTITY_SOURCES: [&str; 10] = [
+const IDENTITY_SOURCES: [&str; 11] = [
     "scripts/verus_identity.py",
     "scripts/verus_identity_controls.py",
     "scripts/verus_identity_artefacts.py",
@@ -178,6 +197,7 @@ const IDENTITY_SOURCES: [&str; 10] = [
     "scripts/verus_identity_scratch.py",
     "scripts/check_kani_identity.py",
     "scripts/tests/test_verus_identity.py",
+    "scripts/tests/test_verus_identity_evidence.py",
     "scripts/tests/test_kani_control_strictness.py",
 ];
 
@@ -244,7 +264,7 @@ fn the_kernel_log_is_uploaded_even_on_failure() -> Result<(), String> {
     let workflow: Value =
         serde_yaml::from_str(FORMAL).map_err(|error| format!("formal.yml must parse: {error}"))?;
     let steps = verus_steps(&workflow)?;
-    let kernel = step_index(steps, KERNEL_STEP)?;
+    let kernel = step_index(steps, StepName(KERNEL_STEP))?;
     let upload = steps
         .iter()
         .skip(kernel)
@@ -258,6 +278,56 @@ fn the_kernel_log_is_uploaded_even_on_failure() -> Result<(), String> {
     let path = string(upload, &["with", "path"]).ok_or("the upload must name a path")?;
     if !path.contains("verus-kernel.log") {
         return Err(format!("the upload must name the kernel log, got {path:?}"));
+    }
+    Ok(())
+}
+
+/// Requires both identity jobs to retain raw logs and statuses on every outcome.
+#[test]
+fn the_identity_logs_are_uploaded_even_on_failure() -> Result<(), String> {
+    let workflow: Value =
+        serde_yaml::from_str(FORMAL).map_err(|error| format!("formal.yml must parse: {error}"))?;
+    let cases = [
+        (
+            JobName("kani"),
+            StepName(IDENTITY_KANI_STEP),
+            "KANI_IDENTITY_LOG_DIR=formal-results/identity-kani",
+            "kani-identity-logs",
+        ),
+        (
+            JobName("verus"),
+            StepName(IDENTITY_VERUS_STEP),
+            "VERUS_IDENTITY_LOG_DIR=formal-results/identity-verus",
+            "verus-identity-logs",
+        ),
+    ];
+    for (job, step_name, log_variable, artifact) in cases {
+        let steps = job_steps(&workflow, job)?;
+        let step = step_index(steps, step_name)?;
+        let script = step_script(steps, step_name)?;
+        if !script.contains(log_variable) {
+            return Err(format!(
+                "the {:?} step must retain its identity logs with {log_variable:?}",
+                step_name.0
+            ));
+        }
+        let upload = steps
+            .iter()
+            .skip(step + 1)
+            .find(|candidate| string(candidate, &["with", "name"]) == Some(artifact))
+            .ok_or_else(|| format!("the {} job must upload {artifact}", job.0))?;
+        if string(upload, &["if"]) != Some("always()") {
+            return Err(format!(
+                "the {artifact} upload must run always(), or a failed control leaves no record"
+            ));
+        }
+        let path = string(upload, &["with", "path"])
+            .ok_or_else(|| format!("the {artifact} upload must name a path"))?;
+        if !path.contains("identity-") {
+            return Err(format!(
+                "the {artifact} upload must name the retained identity directory, got {path:?}"
+            ));
+        }
     }
     Ok(())
 }

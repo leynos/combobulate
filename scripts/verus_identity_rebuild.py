@@ -2,14 +2,17 @@
 """Rebuild and refusal controls for the identity proof's Python scripts.
 
 The positive build already binds the imported producer artefacts. This module
-challenges that binding by deleting or replacing the imported metadata and by
-breaking the producer before a rebuild, all in fresh scratch trees. Each
-control requires the exact refusal diagnostic and exact summary counts, not an
-error kind found anywhere in the output.
+challenges that binding in fresh scratch trees: after a positive setup, a
+missing library or changed metadata is refused by the digest preflight before
+any consumer verification of the perturbed pair; metadata deletion is refused
+by cargo-verus before any summary; and a broken producer fails its rebuild with
+old outputs present and no summary. Every control requires its exact refusal
+diagnostic and summary rule, not an error kind found anywhere in the output.
 """
 
 from __future__ import annotations
 
+import hashlib
 import sys
 from pathlib import Path
 from typing import NamedTuple
@@ -18,8 +21,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from verus_identity_artefacts import _producer_artifacts
 from verus_identity_controls import (
+    Run,
     summaries,
-    summaries_end_with,
     verify_manifest,
     verify_manifest_verbose,
 )
@@ -68,6 +71,54 @@ class PositiveSetup(NamedTuple):
         return paths
 
 
+class ArtefactBinding(NamedTuple):
+    """The producer artefacts and digests a consumer verification must consume."""
+
+    library: Path
+    metadata: Path
+    library_digest: str
+    metadata_digest: str
+
+    @classmethod
+    def from_paths(cls, library: Path, metadata: Path) -> "ArtefactBinding":
+        """Return the binding for the two existing producer artefacts."""
+        return cls(library, metadata, _digest(library), _digest(metadata))
+
+
+def _digest(path: Path) -> str:
+    """Return the SHA-256 hex digest of one file."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def preflight_refusal(expected: ArtefactBinding) -> str | None:
+    """Return why the consumer must not verify, or ``None`` when the pair matches."""
+    for role, path, digest in (
+        ("library", expected.library, expected.library_digest),
+        ("metadata", expected.metadata, expected.metadata_digest),
+    ):
+        if not path.exists():
+            return f"refused before consumer verification: missing producer {role} {path}"
+        actual = _digest(path)
+        if actual != digest:
+            return (
+                f"refused before consumer verification: producer {role} digest changed "
+                f"from {digest} to {actual}"
+            )
+    return None
+
+
+def _verify_perturbed(
+    environment: dict[str, str], cargo: str, scratch, expected: ArtefactBinding
+) -> Run:
+    """Verify only after the expected producer artefact digests still match."""
+    refusal = preflight_refusal(expected)
+    if refusal is not None:
+        return Run(2, 0, 0, f"{refusal}\n")
+    return verify_manifest(
+        cargo, scratch.consumer_manifest, environment, refresh_source=None
+    )
+
+
 def _positive(scratch, environment: dict[str, str], cargo: str) -> PositiveSetup:
     """Build the positive consumer once and return its producer artefacts."""
     run = verify_manifest_verbose(
@@ -107,32 +158,25 @@ def missing_metadata(
 def missing_library(
     environment: dict[str, str], cargo: str, log: Path
 ) -> tuple[bool, str]:
-    """Require deleting the library and metadata to force a clean rebuild."""
+    """Require a missing producer library to refuse before verification."""
     with disposable_tree() as scratch:
         setup = _positive(scratch, environment, cargo)
-        paths = setup.ready_paths()
+        paths = setup.library_paths()
         if paths is None:
-            return False, "the positive setup produced no identifiable artefacts"
+            return False, "the positive setup produced no identifiable library file"
         library, metadata = paths
+        if not metadata.exists():
+            return False, "the positive setup produced no identifiable metadata file"
+        expected = ArtefactBinding.from_paths(library, metadata)
         library.unlink()
-        metadata.unlink()
-        run = verify_manifest_verbose(
-            cargo,
-            scratch.consumer_manifest,
-            environment,
-            refresh_source=None,
-        )
-        rebuilt_library, rebuilt_metadata = _producer_artifacts(run.output)
-        rebuilt = (
-            rebuilt_library is not None
-            and rebuilt_metadata is not None
-            and rebuilt_library.exists()
-            and rebuilt_metadata.exists()
-        )
+        run = _verify_perturbed(environment, cargo, scratch, expected)
     log.write_text(run.output, encoding="utf-8")
-    found = summaries(run.output)
-    ok = run.exit_code == 0 and summaries_end_with(run.output, [(12, 0), (6, 0)]) and rebuilt
-    return ok, f"exit {run.exit_code}, summaries {found}, rebuilt: {rebuilt}"
+    refused = (
+        run.exit_code == 2
+        and "missing producer library" in run.output
+        and not summaries(run.output)
+    )
+    return refused, run.output.strip()
 
 
 def _changed_metadata(
@@ -158,41 +202,18 @@ def _changed_metadata(
     return changed_bytes
 
 
-def _is_kept_assertion(source: Path, item: tuple[str, Path, int]) -> bool:
-    """Report whether one located diagnostic is a kept-assertion failure."""
-    text, path, line = item
-    return (
-        "assertion failed" in text
-        and path == source.resolve()
-        and line in _lines(source, "assert(kept@ == view@);")
-    )
-
-
-def _paired_assertions(scratch, run) -> bool:
-    """Report whether the consumer failed exactly its two kept assertions."""
-    located = located_diagnostics(run.output, scratch.consumer)
-    kept_lines = _lines(scratch.consumer_source, "assert(kept@ == view@);")
-    return (
-        len(kept_lines) == 2
-        and len(located) == 2
-        and sum(
-            _is_kept_assertion(scratch.consumer_source, item) for item in located
-        )
-        == 2
-    )
-
-
 def swapped_metadata(
     environment: dict[str, str], cargo: str, log: Path
 ) -> tuple[bool, str]:
-    """Require stale metadata from a changed producer to fail consumer proofs.
+    """Require changed producer metadata to be refused before verification.
 
     The changed and positive producers are built from one scratch path so the
     weakened ``.vir`` resolves the producer sources in the positive build's
     tree rather than failing with an unsupported-type error on a foreign path.
     The changed producer is built first, its metadata saved, and the source
-    restored before the positive build; the positive ``.rmeta`` is then paired
-    with the weakened ``.vir`` and the consumer is re-verified.
+    restored before the positive build; overwriting the positive ``.vir`` with
+    those bytes must then be refused by the digest preflight before the
+    consumer is verified.
     """
     with disposable_tree() as scratch:
         changed_bytes = _changed_metadata(scratch, environment, cargo)
@@ -202,17 +223,19 @@ def swapped_metadata(
         paths = setup.ready_paths()
         if paths is None:
             return False, "the positive setup produced no identifiable metadata file"
-        _, metadata = paths
+        library, metadata = paths
+        if not library.exists():
+            return False, "the positive setup produced no identifiable library file"
+        expected = ArtefactBinding.from_paths(library, metadata)
         metadata.write_bytes(changed_bytes)
-        scratch.consumer_source.touch()
-        run = verify_manifest(
-            cargo, scratch.consumer_manifest, environment, refresh_source=None
-        )
-        matched = _paired_assertions(scratch, run)
+        run = _verify_perturbed(environment, cargo, scratch, expected)
     log.write_text(run.output, encoding="utf-8")
-    found = summaries(run.output)
-    ok = run.exit_code != 0 and summaries_end_with(run.output, [(4, 2)]) and matched
-    return ok, f"exit {run.exit_code}, summaries {found}, paired diagnostics: {matched}"
+    refused = (
+        run.exit_code == 2
+        and "metadata digest changed" in run.output
+        and not summaries(run.output)
+    )
+    return refused, run.output.strip()
 
 
 def _broken_producer_diagnostic(scratch, run) -> bool:
@@ -222,6 +245,25 @@ def _broken_producer_diagnostic(scratch, run) -> bool:
         "seeded rebuild failure" in text
         and path == scratch.producer_source.resolve()
         for text, path, _ in located
+    )
+
+
+def _seed_failed_rebuild(scratch) -> bool:
+    """Insert the compile error that must break the producer rebuild."""
+    return replace_once(
+        scratch.producer_source,
+        IDENTITY_CONTRACT,
+        'compile_error!("seeded rebuild failure");\n' + IDENTITY_CONTRACT,
+    )
+
+
+def _failed_rebuild_ok(run: Run, matched: bool, old_library_removed: bool) -> bool:
+    """Require failure at the seeded line with no summary and the old library gone."""
+    return (
+        run.exit_code != 0
+        and not summaries(run.output)
+        and matched
+        and old_library_removed
     )
 
 
@@ -235,30 +277,19 @@ def failed_rebuild(
         if paths is None:
             return False, "the positive setup produced no identifiable library file"
         library, metadata = paths
-        had_metadata = metadata.exists()
-        inserted = replace_once(
-            scratch.producer_source,
-            IDENTITY_CONTRACT,
-            'compile_error!("seeded rebuild failure");\n' + IDENTITY_CONTRACT,
-        )
-        if not inserted:
+        if not (library.exists() and metadata.exists()):
+            return False, "the positive setup did not leave both old producer artefacts"
+        if not _seed_failed_rebuild(scratch):
             return False, "the failed-rebuild substitution did not apply"
         run = verify_manifest(
             cargo, scratch.consumer_manifest, environment, refresh_source=None
         )
         matched = _broken_producer_diagnostic(scratch, run)
-        old_gone = not library.exists() and had_metadata
+        old_removed = not library.exists()
+        ok = _failed_rebuild_ok(run, matched, old_removed)
     log.write_text(run.output, encoding="utf-8")
     found = summaries(run.output)
-    ok = run.exit_code != 0 and not found and matched and old_gone
     return ok, (
         f"exit {run.exit_code}, summaries {found}, paired diagnostic: {matched}, "
-        f"old library removed: {old_gone}"
+        f"old library removed: {old_removed}"
     )
-
-
-def _lines(path: Path, needle: str) -> tuple[int, ...]:
-    """Return every one-based line containing ``needle``, in order."""
-    from verus_identity_scratch import lines_containing
-
-    return lines_containing(path, needle)

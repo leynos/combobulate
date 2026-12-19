@@ -9,7 +9,9 @@ uses its disposition.
 
 from __future__ import annotations
 
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -177,6 +179,34 @@ class IdentityControlDispositionTests(unittest.TestCase):
             check_kani_identity._control_problems(0, decision),
             "a control exiting zero must fail even when a decision reports rejection",
         )
+
+    def test_retained_status_and_log_are_written_for_each_harness(self) -> None:
+        """The checker must leave the raw log and structured status on disk."""
+        decision = self.decision(((True, REJECTED_AS_INTENDED),))
+        entry = {"name": "h::k", "role": "control"}
+        with tempfile.TemporaryDirectory() as directory:
+            log_dir = Path(directory)
+            check_kani_identity._retain(
+                log_dir,
+                entry,
+                check_kani_identity._Retained(
+                    101, "raw harness log\n", decision, ["a problem"]
+                ),
+            )
+            self.assertEqual(
+                (log_dir / "k.log").read_text(encoding="utf-8"),
+                "raw harness log\n",
+                "the raw harness log must be retained verbatim",
+            )
+            status = json.loads((log_dir / "k.status.json").read_text(encoding="utf-8"))
+        self.assertEqual(status["exit_code"], 101, "the raw exit status must be retained")
+        self.assertEqual(status["outcome"], VERIFIED, "the decision outcome must be retained")
+        self.assertEqual(
+            status["negative_controls"],
+            [{"ok": True, "disposition": REJECTED_AS_INTENDED}],
+            "the control disposition must be retained",
+        )
+        self.assertEqual(status["problems"], ["a problem"], "the checker problems must be retained")
 
 
 if __name__ == "__main__":

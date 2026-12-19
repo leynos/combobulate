@@ -134,6 +134,7 @@
     "verus_rust": {
       "value": "1.98.0",
       "sites": [
+        "scripts/tests/test_verus_identity_evidence.py",
         "spec/calibration/builds.json",
         "spec/calibration/shared-workloads-local.json",
         "spec/calibration/verifier-probe.json"
