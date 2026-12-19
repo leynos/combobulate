@@ -563,7 +563,7 @@ intact. Never rewrite shared history or clear shared caches.
   (`4 harnesses matched, 0 did not`), `make verus-identity`
   (`14 steps matched, 0 did not`), and `cs delta --error-on-warnings` with no
   findings. The evidence revision fields are updated in the follow-up commit to
-  the implementation commit.
+  the implementation commit `71b9260`.
 
 ## Surprises & discoveries
 
