@@ -41,17 +41,31 @@ class PositiveSetup(NamedTuple):
     library: Path | None
     metadata: Path | None
 
-    def ready_paths(self) -> tuple[Path, Path] | None:
-        """Return both artefact paths when the metadata file exists."""
-        if self.library is None or self.metadata is None or not self.metadata.exists():
+    def _artefacts(self) -> tuple[Path, Path] | None:
+        """Return both artefact paths when both were found."""
+        if self.library is None:
+            return None
+        if self.metadata is None:
             return None
         return self.library, self.metadata
 
+    def ready_paths(self) -> tuple[Path, Path] | None:
+        """Return both artefact paths when the metadata file exists."""
+        paths = self._artefacts()
+        if paths is None:
+            return None
+        if not paths[1].exists():
+            return None
+        return paths
+
     def library_paths(self) -> tuple[Path, Path] | None:
         """Return both artefact paths when the library file exists."""
-        if self.library is None or self.metadata is None or not self.library.exists():
+        paths = self._artefacts()
+        if paths is None:
             return None
-        return self.library, self.metadata
+        if not paths[0].exists():
+            return None
+        return paths
 
 
 def _positive(scratch, environment: dict[str, str], cargo: str) -> PositiveSetup:
