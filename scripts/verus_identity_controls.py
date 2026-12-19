@@ -67,7 +67,11 @@ def summaries_end_with(output: str, tail: list[tuple[int, int]]) -> bool:
     compares the tail while still refusing any error in an earlier dependency.
     """
     found = summaries(output)
-    if not tail or len(found) < len(tail) or found[-len(tail):] != tail:
+    if not tail:
+        return False
+    if len(found) < len(tail):
+        return False
+    if found[-len(tail):] != tail:
         return False
     return all(errors == 0 for _, errors in found[:-len(tail)])
 
@@ -122,12 +126,7 @@ def cargo_verus(cargo: str, manifest: Path, *, verbose: bool = False) -> list[st
 
 
 def verify_manifest(
-    cargo: str,
-    manifest: Path,
-    environment: dict[str, str],
-    *,
-    refresh_source: Path | None,
-    verbose: bool = False,
+    cargo: str, manifest: Path, environment: dict[str, str], *, refresh_source: Path | None
 ) -> Run:
     """Verify ``manifest``'s crate, optionally refreshing one source file first.
 
@@ -137,9 +136,34 @@ def verify_manifest(
     explicitly, so a control cannot accidentally touch the tracked producer and
     a cached-artefact run passes ``None``.
     """
-    if refresh_source is not None:
-        refresh_source.touch()
-    return verus(cargo_verus(cargo, manifest, verbose=verbose), ROOT, environment)
+    return _verify(cargo, manifest, environment, _VerifyOptions(refresh_source, False))
+
+
+def verify_manifest_verbose(
+    cargo: str, manifest: Path, environment: dict[str, str], *, refresh_source: Path | None
+) -> Run:
+    """Verify ``manifest``'s crate with the running command printed.
+
+    The verbose form is used where a control pairs an imported artefact with
+    the compiler invocation that consumed it.
+    """
+    return _verify(cargo, manifest, environment, _VerifyOptions(refresh_source, True))
+
+
+class _VerifyOptions(NamedTuple):
+    """The optional verification behaviours a caller selects."""
+
+    refresh_source: Path | None
+    verbose: bool
+
+
+def _verify(
+    cargo: str, manifest: Path, environment: dict[str, str], options: _VerifyOptions
+) -> Run:
+    """Run one verification with the selected optional behaviours."""
+    if options.refresh_source is not None:
+        options.refresh_source.touch()
+    return verus(cargo_verus(cargo, manifest, verbose=options.verbose), ROOT, environment)
 
 
 def positive(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, str]:

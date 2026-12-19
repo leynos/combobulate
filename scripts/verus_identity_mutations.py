@@ -16,6 +16,7 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from verus_identity_controls import summaries, summaries_end_with, verify_manifest
+from verus_identity_ordinary import ordinary_output
 from verus_identity_scratch import (
     disposable_consumer,
     disposable_tree,
@@ -81,32 +82,55 @@ class DiagnosticExpectation(NamedTuple):
     kind: str
 
 
+def _diagnostic_matches(
+    found: tuple[str, Path, int], want: DiagnosticExpectation
+) -> bool:
+    """Report whether one located diagnostic is the expected one."""
+    return (
+        found[1] == want.source.resolve()
+        and found[2] == want.line
+        and want.kind in found[0]
+    )
+
+
 def _diagnostics_match(
     output: str,
     base: Path,
     expected: list[DiagnosticExpectation],
 ) -> bool:
     """Report whether ``output`` reports exactly the expected diagnostics."""
-    found = located_diagnostics(output, base)
-    if len(found) != len(expected):
+    remaining = list(located_diagnostics(output, base))
+    if len(remaining) != len(expected):
         return False
-    remaining = list(found)
     for want in expected:
-        target = want.source.resolve()
         match = next(
-            (
-                item
-                for item in remaining
-                if item[1] == target
-                and item[2] == want.line
-                and want.kind in item[0]
-            ),
+            (item for item in remaining if _diagnostic_matches(item, want)),
             None,
         )
         if match is None:
             return False
         remaining.remove(match)
     return not remaining
+
+
+def _single_expectation(
+    source: Path, needle: str, kind: str
+) -> list[DiagnosticExpectation]:
+    """Return the sole expectation at ``needle``'s line, or none when absent."""
+    line = line_containing(source, needle)
+    if line is None:
+        return []
+    return [DiagnosticExpectation(source, line, kind)]
+
+
+def _witness_lines(contract: Path) -> tuple[int, ...]:
+    """Return the producer contract's two witness assertion lines."""
+    return lines_containing(
+        contract, "assert(result@ == view@);"
+    ) + lines_containing(
+        contract,
+        "assert(kept@ == seq![7i64, -3i64, 7i64, 0i64]);",
+    )
 
 
 def stale_metadata(
@@ -127,15 +151,9 @@ def stale_metadata(
             cargo, scratch.consumer_manifest, environment,
             refresh_source=scratch.producer_source,
         )
-        witness_lines = lines_containing(
-            scratch.producer_contract, "assert(result@ == view@);"
-        ) + lines_containing(
-            scratch.producer_contract,
-            "assert(kept@ == seq![7i64, -3i64, 7i64, 0i64]);",
-        )
         expected = [
             DiagnosticExpectation(scratch.producer_contract, line, "assertion failed")
-            for line in witness_lines
+            for line in _witness_lines(scratch.producer_contract)
         ]
         matched = (
             len(expected) == 2
@@ -154,6 +172,61 @@ def stale_metadata(
     )
 
 
+class PostconditionMutation(NamedTuple):
+    """One producer-body mutation and the postcondition line it must break."""
+
+    before: str
+    after: str
+    contract_needle: str
+    label: str
+
+
+IDENTITY_PRESERVATION = PostconditionMutation(
+    IDENTITY_BODY,
+    EMPTY_IDENTITY_BODY,
+    "verus_spec(r => ensures r@ == view@)",
+    "identity postcondition",
+)
+WRONG_CELLS = PostconditionMutation(
+    READ_BODY,
+    WRONG_READ_BODY,
+    "(index as int) < view@.len() ==> r == Some(view@[index as int])",
+    "read-contract",
+)
+
+
+def _postcondition_control(
+    environment: dict[str, str],
+    cargo: str,
+    log: Path,
+    mutation: PostconditionMutation,
+) -> tuple[bool, str]:
+    """Mutate a producer body and require its postcondition to fail alone."""
+    with disposable_tree() as scratch:
+        if not replace_once(scratch.producer_source, mutation.before, mutation.after):
+            return False, f"the {mutation.label} substitution did not apply"
+        run = verify_manifest(
+            cargo, scratch.consumer_manifest, environment,
+            refresh_source=scratch.producer_source,
+        )
+        expected = _single_expectation(
+            scratch.producer_source,
+            mutation.contract_needle,
+            "postcondition not satisfied",
+        )
+        matched = (
+            len(expected) == 1
+            and _diagnostics_match(run.output, scratch.producer, expected)
+        )
+    log.write_text(run.output, encoding="utf-8")
+    found = summaries(run.output)
+    ok = run.exit_code != 0 and summaries_end_with(run.output, [(11, 1)]) and matched
+    return ok, (
+        f"exit {run.exit_code}, summaries {found}, paired {mutation.label} "
+        f"diagnostics: {matched}"
+    )
+
+
 def identity_preservation(
     environment: dict[str, str], cargo: str, log: Path
 ) -> tuple[bool, str]:
@@ -164,37 +237,8 @@ def identity_preservation(
     promises the operand's sequence. The sole failure must be the postcondition
     on the contract attribute of the mutant source.
     """
-    with disposable_tree() as scratch:
-        if not replace_once(scratch.producer_source, IDENTITY_BODY, EMPTY_IDENTITY_BODY):
-            return False, "the identity-preservation substitution did not apply"
-        run = verify_manifest(
-            cargo, scratch.consumer_manifest, environment,
-            refresh_source=scratch.producer_source,
-        )
-        postcondition_line = line_containing(
-            scratch.producer_source, "verus_spec(r => ensures r@ == view@)"
-        )
-        expected = (
-            []
-            if postcondition_line is None
-            else [
-                DiagnosticExpectation(
-                    scratch.producer_source,
-                    postcondition_line,
-                    "postcondition not satisfied",
-                )
-            ]
-        )
-        matched = (
-            len(expected) == 1
-            and _diagnostics_match(run.output, scratch.producer, expected)
-        )
-    log.write_text(run.output, encoding="utf-8")
-    found = summaries(run.output)
-    ok = run.exit_code != 0 and summaries_end_with(run.output, [(11, 1)]) and matched
-    return ok, (
-        f"exit {run.exit_code}, summaries {found}, paired identity "
-        f"postcondition diagnostics: {matched}"
+    return _postcondition_control(
+        environment, cargo, log, IDENTITY_PRESERVATION
     )
 
 
@@ -206,36 +250,34 @@ def wrong_cells(
     The read body returns the first cell whatever the index; its postcondition
     on the contract attribute must reject it at that exact line.
     """
-    with disposable_tree() as scratch:
-        if not replace_once(scratch.producer_source, READ_BODY, WRONG_READ_BODY):
-            return False, "the wrong-cells substitution did not apply"
-        run = verify_manifest(
-            cargo, scratch.consumer_manifest, environment,
-            refresh_source=scratch.producer_source,
-        )
-        contract_line = line_containing(
-            scratch.producer_source,
-            "(index as int) < view@.len() ==> r == Some(view@[index as int])",
-        )
-        expected = (
-            []
-            if contract_line is None
-            else [
-                DiagnosticExpectation(
-                    scratch.producer_source, contract_line, "postcondition not satisfied"
-                )
-            ]
-        )
-        matched = (
-            len(expected) == 1
-            and _diagnostics_match(run.output, scratch.producer, expected)
-        )
-    log.write_text(run.output, encoding="utf-8")
-    found = summaries(run.output)
-    ok = run.exit_code != 0 and summaries_end_with(run.output, [(11, 1)]) and matched
-    return ok, (
-        f"exit {run.exit_code}, summaries {found}, paired read-contract "
-        f"diagnostics: {matched}"
+    return _postcondition_control(environment, cargo, log, WRONG_CELLS)
+
+
+def _route_mismatch(run) -> bool:
+    """Report whether the mutated consumer failed on its expected values."""
+    lines = ordinary_output(run)
+    return (
+        run.exit_code != 0
+        and any("identity must keep the second cell at index one" in line for line in lines)
+        and any("left: Some(7)" in line for line in lines)
+        and any("right: Some(-3)" in line for line in lines)
+    )
+
+
+def _route_restored(run) -> bool:
+    """Report whether the restored consumer exited zero and printed -3."""
+    lines = ordinary_output(run)
+    return run.exit_code == 0 and bool(lines) and lines[0].strip() == "-3"
+
+
+def _route_log(mutated, restored) -> str:
+    """Render both ordinary runs into one reviewable log."""
+    return (
+        f"=== mutated exit {mutated.exit_code} ===\n"
+        + "\n".join(ordinary_output(mutated))
+        + f"\n=== restored exit {restored.exit_code} ===\n"
+        + "\n".join(ordinary_output(restored))
+        + "\n"
     )
 
 
@@ -250,7 +292,7 @@ def route_reversal(
     Restoring the copy's source and rerunning must print ``-3`` again.
     """
     del cargo  # this control runs the ordinary binary, not the verifier
-    from verus_identity_ordinary import ordinary_environment, ordinary_output, run_consumer
+    from verus_identity_ordinary import ordinary_environment, run_consumer
 
     with disposable_consumer() as copy:
         original = copy.source.read_text(encoding="utf-8")
@@ -259,27 +301,9 @@ def route_reversal(
         mutated = run_consumer(ordinary_environment(environment), copy.manifest)
         copy.source.write_text(original, encoding="utf-8")
         restored = run_consumer(ordinary_environment(environment), copy.manifest)
-    log.write_text(
-        f"=== mutated exit {mutated.exit_code} ===\n"
-        + "\n".join(ordinary_output(mutated))
-        + f"\n=== restored exit {restored.exit_code} ===\n"
-        + "\n".join(ordinary_output(restored))
-        + "\n",
-        encoding="utf-8",
-    )
-    mutated_lines = ordinary_output(mutated)
-    restored_lines = ordinary_output(restored)
-    value_mismatch = (
-        mutated.exit_code != 0
-        and any("identity must keep the second cell at index one" in line for line in mutated_lines)
-        and any("left: Some(7)" in line for line in mutated_lines)
-        and any("right: Some(-3)" in line for line in mutated_lines)
-    )
-    restored_ok = (
-        restored.exit_code == 0
-        and bool(restored_lines)
-        and restored_lines[0].strip() == "-3"
-    )
+    log.write_text(_route_log(mutated, restored), encoding="utf-8")
+    value_mismatch = _route_mismatch(mutated)
+    restored_ok = _route_restored(restored)
     ok = value_mismatch and restored_ok
     return ok, (
         f"mutated exit {mutated.exit_code}, value mismatch {value_mismatch}, "

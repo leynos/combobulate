@@ -248,6 +248,35 @@ def _control_statuses(manifest: Manifest, observed: dict[str, _Observed]) -> tup
     return tuple(statuses)
 
 
+def _failure_matches(failure: PropertyResult, expected: str) -> bool:
+    """Report whether ``failure`` names ``expected`` by identifier, property or kind."""
+    return expected in (failure.identifier, failure.property, failure.kind)
+
+
+def _is_unsupported_failure(failure: PropertyResult) -> bool:
+    """Report whether a failed check names an unsupported construct."""
+    return failure.kind == UNSUPPORTED_KIND or UNSUPPORTED_MARKER in failure.description.lower()
+
+
+def _sole_failure(seen: _Observed) -> PropertyResult | None:
+    """Return the control's only failed check across owned and foreign checks."""
+    failures = tuple(
+        item
+        for item in (*seen.properties, *seen.unattributed)
+        if item.status == 'FAILURE'
+    )
+    return failures[0] if len(failures) == 1 else None
+
+
+def _is_isolated_failure(control: Harness, seen: _Observed, failure: PropertyResult) -> bool:
+    """Report whether the failed check belongs to the seeded control alone."""
+    if failure.owner != control.name:
+        return False
+    if seen.unwinding_reported and not failure.is_unwinding:
+        return False
+    return not _is_unsupported_failure(failure)
+
+
 def _rejected_as_intended(control: Harness, seen: _Observed) -> bool:
     """Report whether a control failed only the property the manifest expects.
 
@@ -267,21 +296,10 @@ def _rejected_as_intended(control: Harness, seen: _Observed) -> bool:
     # intended without the manifest ever naming a property.
     if not expected or seen.timed_out:
         return False
-    failures = tuple(
-        item
-        for item in (*seen.properties, *seen.unattributed)
-        if item.status == 'FAILURE'
-    )
-    if len(failures) != 1:
+    failure = _sole_failure(seen)
+    if failure is None or not _is_isolated_failure(control, seen, failure):
         return False
-    failure = failures[0]
-    if failure.owner != control.name:
-        return False
-    if seen.unwinding_reported and not failure.is_unwinding:
-        return False
-    if failure.kind == UNSUPPORTED_KIND or UNSUPPORTED_MARKER in failure.description.lower():
-        return False
-    return expected in (failure.identifier, failure.property, failure.kind)
+    return _failure_matches(failure, expected)
 
 
 def _outcome(log: KaniLog, claims: list[_Observed | None], manifest: Manifest) -> str:

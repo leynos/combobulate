@@ -487,6 +487,31 @@ intact. Never rewrite shared history or clear shared caches.
   `tools/verifier-fixtures/identity-consumer/Cargo.toml` to
   `make prepare-dependencies`, updated the Make command contracts and the
   developer guide, and reran the affected tests and local gates.
+- [x] 2026-12-19. Hosted `build-test` on `b760c5b` still failed after the
+  locked identity-consumer fetch: `make lint` had populated the sparse index
+  with `indexmap 2.15.0`, but the pinned `generate-coverage` action's
+  `Cache cargo artefacts` step then restored an older `Linux-llvmcov-` archive
+  over `~/.cargo/registry`, leaving only `2.14.2` for the offline `--frozen`
+  fixture build. Both coverage lanes now pass `cache-provider: 'external'` so
+  the job's `setup-rust` cache and preparation fetches remain the sole cargo
+  cache owner; workflow contract tests now reject an action-owned cargo cache,
+  and the developer guide records the cache-ownership rule.
+- [x] 2026-12-19. Cleared the CodeScene issues introduced on this branch:
+  refactored the identity/Kani scripts and the formal-workflow contract helper
+  for complex methods, complex conditionals, argument counts, string-heavy
+  arguments, and duplicated trigger checks.
+  `scripts/tests/test_verus_identity.py`,
+  `scripts/tests/test_kani_control_strictness.py` and
+  `scripts/tests/test_kani_log_decide.py` pass 52 tests with 80 subtests, and
+  `cs delta` on the working tree reports no introduced issues.
+- [x] 2026-12-19. The repaired local candidate passed `make lint`, `make test`
+  (native-only 1,041/1,041 and polars-enabled 1,047/1,047, with doctests),
+  `make design-check` (1,340 unittest cases and 1,454 pytest tests with 2,614
+  subtests), `make verus-identity` (`14 steps matched, 0 did not`) and
+  `make kani-identity` (`4 harnesses matched, 0 did not`). The identity driver
+  exposed a missing import in the refactored artefact and rebuild modules; both
+  imports were restored, the optional artefact paths were narrowed for type
+  safety, and the driver reran cleanly.
 - [ ] M3. Reconcile documentation and evidence before closing the item. The
   users' guide, developers' guide, technical design, repository layout,
   ADR-0015, the contents index and the evidence corpus descriptions are
@@ -497,8 +522,8 @@ intact. Never rewrite shared history or clear shared caches.
   both Clippy profiles, both Whitaker profiles, `interrogate`, `yamllint`,
   `actionlint`) and `make test` (both Nextest profiles and doctests) pass.
   Hosted `design-check`, `build-test`, `polars-test`, `polars-lint`, `Verus`,
-  `Kani` and `Gecko Security Review` remain to be confirmed on this repaired
-  candidate before the closing commit ticks
+  `Kani` and `Gecko Security Review` remain to be confirmed on this candidate,
+  which includes the coverage-cache repair, before the closing commit ticks
   [roadmap item 1.2.5](../roadmap.md), adds `spec/evidence/EV-0003.json` and
   its binding and task-completion records, and records the final budget
   numbers. The hosted failure that preceded this repair (`build-test` and
@@ -506,6 +531,10 @@ intact. Never rewrite shared history or clear shared caches.
   the identity consumer fixture's proof profile is a separate workspace) is
   fixed by fetching `tools/verifier-fixtures/identity-consumer/Cargo.toml` in
   `make prepare-dependencies`, with the Make contract stages and tests updated.
+  A second hosted failure on that repair came from the coverage action
+  restoring a stale `Linux-llvmcov-` cargo cache after `make lint`; both lanes
+  now pass `cache-provider: 'external'`, with the workflow contract tests and
+  developer guide updated.
 
 ## Surprises & discoveries
 

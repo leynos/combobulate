@@ -53,6 +53,7 @@ from __future__ import annotations
 import os
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 
@@ -79,6 +80,106 @@ from verus_identity_scratch import ROOT, scratch_parent
 
 app = App(help="Prove the identity producer and its external consumer.")
 
+Step = Callable[[dict[str, str], str, Path], tuple[bool, str]]
+
+
+def _verus_environment(cargo_verus_binary: str, z3: Path) -> dict[str, str]:
+    """Return the environment that isolates and provisions one Verus run.
+
+    A dedicated target directory keeps a proof run from queueing behind an
+    editor's `cargo check`, and gives every step the same fresh build to
+    compare against. The Verus release directory is put on `PATH`: `cargo-verus`
+    locates the `verus` binary by name, and a hosted runner does not have that
+    directory on `PATH` (the install action reports the binary path instead of
+    exporting `PATH`), so without this every `cargo-verus` call fails at once
+    with `env: 'verus': No such file or directory`.
+    """
+    verus_dir = str(Path(cargo_verus_binary).resolve().parent)
+    return {
+        "VERUS_Z3_PATH": str(z3.resolve()),
+        "CARGO_TARGET_DIR": str(ROOT / "target/verus-identity"),
+        "PATH": _with_prefix(verus_dir),
+        # Replace the repository's rustflags outright, as `verus_probe.py` and
+        # `verus_kernel.py` do. The repository `.cargo/config.toml` selects the
+        # `native-clang-linker.sh` wrapper with `-fuse-ld=mold`; the Verus job on
+        # the hosted runner has no `mold`, so every build script's link failed.
+        # Assigning `RUSTFLAGS` displaces those defaults, and Verus's own
+        # toolchain links with its bundled lld.
+        "RUSTFLAGS": "-D warnings",
+        "CARGO_ENCODED_RUSTFLAGS": "-D\x1fwarnings",
+        "CARGO_PROFILE_DEV_CODEGEN_BACKEND": "llvm",
+    }
+
+
+def _log_directory(output: Path | None) -> Path:
+    """Return the directory that receives each step's raw log."""
+    if output is None:
+        return Path(tempfile.mkdtemp(dir=scratch_parent()))
+    output.mkdir(parents=True, exist_ok=True)
+    return output
+
+
+def _step_plan() -> list[tuple[str, str, Step]]:
+    """Return the ordered proof steps and the log file each writes."""
+    return [
+        ("positive", "positive.log", positive),
+        ("artefacts", "artefacts.log", artefact_manifest),
+        ("ordinary", "ordinary.log", ordinary_check),
+        ("negative", "negative.log", negative),
+        ("restored-positive", "restored.log", positive),
+        ("changed-producer", "changed-producer.log", stale_metadata),
+        ("identity-preservation", "identity-preservation.log", identity_preservation),
+        ("wrong-cells", "wrong-cells.log", wrong_cells),
+        ("route-reversal", "route-reversal.log", route_reversal),
+        ("swapped-metadata", "swapped-metadata.log", swapped_metadata),
+        ("missing-metadata", "missing-metadata.log", missing_metadata),
+        ("missing-library", "missing-library.log", missing_library),
+        ("failed-rebuild", "failed-rebuild.log", failed_rebuild),
+        # Restore the positive after the artefact and rebuild controls, so the
+        # last observed state is a clean producer.
+        ("final-positive", "final.log", positive),
+    ]
+
+
+def _run_plan(
+    plan: list[tuple[str, str, Step]],
+    environment: dict[str, str],
+    cargo_verus_binary: str,
+    logs: Path,
+) -> list[tuple[str, Path, tuple[bool, str]]]:
+    """Run steps in order and stop at the first one that misses its outcome."""
+    steps = []
+    for name, filename, step in plan:
+        step_log = logs / filename
+        # Each step runs only after the previous one matched, so a failed control
+        # stops the run rather than letting later steps look like success.
+        outcome = step(environment, cargo_verus_binary, step_log)
+        steps.append((name, step_log, outcome))
+        if not outcome[0]:
+            break
+    return steps
+
+
+def _report(
+    plan: list[tuple[str, str, Step]],
+    steps: list[tuple[str, Path, tuple[bool, str]]],
+) -> int:
+    """Print each step's result and return the pipeline's exit status."""
+    failures = 0
+    for name, step_log, (ok, detail) in steps:
+        print(f"{name}: {'ok' if ok else 'FAILED'} ({detail})", flush=True)
+        if not ok and step_log.exists():
+            # A failed step must name why in the step's own output: the hosted
+            # job log is the only place a reader can see it, and the per-step
+            # file otherwise disappears with the temporary directory.
+            print(_tail(step_log), flush=True)
+        failures += not ok
+    skipped = len(plan) - len(steps)
+    if skipped:
+        print(f"{skipped} steps skipped after a failed step", flush=True)
+    print(f"{len(steps) - failures} steps matched, {failures + skipped} did not", flush=True)
+    return 1 if failures or skipped else 0
+
 
 @app.default
 def main(
@@ -103,75 +204,11 @@ def main(
         raise SystemExit("set CARGO_VERUS to the installed cargo-verus")
     if z3 is None:
         raise SystemExit("set VERUS_Z3_PATH or pass --z3")
-    # A dedicated target directory keeps a proof run from queueing behind an
-    # editor's `cargo check`, and gives every step the same fresh build to
-    # compare against. The Verus release directory is put on `PATH`: `cargo-verus`
-    # locates the `verus` binary by name, and a hosted runner does not have that
-    # directory on `PATH` (the install action reports the binary path instead of
-    # exporting `PATH`), so without this every `cargo-verus` call fails at once
-    # with `env: 'verus': No such file or directory`.
-    verus_dir = str(Path(cargo_verus_binary).resolve().parent)
-    environment = {
-        "VERUS_Z3_PATH": str(z3.resolve()),
-        "CARGO_TARGET_DIR": str(ROOT / "target/verus-identity"),
-        "PATH": _with_prefix(verus_dir),
-        # Replace the repository's rustflags outright, as `verus_probe.py` and
-        # `verus_kernel.py` do. The repository `.cargo/config.toml` selects the
-        # `native-clang-linker.sh` wrapper with `-fuse-ld=mold`; the Verus job on
-        # the hosted runner has no `mold`, so every build script's link failed.
-        # Assigning `RUSTFLAGS` displaces those defaults, and Verus's own
-        # toolchain links with its bundled lld.
-        "RUSTFLAGS": "-D warnings",
-        "CARGO_ENCODED_RUSTFLAGS": "-D\x1fwarnings",
-        "CARGO_PROFILE_DEV_CODEGEN_BACKEND": "llvm",
-    }
-    logs: Path
-    if output is None:
-        logs = Path(tempfile.mkdtemp(dir=scratch_parent()))
-    else:
-        logs = output
-        logs.mkdir(parents=True, exist_ok=True)
-    plan = [
-        ("positive", "positive.log", positive),
-        ("artefacts", "artefacts.log", artefact_manifest),
-        ("ordinary", "ordinary.log", ordinary_check),
-        ("negative", "negative.log", negative),
-        ("restored-positive", "restored.log", positive),
-        ("changed-producer", "changed-producer.log", stale_metadata),
-        ("identity-preservation", "identity-preservation.log", identity_preservation),
-        ("wrong-cells", "wrong-cells.log", wrong_cells),
-        ("route-reversal", "route-reversal.log", route_reversal),
-        ("swapped-metadata", "swapped-metadata.log", swapped_metadata),
-        ("missing-metadata", "missing-metadata.log", missing_metadata),
-        ("missing-library", "missing-library.log", missing_library),
-        ("failed-rebuild", "failed-rebuild.log", failed_rebuild),
-        # Restore the positive after the artefact and rebuild controls, so the
-        # last observed state is a clean producer.
-        ("final-positive", "final.log", positive),
-    ]
-    steps = []
-    for name, filename, step in plan:
-        step_log = logs / filename
-        # Each step runs only after the previous one matched, so a failed control
-        # stops the run rather than letting later steps look like success.
-        outcome = step(environment, cargo_verus_binary, step_log)
-        steps.append((name, step_log, outcome))
-        if not outcome[0]:
-            break
-    failures = 0
-    for name, step_log, (ok, detail) in steps:
-        print(f"{name}: {'ok' if ok else 'FAILED'} ({detail})", flush=True)
-        if not ok and step_log.exists():
-            # A failed step must name why in the step's own output: the hosted
-            # job log is the only place a reader can see it, and the per-step
-            # file otherwise disappears with the temporary directory.
-            print(_tail(step_log), flush=True)
-        failures += not ok
-    skipped = len(plan) - len(steps)
-    if skipped:
-        print(f"{skipped} steps skipped after a failed step", flush=True)
-    print(f"{len(steps) - failures} steps matched, {failures + skipped} did not", flush=True)
-    return 1 if failures or skipped else 0
+    environment = _verus_environment(cargo_verus_binary, z3)
+    logs = _log_directory(output)
+    plan = _step_plan()
+    steps = _run_plan(plan, environment, cargo_verus_binary, logs)
+    return _report(plan, steps)
 
 
 def _tail(log: Path, lines: int = 20) -> str:

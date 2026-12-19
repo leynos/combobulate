@@ -12,11 +12,17 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from verus_identity_artefacts import _producer_artifacts
-from verus_identity_controls import summaries, summaries_end_with, verify_manifest
+from verus_identity_controls import (
+    summaries,
+    summaries_end_with,
+    verify_manifest,
+    verify_manifest_verbose,
+)
 from verus_identity_mutations import (
     IDENTITY_CONTRACT,
     WEAKENED_CONTRACT,
@@ -29,21 +35,47 @@ from verus_identity_scratch import (
 )
 
 
+class PositiveSetup(NamedTuple):
+    """A positive scratch build's producer artefacts for a control to consume."""
+
+    library: Path | None
+    metadata: Path | None
+
+    def ready_paths(self) -> tuple[Path, Path] | None:
+        """Return both artefact paths when the metadata file exists."""
+        if self.library is None or self.metadata is None or not self.metadata.exists():
+            return None
+        return self.library, self.metadata
+
+    def library_paths(self) -> tuple[Path, Path] | None:
+        """Return both artefact paths when the library file exists."""
+        if self.library is None or self.metadata is None or not self.library.exists():
+            return None
+        return self.library, self.metadata
+
+
+def _positive(scratch, environment: dict[str, str], cargo: str) -> PositiveSetup:
+    """Build the positive consumer once and return its producer artefacts."""
+    run = verify_manifest_verbose(
+        cargo,
+        scratch.consumer_manifest,
+        environment,
+        refresh_source=scratch.producer_source,
+    )
+    library, metadata = _producer_artifacts(run.output)
+    return PositiveSetup(library, metadata)
+
+
 def missing_metadata(
     environment: dict[str, str], cargo: str, log: Path
 ) -> tuple[bool, str]:
     """Require a missing producer ``.vir`` to refuse before consumer verification."""
     with disposable_tree() as scratch:
-        first = verify_manifest(
-            cargo,
-            scratch.consumer_manifest,
-            environment,
-            refresh_source=scratch.producer_source,
-            verbose=True,
-        )
-        library, metadata = _producer_artifacts(first.output)
-        if library is None or metadata is None or not metadata.exists():
+        setup = _positive(scratch, environment, cargo)
+        paths = setup.ready_paths()
+        if paths is None:
             return False, "the positive setup produced no identifiable metadata file"
+        _, metadata = paths
         metadata.unlink()
         scratch.consumer_source.touch()
         run = verify_manifest(
@@ -63,24 +95,18 @@ def missing_library(
 ) -> tuple[bool, str]:
     """Require deleting the library and metadata to force a clean rebuild."""
     with disposable_tree() as scratch:
-        first = verify_manifest(
-            cargo,
-            scratch.consumer_manifest,
-            environment,
-            refresh_source=scratch.producer_source,
-            verbose=True,
-        )
-        library, metadata = _producer_artifacts(first.output)
-        if library is None or metadata is None or not metadata.exists():
+        setup = _positive(scratch, environment, cargo)
+        paths = setup.ready_paths()
+        if paths is None:
             return False, "the positive setup produced no identifiable artefacts"
+        library, metadata = paths
         library.unlink()
         metadata.unlink()
-        run = verify_manifest(
+        run = verify_manifest_verbose(
             cargo,
             scratch.consumer_manifest,
             environment,
             refresh_source=None,
-            verbose=True,
         )
         rebuilt_library, rebuilt_metadata = _producer_artifacts(run.output)
         rebuilt = (
@@ -93,6 +119,53 @@ def missing_library(
     found = summaries(run.output)
     ok = run.exit_code == 0 and summaries_end_with(run.output, [(12, 0), (6, 0)]) and rebuilt
     return ok, f"exit {run.exit_code}, summaries {found}, rebuilt: {rebuilt}"
+
+
+def _changed_metadata(
+    scratch, environment: dict[str, str], cargo: str
+) -> bytes | None:
+    """Build the weakened producer and return the metadata bytes it emitted."""
+    original = scratch.producer_source.read_text(encoding="utf-8")
+    if not replace_once(scratch.producer_source, IDENTITY_CONTRACT, WEAKENED_CONTRACT):
+        return None
+    changed = verify_manifest_verbose(
+        cargo,
+        scratch.consumer_manifest,
+        environment,
+        refresh_source=None,
+    )
+    _, changed_metadata = _producer_artifacts(changed.output)
+    if changed_metadata is None:
+        changed_metadata = producer_running_vir(changed.output)
+    if changed_metadata is None or not changed_metadata.exists():
+        return None
+    changed_bytes = changed_metadata.read_bytes()
+    scratch.producer_source.write_text(original, encoding="utf-8")
+    return changed_bytes
+
+
+def _is_kept_assertion(source: Path, item: tuple[str, Path, int]) -> bool:
+    """Report whether one located diagnostic is a kept-assertion failure."""
+    text, path, line = item
+    return (
+        "assertion failed" in text
+        and path == source.resolve()
+        and line in _lines(source, "assert(kept@ == view@);")
+    )
+
+
+def _paired_assertions(scratch, run) -> bool:
+    """Report whether the consumer failed exactly its two kept assertions."""
+    located = located_diagnostics(run.output, scratch.consumer)
+    kept_lines = _lines(scratch.consumer_source, "assert(kept@ == view@);")
+    return (
+        len(kept_lines) == 2
+        and len(located) == 2
+        and sum(
+            _is_kept_assertion(scratch.consumer_source, item) for item in located
+        )
+        == 2
+    )
 
 
 def swapped_metadata(
@@ -108,55 +181,34 @@ def swapped_metadata(
     with the weakened ``.vir`` and the consumer is re-verified.
     """
     with disposable_tree() as scratch:
-        original = scratch.producer_source.read_text(encoding="utf-8")
-        if not replace_once(scratch.producer_source, IDENTITY_CONTRACT, WEAKENED_CONTRACT):
-            return False, "the weakened-contract substitution did not apply"
-        changed = verify_manifest(
-            cargo,
-            scratch.consumer_manifest,
-            environment,
-            refresh_source=None,
-            verbose=True,
-        )
-        _, changed_metadata = _producer_artifacts(changed.output)
-        if changed_metadata is None:
-            changed_metadata = producer_running_vir(changed.output)
-        if changed_metadata is None or not changed_metadata.exists():
-            return False, f"the changed producer emitted no metadata ({changed.exit_code})"
-        changed_bytes = changed_metadata.read_bytes()
-        scratch.producer_source.write_text(original, encoding="utf-8")
-        first = verify_manifest(
-            cargo,
-            scratch.consumer_manifest,
-            environment,
-            refresh_source=None,
-            verbose=True,
-        )
-        library, metadata = _producer_artifacts(first.output)
-        if library is None or metadata is None or not metadata.exists():
+        changed_bytes = _changed_metadata(scratch, environment, cargo)
+        if changed_bytes is None:
+            return False, "the changed producer emitted no metadata"
+        setup = _positive(scratch, environment, cargo)
+        paths = setup.ready_paths()
+        if paths is None:
             return False, "the positive setup produced no identifiable metadata file"
+        _, metadata = paths
         metadata.write_bytes(changed_bytes)
         scratch.consumer_source.touch()
         run = verify_manifest(
             cargo, scratch.consumer_manifest, environment, refresh_source=None
         )
-        kept_lines = _lines(scratch.consumer_source, "assert(kept@ == view@);")
-        located = located_diagnostics(run.output, scratch.consumer)
-        matched = (
-            len(kept_lines) == 2
-            and len(located) == 2
-            and sum(
-                "assertion failed" in text
-                and path == scratch.consumer_source.resolve()
-                and line in kept_lines
-                for text, path, line in located
-            )
-            == 2
-        )
+        matched = _paired_assertions(scratch, run)
     log.write_text(run.output, encoding="utf-8")
     found = summaries(run.output)
     ok = run.exit_code != 0 and summaries_end_with(run.output, [(4, 2)]) and matched
     return ok, f"exit {run.exit_code}, summaries {found}, paired diagnostics: {matched}"
+
+
+def _broken_producer_diagnostic(scratch, run) -> bool:
+    """Report whether the rebuild failed at the seeded compile_error line."""
+    located = located_diagnostics(run.output, scratch.producer)
+    return any(
+        "seeded rebuild failure" in text
+        and path == scratch.producer_source.resolve()
+        for text, path, _ in located
+    )
 
 
 def failed_rebuild(
@@ -164,16 +216,11 @@ def failed_rebuild(
 ) -> tuple[bool, str]:
     """Require a broken producer to fail its rebuild with old outputs present."""
     with disposable_tree() as scratch:
-        first = verify_manifest(
-            cargo,
-            scratch.consumer_manifest,
-            environment,
-            refresh_source=scratch.producer_source,
-            verbose=True,
-        )
-        library, metadata = _producer_artifacts(first.output)
-        if library is None or metadata is None or not library.exists():
+        setup = _positive(scratch, environment, cargo)
+        paths = setup.library_paths()
+        if paths is None:
             return False, "the positive setup produced no identifiable library file"
+        library, metadata = paths
         had_metadata = metadata.exists()
         inserted = replace_once(
             scratch.producer_source,
@@ -185,12 +232,7 @@ def failed_rebuild(
         run = verify_manifest(
             cargo, scratch.consumer_manifest, environment, refresh_source=None
         )
-        located = located_diagnostics(run.output, scratch.producer)
-        matched = any(
-            "seeded rebuild failure" in text
-            and path == scratch.producer_source.resolve()
-            for text, path, _ in located
-        )
+        matched = _broken_producer_diagnostic(scratch, run)
         old_gone = not library.exists() and had_metadata
     log.write_text(run.output, encoding="utf-8")
     found = summaries(run.output)
