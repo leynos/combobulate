@@ -409,12 +409,14 @@ after any change to a premise, result clause or build profile.
 
 ## Risks
 
-### Budget status (2026-12-18)
+### Budget status (2026-12-19)
 
 Measured by the rule above (cumulative additions plus deletions from the
-recorded implementation base, whole files counted once, ExecPlans excluded):
+recorded implementation base, whole files counted once, ExecPlans excluded).
+The earlier 2026-12-18 measurement was 6,651 code, 419 configuration and 636
+documentation lines.
 
-- **Code: 6,651 lines across 52 files**, against a ceiling of 1,600 across 24.
+- **Code: 6,991 lines across 56 files**, against a ceiling of 1,600 across 24.
   Every new code file is within the 400-line per-file limit
   (`export_roadmap.py` at 405 lines is pre-existing and untouched). The overrun
   is real and is recorded rather than absorbed. The producer's contracts and
@@ -422,22 +424,26 @@ recorded implementation base, whole files counted once, ExecPlans excluded):
   fixture and its proof-control corpus (positive and four control logs), the
   Kani subject, the fourteen-step identity pipeline split over seven Python
   modules, the Kani strictness rules and their tests, the compile-time contract
-  fixture with its cfg-gated failing binaries, and the new ordinary end-to-end
-  Rust test are together more than the draft anticipated. Owner direction on
-  amending the ceiling has been requested and has not been received; under the
-  task instruction to continue to completion, no scope was cut and the evidence
-  was completed. The earlier proposal was to amend the code ceiling to 2,000
-  lines; the delivered code also exceeds 2,000, so the amendment asked for is
-  correspondingly larger.
-- **Configuration: 419 lines across 12 files**, within the 800-line ceiling but
-  four files over the eight-file limit: the compile-time contract fixture's
+  fixture with its cfg-gated failing binaries, the ordinary end-to-end Rust
+  test, the coverage-cache workflow regression tests and the CodeScene refactor
+  of the identity/Kani scripts and formal-workflow contract are together more
+  than the draft anticipated. Owner direction on amending the ceiling has been
+  requested and has not been received; under the task instruction to continue
+  to completion, no scope was cut and the evidence was completed. The earlier
+  proposal was to amend the code ceiling to 2,000 lines; the delivered code
+  also exceeds 2,000, so the amendment asked for is correspondingly larger.
+- **Configuration: 597 lines across 18 files**, within the 800-line ceiling but
+  ten files over the eight-file limit: the compile-time contract fixture's
   manifest and lockfile, the identity consumer's manifest and lockfile, the
-  Kani subject's manifest and lockfile, and the changed workflow and nextest
-  configuration join the root manifests, producer manifest and toolchain
-  profile record. No production dependency was added.
-- **Documentation: 636 lines across 8 files**, over the 400-line ceiling at the
+  Kani subject's manifest and lockfile, the two coverage workflow steps, the
+  changed formal workflow, nextest configuration, toolchain profile record and
+  closure records (`spec/evidence/EV-0003.json`, its binding, the task
+  completion record and the regenerated roadmap export) join the root manifests
+  and producer manifest. No production dependency was added.
+- **Documentation: 685 lines across 9 files**, over the 400-line ceiling at the
   eight-file limit. The overrun is ADR-0015, the proof and fixture descriptions
-  in the guides and repository layout, and the regenerated validation report.
+  in the guides and repository layout, the coverage cache-ownership note, the
+  closed roadmap entry, and the regenerated validation report.
 
 The pinned verifiers may reject shared storage or a facade dependency. Probe
 the smallest real path first. A narrower certified boundary requires owner
@@ -512,24 +518,27 @@ intact. Never rewrite shared history or clear shared caches.
   exposed a missing import in the refactored artefact and rebuild modules; both
   imports were restored, the optional artefact paths were narrowed for type
   safety, and the driver reran cleanly.
-- [ ] M3. Reconcile documentation and evidence before closing the item. The
+- [x] M3. Reconcile documentation and evidence before closing the item. The
   users' guide, developers' guide, technical design, repository layout,
   ADR-0015, the contents index and the evidence corpus descriptions are
-  written. On the repaired implementation candidate, `make check-fmt`,
-  `make markdownlint` (0 issues, with the spelling gate passing), `make nixie`,
-  `make design-check`, `make kani-identity` (`4 harnesses matched, 0 did not`),
-  `make verus-identity` (`14 steps matched, 0 did not`), `make lint` (rustdoc,
-  both Clippy profiles, both Whitaker profiles, `interrogate`, `yamllint`,
-  `actionlint`) and `make test` (both Nextest profiles and doctests) pass.
-  Hosted `design-check`, `build-test`, `polars-test`, `polars-lint`, `Verus`,
-  `Kani` and `Gecko Security Review` remain to be confirmed on this candidate,
-  which includes the coverage-cache repair, before the closing commit ticks
-  [roadmap item 1.2.5](../roadmap.md), adds `spec/evidence/EV-0003.json` and
-  its binding and task-completion records, and records the final budget
-  numbers. The hosted failure that preceded this repair (`build-test` and
-  `polars-test` could not resolve `indexmap 2.15.0` under `--frozen` because
-  the identity consumer fixture's proof profile is a separate workspace) is
-  fixed by fetching `tools/verifier-fixtures/identity-consumer/Cargo.toml` in
+  written. The repaired implementation candidate `20f366c` and the closure
+  candidate passed `make check-fmt`, `make markdownlint` (0 issues, with the
+  spelling gate passing), `make nixie`, `make design-check` (1,340 unittest
+  cases and 1,454 pytest tests with 2,614 subtests), `make kani-identity`
+  (`4 harnesses matched, 0 did not`), `make verus-identity`
+  (`14 steps matched, 0 did not`), `make lint` (rustdoc, both Clippy profiles,
+  both Whitaker profiles, `interrogate`, `yamllint`, `actionlint`) and
+  `make test` (native-only 1,041/1,041 and polars-enabled 1,047/1,047, with
+  doctests). Hosted `design-check`, `build-test`, `polars-test`, `polars-lint`,
+  `Verus`, `Kani` and `Gecko Security Review` passed on `20f366c`, which
+  includes the coverage-cache repair. The closing commit ticks
+  [roadmap item 1.2.5](../roadmap.md), adds `spec/evidence/EV-0003.json` bound
+  at `proof` to `20f366c` with its binding and task-completion records, and
+  records the final budgets above. The hosted failure that preceded this repair
+  (`build-test` and `polars-test` could not resolve `indexmap 2.15.0` under
+  `--frozen` because the identity consumer fixture's proof profile is a
+  separate workspace) is fixed by fetching
+  `tools/verifier-fixtures/identity-consumer/Cargo.toml` in
   `make prepare-dependencies`, with the Make contract stages and tests updated.
   A second hosted failure on that repair came from the coverage action
   restoring a stale `Linux-llvmcov-` cargo cache after `make lint`; both lanes

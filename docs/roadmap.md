@@ -166,7 +166,7 @@ baseline dependency lock. See `technical-design.md` §§3-4, 7, 10.
     (`scripts/tests/fixtures/evidence_gate_rules.json`) from Rust over every
     abstract state, and register the Verus and Kani log parsers for this
     kernel's evidence.
-- [ ] 1.2.5. Export the first collection model and verified dependency for an
+- [x] 1.2.5. Export the first collection model and verified dependency for an
   external identity consumer.
   - Requires 1.2.4.
   - See `technical-design.md` §§4, 17.
