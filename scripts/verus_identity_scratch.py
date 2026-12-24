@@ -227,6 +227,20 @@ def compiler_artifacts(output: str, target: str) -> list[dict[str, Any]]:
     return found
 
 
+def producer_artifacts(output: str) -> tuple[Path | None, Path | None]:
+    """Return the producer ``.rmeta`` and sibling ``.vir`` named by this build."""
+    libraries = [
+        Path(name)
+        for artifact in compiler_artifacts(output, "combobulate_identity")
+        for name in artifact.get("filenames", [])
+        if name.endswith(".rmeta")
+    ]
+    if len(libraries) != 1:
+        return None, None
+    library = libraries[0].resolve()
+    return library, library.with_suffix(".vir")
+
+
 def consumer_externs(output: str) -> list[tuple[str, Path]]:
     """Return every ``--extern`` binding on the consumer's ``rustc`` command."""
     bindings: list[tuple[str, Path]] = []

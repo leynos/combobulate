@@ -39,7 +39,7 @@ the [technical design](technical-design.md) remain a delivery proposal.
 | `scripts/verus_kernel_record.py`                   | Writes one kernel's observations, source digests, identity and admission statement.                     |
 | `scripts/verus_kernel_identity.py`                 | Composes the DL-14 identity tuple naming the operation a proof record is about.                         |
 | `scripts/verus_identity.py`                        | Runs the identity producer and consumer proof pipeline, its artefact binding and every control.         |
-| `scripts/verus_identity_controls.py`               | Verus wrapper, summaries, and the positive and negative consumer controls.                              |
+| `scripts/verus_identity_controls.py`               | Verus wrapper, summaries, artefact preflight, and the positive and negative consumer controls.          |
 | `scripts/verus_identity_artefacts.py`              | Binds imported producer `.rmeta` and `.vir`, source digests and tool evidence into the manifest.        |
 | `scripts/verus_identity_mutations.py`              | Producer contract, identity, read and consumer route mutation controls on disposable copies.            |
 | `scripts/verus_identity_ordinary.py`               | Runs the verifier-free consumer profile and records its graph and output.                               |

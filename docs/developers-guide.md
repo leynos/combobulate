@@ -1901,24 +1901,25 @@ Three targets cover it, and none is part of `make test`:
   whose empty body fails the postcondition; a wrong-cells control that makes
   `read_i64` return the first cell; a route-reversal control on the ordinary
   consumer; swapped-metadata and missing-library controls refused by the
-  artefact digest preflight before the perturbed pair is verified; a
-  missing-metadata refusal before any verification summary; a failed-rebuild
-  control with old outputs present; and a final positive. Each step keeps its
-  raw log and the `identity-status.json` summary under
-  `$VERUS_IDENTITY_LOG_DIR` (default `target/identity-proof-logs`), and the
-  hosted job uploads that directory as `verus-identity-logs` even when a step
-  fails. The artefact step writes `identity-artefacts.json` binding the
-  producer's `.rmeta` library and `.vir` verification metadata, the consumer's
-  actual `--extern` imports, producer and consumer source digests, lockfile
-  digest, revision, target, tool versions and flags, and publishes it only
-  after every binding check passes. Rust compiler provenance comes from the
-  verification toolchain named by Verus's `version.json`, not from the host
-  `cargo -vV` output. The summary line alone is not the evidence. A cached
-  producer prints no `verification results` line, so the script touches the
-  producer's source before every run that must show both crates. Mutation
-  controls work on disposable copies under `target/`, never the tracked files.
-  The ordinary check writes `identity-ordinary.json` after a clean graph and
-  binary run, and strips host queue notices before recording.
+  artefact digest preflight through the same guarded consumer route the
+  positive step uses after binding its producer pair; a missing-metadata
+  refusal before any verification summary; a failed-rebuild control with old
+  outputs present; and a final positive. Each step keeps its raw log and the
+  `identity-status.json` summary under `$VERUS_IDENTITY_LOG_DIR` (default
+  `target/identity-proof-logs`), and the hosted job uploads that directory as
+  `verus-identity-logs` even when a step fails. The artefact step writes
+  `identity-artefacts.json` binding the producer's `.rmeta` library and `.vir`
+  verification metadata, the consumer's actual `--extern` imports, producer and
+  consumer source digests, lockfile digest, revision, target, tool versions and
+  flags, and publishes it only after every binding check passes. Rust compiler
+  provenance comes from the verification toolchain named by Verus's
+  `version.json`, not from the host `cargo -vV` output. The summary line alone
+  is not the evidence. A cached producer prints no `verification results` line,
+  so the script touches the producer's source before every run that must show
+  both crates. Mutation controls work on disposable copies under `target/`,
+  never the tracked files. The ordinary check writes `identity-ordinary.json`
+  after a clean graph and binary run, and strips host queue notices before
+  recording.
 - `make kani-identity` runs `scripts/check_kani_identity.py`, which decides each
   harness in `tools/verifier-fixtures/kani-identity` from its log against that
   subject's `harness-manifest.json`. The manifest is narrowed by the

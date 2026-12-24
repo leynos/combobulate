@@ -11,6 +11,7 @@ repository's per-file length limit.
 
 from __future__ import annotations
 
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -24,6 +25,7 @@ from verus_identity_scratch import (
     disposable_tree,
     line_containing,
     located_diagnostics,
+    producer_artifacts,
     replace_once,
 )
 
@@ -166,6 +168,63 @@ def _verify(
     return verus(cargo_verus(cargo, manifest, verbose=options.verbose), ROOT, environment)
 
 
+class ArtefactBinding(NamedTuple):
+    """The producer artefacts and digests a consumer verification must consume."""
+
+    library: Path
+    metadata: Path
+    library_digest: str
+    metadata_digest: str
+
+    @classmethod
+    def from_paths(cls, library: Path, metadata: Path) -> "ArtefactBinding":
+        """Return the binding for the two existing producer artefacts."""
+        return cls(library, metadata, _digest(library), _digest(metadata))
+
+
+def _digest(path: Path) -> str:
+    """Return the SHA-256 hex digest of one file."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def preflight_refusal(expected: ArtefactBinding) -> str | None:
+    """Return why the consumer must not verify, or ``None`` when the pair matches."""
+    for role, path, digest in (
+        ("library", expected.library, expected.library_digest),
+        ("metadata", expected.metadata, expected.metadata_digest),
+    ):
+        if not path.exists():
+            return f"refused before consumer verification: missing producer {role} {path}"
+        actual = _digest(path)
+        if actual != digest:
+            return (
+                f"refused before consumer verification: producer {role} digest changed "
+                f"from {digest} to {actual}"
+            )
+    return None
+
+
+def verify_bound_manifest(
+    environment: dict[str, str], cargo: str, scratch, expected: ArtefactBinding
+) -> Run:
+    """Verify a consumer only after its bound producer artefacts still match.
+
+    This is the normal consumer verification route: the positive step binds the
+    producer pair it just built and then verifies the consumer through this
+    entry point, and the perturbation controls call the same route to show a
+    changed or missing pair is refused before any verifier invocation. A
+    consumer source refresh forces its summary to appear even when the bound
+    producer is still cached.
+    """
+    refusal = preflight_refusal(expected)
+    if refusal is not None:
+        return Run(2, 0, 0, f"{refusal}\n")
+    scratch.consumer_source.touch()
+    return verify_manifest(
+        cargo, scratch.consumer_manifest, environment, refresh_source=None
+    )
+
+
 def _positive_ok(run: Run) -> bool:
     """Report whether a positive run verified the producer and consumer tail.
 
@@ -177,19 +236,78 @@ def _positive_ok(run: Run) -> bool:
     return run.exit_code == 0 and summaries_end_with(run.output, [(12, 0), (6, 0)])
 
 
+def _binding_from_build(run: Run) -> ArtefactBinding | None:
+    """Return the binding for the producer artefacts one verbose build emitted."""
+    library, metadata = producer_artifacts(run.output)
+    if library is None or metadata is None:
+        return None
+    if not (library.exists() and metadata.exists()):
+        return None
+    return ArtefactBinding.from_paths(library, metadata)
+
+
+def _bound_consumer_ok(run: Run) -> bool:
+    """Require the guarded consumer run to verify the consumer tail cleanly."""
+    return run.succeeded and summaries_end_with(run.output, [(6, 0)])
+
+
+def _positive_log(build: Run, bound: Run | None) -> str:
+    """Render the build and guarded consumer runs into one reviewable log."""
+    if bound is None:
+        return build.output
+    return (
+        "=== build and bind producer ===\n"
+        + build.output
+        + "\n=== bound consumer verification ===\n"
+        + bound.output
+    )
+
+
+def _positive_bound(
+    environment: dict[str, str],
+    cargo: str,
+    scratch,
+    build: Run,
+) -> Run | None:
+    """Run the guarded consumer verification for a clean positive build."""
+    if not _positive_ok(build):
+        return None
+    binding = _binding_from_build(build)
+    if binding is None:
+        return None
+    return verify_bound_manifest(environment, cargo, scratch, binding)
+
+
+def _bound_detail(bound: Run | None, bound_ok: bool) -> str:
+    """Describe the guarded consumer run, naming a refusal's first line."""
+    if bound is None:
+        return "bound consumer not run"
+    if bound_ok:
+        return f"bound consumer exit {bound.exit_code}"
+    lines = bound.output.strip().splitlines()
+    first = lines[0] if lines else "no output"
+    return f"bound consumer exit {bound.exit_code}: {first}"
+
+
 def positive(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, str]:
-    """Run the positive consumer proof in a fresh copy and require both crates."""
+    """Run the positive proof and verify its bound pair through the guarded route."""
+    bound: Run | None = None
     with disposable_tree() as scratch:
-        run = verify_manifest(
+        build = verify_manifest_verbose(
             cargo,
             scratch.consumer_manifest,
             environment,
             refresh_source=scratch.producer_source,
         )
-    log.write_text(run.output, encoding="utf-8")
-    found = summaries(run.output)
-    ok = _positive_ok(run)
-    return ok, f"exit {run.exit_code}, {run.verified} verified over {len(found)} crates"
+        bound = _positive_bound(environment, cargo, scratch, build)
+        bound_ok = bound is not None and _bound_consumer_ok(bound)
+    log.write_text(_positive_log(build, bound), encoding="utf-8")
+    found = summaries(build.output)
+    ok = _positive_ok(build) and bound_ok
+    return ok, (
+        f"exit {build.exit_code}, {build.verified} verified over {len(found)} crates; "
+        f"{_bound_detail(bound, bound_ok)}"
+    )
 
 
 def negative(environment: dict[str, str], cargo: str, log: Path) -> tuple[bool, str]:

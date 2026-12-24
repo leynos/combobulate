@@ -174,15 +174,19 @@ agreement check; attributing the verified contract to the facade's
 The 2026-12-17 amendment's points 5 and 6 are tightened in response to the
 production review:
 
-1. **Preflight refusal.** A missing producer library or metadata whose digest
-   differs from the fresh positive pair is refused by the guarded verification
-   path's artefact preflight before `verify_manifest` invokes cargo-verus for
-   the perturbed pair. These controls replace the earlier clean-rebuild and
-   consumer-assertion substitutions, which did not establish refusal before
-   verification. The metadata-deletion control still requires cargo-verus to
-   refuse before any verification summary, and the failed-rebuild control still
-   requires the producer rebuild to fail with the old outputs present and no
-   summary.
+1. **Preflight refusal on the normal route.** The guarded consumer route
+   `verify_bound_manifest` owns `ArtefactBinding` and `preflight_refusal`: it
+   refuses a missing producer library or metadata, or a digest that differs
+   from the bound pair, before cargo-verus is invoked. The positive step builds
+   and binds the producer pair it just emitted, then verifies the consumer
+   through that same route with the consumer source refreshed, so the guard is
+   exercised on every positive run. `missing_library` and `swapped_metadata`
+   perturb a positive pair and call that route; they replace the earlier
+   clean-rebuild and consumer-assertion substitutions, which did not establish
+   refusal before verification. The metadata-deletion control still requires
+   cargo-verus to refuse before any verification summary, and the
+   failed-rebuild control still requires the producer rebuild to fail with the
+   old outputs present and no summary.
 2. **Compiler provenance.** The artefact manifest records the `rustc` and
    `cargo` reported by the toolchain named in Verus's sibling `version.json`
    through `rustup run`, not the host `cargo -vV` release.

@@ -35,6 +35,7 @@ from verus_identity_scratch import (
     compiler_artifacts,
     consumer_externs,
     disposable_tree,
+    producer_artifacts,
 )
 
 
@@ -55,20 +56,6 @@ def _record_path(path: Path) -> str:
 def _entry(path: Path) -> dict[str, str]:
     """Return one file's repository-relative path and SHA-256 digest."""
     return {"path": _record_path(path), "sha256": _digest(path)}
-
-
-def _producer_artifacts(output: str) -> tuple[Path | None, Path | None]:
-    """Return the producer ``.rmeta`` and sibling ``.vir`` named by this build."""
-    libraries = [
-        Path(name)
-        for artifact in compiler_artifacts(output, "combobulate_identity")
-        for name in artifact.get("filenames", [])
-        if name.endswith(".rmeta")
-    ]
-    if len(libraries) != 1:
-        return None, None
-    library = libraries[0].resolve()
-    return library, library.with_suffix(".vir")
 
 
 def _producer_artifact(output: str) -> dict[str, object] | None:
@@ -264,7 +251,7 @@ def _build_facts(
 ) -> _BuildFacts:
     """Read the producer, consumer and binding facts from one build."""
     bindings = consumer_externs(run.output)
-    library, metadata = _producer_artifacts(run.output)
+    library, metadata = producer_artifacts(run.output)
     named = [path for name, path in bindings if name == "combobulate_identity"]
     return _BuildFacts(
         run=run,

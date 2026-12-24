@@ -3,26 +3,27 @@
 
 The positive build already binds the imported producer artefacts. This module
 challenges that binding in fresh scratch trees: after a positive setup, a
-missing library or changed metadata is refused by the digest preflight before
-any consumer verification of the perturbed pair; metadata deletion is refused
-by cargo-verus before any summary; and a broken producer fails its rebuild with
-old outputs present and no summary. Every control requires its exact refusal
-diagnostic and summary rule, not an error kind found anywhere in the output.
+missing library or changed metadata is refused by the digest preflight in the
+guarded consumer verification route before any consumer verification; metadata
+deletion is refused by cargo-verus before any summary; and a broken producer
+fails its rebuild with old outputs present and no summary. Every control
+requires its exact refusal diagnostic and summary rule, not an error kind found
+anywhere in the output.
 """
 
 from __future__ import annotations
 
-import hashlib
 import sys
 from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from verus_identity_artefacts import _producer_artifacts
 from verus_identity_controls import (
+    ArtefactBinding,
     Run,
     summaries,
+    verify_bound_manifest,
     verify_manifest,
     verify_manifest_verbose,
 )
@@ -33,6 +34,7 @@ from verus_identity_mutations import (
 from verus_identity_scratch import (
     disposable_tree,
     located_diagnostics,
+    producer_artifacts,
     producer_running_vir,
     replace_once,
 )
@@ -71,54 +73,6 @@ class PositiveSetup(NamedTuple):
         return paths
 
 
-class ArtefactBinding(NamedTuple):
-    """The producer artefacts and digests a consumer verification must consume."""
-
-    library: Path
-    metadata: Path
-    library_digest: str
-    metadata_digest: str
-
-    @classmethod
-    def from_paths(cls, library: Path, metadata: Path) -> "ArtefactBinding":
-        """Return the binding for the two existing producer artefacts."""
-        return cls(library, metadata, _digest(library), _digest(metadata))
-
-
-def _digest(path: Path) -> str:
-    """Return the SHA-256 hex digest of one file."""
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def preflight_refusal(expected: ArtefactBinding) -> str | None:
-    """Return why the consumer must not verify, or ``None`` when the pair matches."""
-    for role, path, digest in (
-        ("library", expected.library, expected.library_digest),
-        ("metadata", expected.metadata, expected.metadata_digest),
-    ):
-        if not path.exists():
-            return f"refused before consumer verification: missing producer {role} {path}"
-        actual = _digest(path)
-        if actual != digest:
-            return (
-                f"refused before consumer verification: producer {role} digest changed "
-                f"from {digest} to {actual}"
-            )
-    return None
-
-
-def _verify_perturbed(
-    environment: dict[str, str], cargo: str, scratch, expected: ArtefactBinding
-) -> Run:
-    """Verify only after the expected producer artefact digests still match."""
-    refusal = preflight_refusal(expected)
-    if refusal is not None:
-        return Run(2, 0, 0, f"{refusal}\n")
-    return verify_manifest(
-        cargo, scratch.consumer_manifest, environment, refresh_source=None
-    )
-
-
 def _positive(scratch, environment: dict[str, str], cargo: str) -> PositiveSetup:
     """Build the positive consumer once and return its producer artefacts."""
     run = verify_manifest_verbose(
@@ -127,7 +81,7 @@ def _positive(scratch, environment: dict[str, str], cargo: str) -> PositiveSetup
         environment,
         refresh_source=scratch.producer_source,
     )
-    library, metadata = _producer_artifacts(run.output)
+    library, metadata = producer_artifacts(run.output)
     return PositiveSetup(library, metadata)
 
 
@@ -169,7 +123,7 @@ def missing_library(
             return False, "the positive setup produced no identifiable metadata file"
         expected = ArtefactBinding.from_paths(library, metadata)
         library.unlink()
-        run = _verify_perturbed(environment, cargo, scratch, expected)
+        run = verify_bound_manifest(environment, cargo, scratch, expected)
     log.write_text(run.output, encoding="utf-8")
     refused = (
         run.exit_code == 2
@@ -192,7 +146,7 @@ def _changed_metadata(
         environment,
         refresh_source=None,
     )
-    _, changed_metadata = _producer_artifacts(changed.output)
+    _, changed_metadata = producer_artifacts(changed.output)
     if changed_metadata is None:
         changed_metadata = producer_running_vir(changed.output)
     if changed_metadata is None or not changed_metadata.exists():
@@ -228,7 +182,7 @@ def swapped_metadata(
             return False, "the positive setup produced no identifiable library file"
         expected = ArtefactBinding.from_paths(library, metadata)
         metadata.write_bytes(changed_bytes)
-        run = _verify_perturbed(environment, cargo, scratch, expected)
+        run = verify_bound_manifest(environment, cargo, scratch, expected)
     log.write_text(run.output, encoding="utf-8")
     refused = (
         run.exit_code == 2

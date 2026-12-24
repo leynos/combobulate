@@ -256,12 +256,13 @@ source and lock digests, revision, target and tool versions; the ordinary
 verifier-free consumer check; a negative control that changes one expected
 value; the restored positive; changed-producer, identity-preservation and
 wrong-cells controls; a route-reversal control; swapped-metadata and
-missing-library controls refused before the perturbed pair is verified; a
-missing-metadata refusal; a failed rebuild with old outputs present; and a
-final positive. The Verus and Kani identity runs retain their raw per-step or
-per-harness logs and status records so hosted failures remain inspectable. See
-the [developers' guide](developers-guide.md#the-identity-proof-subject) for
-what each step establishes and where its logs are kept.
+missing-library controls refused before the perturbed pair is verified through
+the same guarded route the positive step uses; a missing-metadata refusal; a
+failed rebuild with old outputs present; and a final positive. The Verus and
+Kani identity runs retain their raw per-step or per-harness logs and status
+records so hosted failures remain inspectable. See the
+[developers' guide](developers-guide.md#the-identity-proof-subject) for what
+each step establishes and where its logs are kept.
 
 ### Copying and sharing
 

@@ -13,20 +13,24 @@ import json
 import sys
 import tempfile
 import unittest
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
-from typing import cast
+from typing import NamedTuple, cast
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import verus_identity_rebuild
+import verus_identity_controls
 from verus_identity import Step, _clear_previous, _write_status
 from verus_identity_artefacts import _verus_toolchain, _version_facts
-from verus_identity_rebuild import (
+from verus_identity_controls import (
     ArtefactBinding,
-    _verify_perturbed,
+    Run,
     preflight_refusal,
+    positive,
+    verify_bound_manifest,
 )
 
 
@@ -174,13 +178,16 @@ class PreflightRefusalTests(unittest.TestCase):
             metadata.write_bytes(b'metadata')
             expected = ArtefactBinding.from_paths(library, metadata)
             library.unlink()
-            scratch = SimpleNamespace(consumer_manifest=release / 'Cargo.toml')
+            scratch = SimpleNamespace(
+                consumer_manifest=release / 'Cargo.toml',
+                consumer_source=release / 'src/main.rs',
+            )
             with patch.object(
-                verus_identity_rebuild,
+                verus_identity_controls,
                 'verify_manifest',
                 side_effect=AssertionError('the verifier must not run'),
             ) as verifier:
-                run = _verify_perturbed({}, 'unused-cargo', scratch, expected)
+                run = verify_bound_manifest({}, 'unused-cargo', scratch, expected)
             verifier.assert_not_called()
         self.assertEqual(
             run.exit_code, 2, 'a preflight refusal must be distinguishable'
@@ -190,6 +197,128 @@ class PreflightRefusalTests(unittest.TestCase):
             run.output,
             'the refusal must name the missing library',
         )
+
+
+class PositiveFixture(NamedTuple):
+    """The scratch namespace and bound pair one positive-route test needs."""
+
+    scratch: SimpleNamespace
+    expected: ArtefactBinding
+    build: Run
+
+
+def _positive_build() -> Run:
+    """Return a clean build run reporting the producer and consumer tail."""
+    return Run(
+        0,
+        18,
+        0,
+        'verification results:: 12 verified, 0 errors\n'
+        'verification results:: 6 verified, 0 errors\n',
+    )
+
+
+def _positive_fixture(release: Path, *, perturb_metadata: bool = False) -> PositiveFixture:
+    """Build a scratch namespace and bounded pair for a positive-route test."""
+    library = release / 'libcombobulate_identity.rmeta'
+    metadata = release / 'libcombobulate_identity.vir'
+    library.write_bytes(b'library')
+    metadata.write_bytes(b'metadata')
+    expected = ArtefactBinding.from_paths(library, metadata)
+    if perturb_metadata:
+        metadata.write_bytes(b'changed metadata')
+    scratch = SimpleNamespace(
+        consumer_manifest=release / 'consumer/Cargo.toml',
+        producer_source=release / 'producer/src/i64_vector.rs',
+        consumer_source=release / 'consumer/src/main.rs',
+    )
+    return PositiveFixture(scratch, expected, _positive_build())
+
+
+@contextmanager
+def _positive_patches(fixture: PositiveFixture) -> Generator[None]:
+    """Patch the build, binding and tree factories to the given fixture."""
+
+    @contextmanager
+    def fake_tree():
+        """Yield the prepared scratch namespace for this test."""
+        yield fixture.scratch
+
+    with (
+        patch.object(verus_identity_controls, 'disposable_tree', fake_tree),
+        patch.object(
+            verus_identity_controls,
+            'verify_manifest_verbose',
+            return_value=fixture.build,
+        ),
+        patch.object(
+            verus_identity_controls,
+            '_binding_from_build',
+            return_value=fixture.expected,
+        ),
+    ):
+        yield
+
+
+class PositiveRouteTests(unittest.TestCase):
+    """Require the normal positive route to consume its pair through the guard."""
+
+    def test_positive_verifies_its_bound_pair_through_the_guarded_route(self) -> None:
+        """The positive step must call verify_bound_manifest with the pair it built."""
+        with tempfile.TemporaryDirectory() as directory:
+            release = Path(directory)
+            fixture = _positive_fixture(release)
+            bound = Run(0, 6, 0, 'verification results:: 6 verified, 0 errors\n')
+            with (
+                _positive_patches(fixture),
+                patch.object(
+                    verus_identity_controls,
+                    'verify_bound_manifest',
+                    return_value=bound,
+                ) as guarded,
+            ):
+                ok, detail = positive({}, 'unused-cargo', release / 'positive.log')
+            guarded.assert_called_once_with({}, 'unused-cargo', fixture.scratch, fixture.expected)
+        self.assertTrue(ok, f'the guarded positive run must pass: {detail}')
+
+    def test_positive_refuses_a_perturbed_pair_before_the_verifier_runs(self) -> None:
+        """The positive route's guard must stop a changed pair before verification."""
+        with tempfile.TemporaryDirectory() as directory:
+            release = Path(directory)
+            fixture = _positive_fixture(release, perturb_metadata=True)
+            with (
+                _positive_patches(fixture),
+                patch.object(
+                    verus_identity_controls,
+                    'verify_manifest',
+                    side_effect=AssertionError('the verifier must not run'),
+                ) as verifier,
+            ):
+                ok, detail = positive({}, 'unused-cargo', release / 'positive.log')
+            verifier.assert_not_called()
+        self.assertFalse(ok, f'a perturbed pair must fail the positive step: {detail}')
+        self.assertIn(
+            'refused before consumer verification',
+            detail,
+            'the positive detail must name the preflight refusal',
+        )
+
+    def test_positive_fails_when_the_guarded_consumer_run_is_refused(self) -> None:
+        """A preflight refusal on the bound pair must fail the positive step."""
+        with tempfile.TemporaryDirectory() as directory:
+            release = Path(directory)
+            fixture = _positive_fixture(release)
+            refused = Run(2, 0, 0, 'refused before consumer verification\n')
+            with (
+                _positive_patches(fixture),
+                patch.object(
+                    verus_identity_controls,
+                    'verify_bound_manifest',
+                    return_value=refused,
+                ),
+            ):
+                ok, _ = positive({}, 'unused-cargo', release / 'positive.log')
+        self.assertFalse(ok, 'a guarded consumer refusal must fail the positive step')
 
 
 if __name__ == '__main__':

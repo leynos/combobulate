@@ -410,14 +410,15 @@ after any change to a premise, result clause or build profile.
 
 ## Risks
 
-### Budget status (2026-12-19)
+### Budget status (2026-12-20)
 
 Measured by the rule above (cumulative additions plus deletions from the
 recorded implementation base, whole files counted once, ExecPlans excluded).
 The earlier 2026-12-18 measurement was 6,651 code, 419 configuration and 636
-documentation lines.
+documentation lines. The 2026-12-19 code figure counted the ExecPlan itself;
+this measurement excludes it as the rule requires.
 
-- **Code: 8,529 lines across 58 files**, against a ceiling of 1,600 across 24.
+- **Code: 7,781 lines across 57 files**, against a ceiling of 1,600 across 24.
   Every new code file is within the 400-line per-file limit
   (`export_roadmap.py` at 405 lines is pre-existing and untouched). The overrun
   is real and is recorded rather than absorbed. The producer's contracts and
@@ -443,7 +444,7 @@ documentation lines.
   closure records (`spec/evidence/EV-0003.json`, its binding, the task
   completion record and the regenerated roadmap export) join the root manifests
   and producer manifest. No production dependency was added.
-- **Documentation: 723 lines across 9 files**, over the 400-line ceiling at the
+- **Documentation: 729 lines across 9 files**, over the 400-line ceiling at the
   eight-file limit. The overrun is ADR-0015, the proof and fixture descriptions
   in the guides and repository layout, the coverage cache-ownership note, the
   closed roadmap entry, the assessment repairs and the regenerated validation
@@ -550,20 +551,19 @@ intact. Never rewrite shared history or clear shared caches.
   developer guide updated.
 - [x] 2026-12-19. Post-closure assessment repairs completed: actual compiler
   provenance from the Verus release metadata, the producer-and-consumer
-  positive summary tail, guarded artefact preflight refusal before
-  `verify_manifest`, corrected certified-accessor documentation, retained Verus
-  and Kani raw logs and status manifests with hosted `always()` uploads, and
-  the CodeScene refactors of the identity/Kani scripts and formal-workflow
-  contract. The final candidate passed `make check-fmt`, `make markdownlint` (0
-  issues, spelling gate passing), `make nixie`, `make lint` (rustdoc, both
-  Clippy profiles, both Whitaker profiles, `interrogate`, `yamllint`,
-  `actionlint`), `make test` (native-only 1,042/1,042 and polars-enabled
-  1,048/1,048, with doctests), `make design-check` (1,348 unittest cases and
-  1,462 pytest tests with 2,614 subtests), `make kani-identity`
-  (`4 harnesses matched, 0 did not`), `make verus-identity`
-  (`14 steps matched, 0 did not`), and `cs delta --error-on-warnings` with no
-  findings. The evidence revision fields are updated in the follow-up commit to
-  the implementation commit `71b9260`.
+  positive summary tail, artefact preflight on the guarded consumer route,
+  corrected certified-accessor documentation, retained Verus and Kani raw logs
+  and status manifests with hosted `always()` uploads, and the CodeScene
+  refactors of the identity/Kani scripts and formal-workflow contract. The
+  final candidate passed `make check-fmt`, `make markdownlint` (0 issues,
+  spelling gate passing), `make nixie`, `make lint` (rustdoc, both Clippy
+  profiles, both Whitaker profiles, `interrogate`, `yamllint`, `actionlint`),
+  `make test` (native-only 1,042/1,042 and polars-enabled 1,048/1,048, with
+  doctests), `make design-check` (1,348 unittest cases and 1,462 pytest tests
+  with 2,614 subtests), `make kani-identity` (`4 harnesses matched, 0 did not`),
+  `make verus-identity` (`14 steps matched, 0 did not`), and
+  `cs delta --error-on-warnings` with no findings. The evidence revision fields
+  are updated in the follow-up commit to the implementation commit `71b9260`.
 
 ## Surprises & discoveries
 
@@ -704,9 +704,9 @@ acceptance. Implementation began on 2026-12-16.
   each fail their own contract at 11 verified and 1 error; route-reversal fails
   the ordinary binary on the wrong value and prints `-3` after restoring the
   copy; swapped-metadata and missing-library are refused by the artefact digest
-  preflight before consumer verification; missing metadata refuses before any
-  summary; failed-rebuild reports the seeded diagnostic with old outputs
-  removed and no summary.
+  preflight through the same guarded consumer route the positive step uses;
+  missing metadata refuses before any summary; failed-rebuild reports the
+  seeded diagnostic with old outputs removed and no summary.
 - The artefact step publishes `identity-artefacts.json` after validating the
   imported `.rmeta`/`.vir` digests, the consumer's actual `--extern` imports,
   source and lock digests, revision, target, the verification toolchain's actual
@@ -924,15 +924,17 @@ Disposition:
    trailing producer `(12, 0)` and consumer `(6, 0)` summaries rather than two
    arbitrary clean summaries; an earlier clean `vstd` summary remains
    tolerated. The new unit case rejects a dependency-plus-producer pair.
-3. **Artefact-control deviation.** `scripts/verus_identity_rebuild.py` now
+3. **Artefact-control deviation.** `scripts/verus_identity_controls.py` now
    defines `ArtefactBinding`, `preflight_refusal` and the guarded
-   `_verify_perturbed` entry point. `missing_library` records the positive
-   pair, deletes the library, and requires the guard to refuse before
-   `verify_manifest` can invoke cargo-verus; `swapped_metadata` overwrites
-   `.vir` with changed metadata and requires a digest-change refusal before
-   verification of the perturbed pair. `missing_metadata` still requires
-   cargo-verus refusal before any summary; `failed_rebuild` requires both old
-   outputs present, the seeded diagnostic and no summary.
+   `verify_bound_manifest` route. `missing_library` records the positive pair,
+   deletes the library, and requires the guard to refuse before cargo-verus
+   runs; `swapped_metadata` overwrites `.vir` with changed metadata and
+   requires a digest-change refusal before verification of the perturbed pair.
+   `positive` binds the producer pair from its build and verifies the consumer
+   through this same guarded route, so the guard is exercised on the normal
+   route. `missing_metadata` still requires cargo-verus refusal before any
+   summary; `failed_rebuild` requires both old outputs present, the seeded
+   diagnostic and no summary.
 4. **Certified accessor.** `crates/combobulate-identity/src/i64_vector.rs`
    now names `read_i64` as the certified read in its module, struct and
    `identity_i64` documentation, while `len`, `get` and `as_slice` are
@@ -957,6 +959,35 @@ Disposition:
    consumer and same-buffer facade bridge, with no transfer of the producer
    proof to `Unary::apply`. No numerical ceiling amendment or executor
    re-plumbing was requested; the overrun remains recorded.
+
+## Review round 5 (candidate-bound assessments at head 4fff101)
+
+The completeness and proof follow-up assessments at `4fff101` confirmed the
+certified proof and the previous repairs. Disposition:
+
+1. **Preflight on the normal route.** `scripts/verus_identity_controls.py`
+   now owns `ArtefactBinding`, `preflight_refusal` and `verify_bound_manifest`.
+   The positive step builds the pair with a verbose build, binds the producer
+   `.rmeta` and sibling `.vir` it emitted, and then verifies the consumer
+   through `verify_bound_manifest`, which runs the digest preflight before
+   invoking `verify_manifest`. `missing_library` and `swapped_metadata` perturb
+   a positive pair and call that same guarded route, so the controls exercise
+   the route the positive step uses rather than a private control helper.
+   `scripts/tests/test_verus_identity_evidence.py` pins the guard's refusal
+   before `verify_manifest` and the positive route's failure on a perturbed
+   pair. `missing_metadata` continues to pin cargo-verus's own refusal before
+   any verification summary, and `failed_rebuild` pins the seeded rebuild
+   failure with old outputs removed.
+2. **Exact-head hosted formal evidence.** The pull-request formal run for
+   `4fff101` checked GitHub's synthetic merge `956d877`, whose tree uses the
+   later main-branch `rust-prover-tools` pin `74b3faf`, while the candidate
+   names `0576ff`. The repair candidate is verified by a `workflow_dispatch`
+   formal run on the exact branch head with the candidate's `0576ff` pin, and
+   by candidate-bound local `make kani-identity` and `make verus-identity` logs
+   retained under `target/` and `/tmp`.
+3. **Budget measurement.** The budget status now excludes the ExecPlan from
+   the code total as the measurement rule requires; the prior 8,529/58 figure
+   had included the ExecPlan.
 
 [di]: ../reliable-testing-in-rust-via-dependency-injection.md
 [adr]: ../adrs/adr-0012-minimal-value-and-expression-representation.md
