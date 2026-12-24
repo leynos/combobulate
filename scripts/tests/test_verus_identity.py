@@ -15,9 +15,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from captured_command import CapturedResult
-from verus_identity_controls import Run, _positive_ok, summaries_end_with
+from verus_identity_controls import (
+    INHERITED_VARIABLES,
+    Run,
+    _positive_ok,
+    summaries_end_with,
+)
 from verus_identity_mutations import DiagnosticExpectation, _diagnostics_match
 from verus_identity_ordinary import (
+    _ordinary_graph_ok,
     _ordinary_run_ok,
     _tree_packages,
     _tree_lines,
@@ -183,6 +189,27 @@ class OrdinaryProfileTests(unittest.TestCase):
             'a supervisor wait notice must not fail an otherwise correct run',
         )
 
+    def test_a_checkout_path_containing_a_forbidden_word_is_accepted(self) -> None:
+        """The graph check reads package names, not the path in each row."""
+        tree = (
+            'identity-consumer v0.1.0 (/work/verus/polars/vstd/identity-consumer)\n'
+            'combobulate-identity v0.1.0 (/work/verus/polars/vstd/crates/combobulate-identity)\n'
+        )
+        packages = _tree_packages(tree)
+        self.assertEqual(
+            packages,
+            ['combobulate-identity', 'identity-consumer'],
+            'the checkout path must not change the parsed package set',
+        )
+        self.assertTrue(
+            _ordinary_graph_ok(0, packages),
+            'a permitted two-package graph must pass even when its checkout path names forbidden words',
+        )
+        self.assertFalse(
+            _ordinary_graph_ok(0, ['combobulate-identity', 'identity-consumer', 'vstd']),
+            'a forbidden package in the graph must still fail',
+        )
+
 
 class SummaryTailTests(unittest.TestCase):
     """Require the trailing summaries to be checked, ignoring only earlier clean ones."""
@@ -240,6 +267,18 @@ class SummaryTailTests(unittest.TestCase):
         self.assertFalse(
             _positive_ok(Run(1, 18, 0, cold)),
             'a non-zero positive exit must fail even with the right summaries',
+        )
+
+
+class InheritedVariableTests(unittest.TestCase):
+    """Verus must not inherit build overrides that change its target."""
+
+    def test_cargo_build_target_is_unset_for_verus_runs(self) -> None:
+        """An exported CARGO_BUILD_TARGET must not reach cargo-verus."""
+        self.assertIn(
+            'CARGO_BUILD_TARGET',
+            INHERITED_VARIABLES,
+            'the verifier must clear CARGO_BUILD_TARGET like its toolchain variables',
         )
 
 

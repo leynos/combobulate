@@ -63,12 +63,16 @@ implemented API or completed verification.
 - [Roadmap 1.2.4: checked cardinality kernel][roadmap-1-2-4]: approved
   ExecPlan for one checked cardinality kernel shared by runtime, constant
   evaluation, Kani, and Verus.
+- [Roadmap 1.2.5: collection model and verified dependency][roadmap-1-2-5]:
+  approved and implemented ExecPlan for the certified rank-one I64 view and its
+  external identity consumer.
 
 [roadmap-1-1]: execplans/1-1-resolve-acceptance-control-decisions.md
 [roadmap-1-2-1]: execplans/1-2-1-establish-workspace-and-profiles.md
 [roadmap-1-2-1-continuation]: execplans/1-2-1-ep-m3-and-ep-m4.md
 [roadmap-1-2-2]: execplans/1-2-2-minimal-ordinary-application-path.md
 [roadmap-1-2-4]: execplans/1-2-4-runtime-to-proof-cardinality-kernel.md
+[roadmap-1-2-5]: execplans/1-2-5-export-collection-model-and-verified-dependency.md
 [adr-0005]: adrs/adr-0005-pre-1-0-api-and-proof-interface-policy.md
 [adr-0006]: adrs/adr-0006-numeric-validity-and-reduction-contracts.md
 [adr-0007]: adrs/adr-0007-comb-macro-grammar-and-staging.md

@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.14"
-# dependencies = ["cuprum==0.1.0"]
+# dependencies = ["cyclopts==5.2.0", "cuprum==0.1.0"]
 # ///
 """Run the identity proof subject's Kani harnesses and decide each one from its log.
 
@@ -27,21 +27,27 @@ kani-identity`` does.
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import sys
 from pathlib import Path
-from typing import NamedTuple
+from typing import Annotated, NamedTuple
+
+import cyclopts
+from cyclopts import App, Parameter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from captured_command import run_captured
 from docs_validation.kani_log import (
+    BOUNDS,
+    FOCUSED,
+    TOOL_ERROR,
     KaniLogError,
     REJECTED_AS_INTENDED,
     SATISFIED,
     VERIFIED,
+    Decision,
     decide,
     from_error,
     manifest_from_document,
@@ -73,11 +79,16 @@ def decide_log(text: str, requested: str) -> object:
     return decide(log, manifest.select((requested,)))
 
 
+def kani_executable() -> str:
+    """Return the configured Kani front-end used for the runs."""
+    return os.environ.get("KANI", "cargo-kani")
+
+
 def run_harness(name: str) -> tuple[int, str]:
     """Run one harness in the subject crate and return its status and output."""
     result = run_captured(
         [
-            os.environ.get("KANI", "cargo-kani"),
+            kani_executable(),
             "kani",
             HARNESS_FLAG,
             name,
@@ -194,9 +205,25 @@ def _clear_previous(log_dir: Path, harnesses: list[dict]) -> None:
             (log_dir / f"{short}.{suffix}").unlink(missing_ok=True)
 
 
+def _startup_failure(
+    entry: dict, log_dir: Path, executable: str, error: OSError
+) -> list[str]:
+    """Retain a tool-error status when the configured Kani cannot start."""
+    reason = (
+        f"configured Kani executable {executable!r} could not be started: {error}; "
+        "install the pinned release with `make install-kani` or set KANI to its path"
+    )
+    decision = Decision(TOOL_ERROR, BOUNDS, (), (), FOCUSED, reason=reason)
+    _retain(log_dir, entry, _Retained(127, reason + "\n", decision, [reason]))
+    return [reason]
+
+
 def check(entry: dict, log_dir: Path) -> list[str]:
     """Run one manifest entry, retain its evidence and return its failures."""
-    status, text = run_harness(entry["name"])
+    try:
+        status, text = run_harness(entry["name"])
+    except OSError as error:
+        return _startup_failure(entry, log_dir, kani_executable(), error)
     decision = decide_log(text, entry["name"])
     if entry["role"] == "claim":
         problems = _claim_problems(status, decision, entry)
@@ -206,22 +233,29 @@ def check(entry: dict, log_dir: Path) -> list[str]:
     return problems
 
 
-def main(argv: list[str] | None = None) -> int:
+app = App(
+    help=__doc__.splitlines()[0],
+    config=cyclopts.config.Env("INPUT_", command=False),
+)
+
+
+@app.default
+def main(
+    *,
+    output: Annotated[
+        Path,
+        Parameter(
+            help="directory that receives each harness's raw log and status",
+        ),
+    ] = DEFAULT_LOG_DIR,
+) -> int:
     """Check every harness, retain each log and report each one."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=DEFAULT_LOG_DIR,
-        help="directory that receives each harness's raw log and status",
-    )
-    log_dir = parser.parse_args(argv).output
     document = json.loads(MANIFEST.read_text(encoding="utf-8"))
     harnesses = document["harnesses"]
-    _clear_previous(log_dir, harnesses)
+    _clear_previous(output, harnesses)
     failures = 0
     for entry in harnesses:
-        problems = check(entry, log_dir)
+        problems = check(entry, output)
         short = entry["name"].split("::")[-1]
         print(f"{short}: {'ok' if not problems else 'FAILED'}", flush=True)
         for problem in problems:
@@ -233,4 +267,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(app())

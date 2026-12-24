@@ -2,9 +2,9 @@
 
 ## Status
 
-Accepted on 2026-12-16, with the task 1.2.5 ExecPlan. Amended on 2026-12-17 and
-2026-12-19 to widen and tighten the evidence and control set; see
-[Amendments](#amendments).
+Accepted on 2026-12-16, with the task 1.2.5 ExecPlan. Amended on 2026-12-17,
+2026-12-19 and 2026-12-24 to widen and tighten the evidence and control set and
+correct the build requirements; see [Amendments](#amendments).
 
 ## Date
 
@@ -200,3 +200,28 @@ production review:
 5. **Observation boundary.** The module documentation names `read_i64` as the
    certified read and keeps the inherent `len`, `get` and `as_slice` methods as
    ordinary-Rust accessors with no exported contract.
+
+### 2026-12-24: build requirements and evidence strictness
+
+This amendment corrects the build description and records the strictness
+repairs from the formal review. The original decision stands.
+
+1. **Feature and cfg requirements.** `--features verus` enables only the
+   optional `vstd` dependency. The specification material compiles only when
+   the pinned Verus build also supplies `cfg(verus_keep_ghost)`, so enabling
+   the feature in an ordinary build compiles none of the contracts.
+2. **Standard error traits.** `VectorLimit` implements `Display` and
+   `core::error::Error`, keeping the producer `#![no_std]` and its ordinary
+   dependency graph unchanged.
+3. **Selected-tool provenance.** The artefact manifest records the Verus
+   version from the selected installation's `version.json`, compares it with
+   `tools/verus/VERSION`, rejects a mismatch, and clears `CARGO_BUILD_TARGET`
+   alongside the verifier's toolchain and wrapper variables.
+4. **Retained control evidence.** Every rebuild control retains the available
+   positive setup build and, for `swapped_metadata`, the changed-producer
+   build, beside its final invocation before any early return.
+5. **Kani startup failures and CLI.** A missing Kani executable is caught at
+   the orchestration boundary, retained as a `tool-error` status with the
+   configured path and remediation, and does not prevent the harness summary;
+   the checker uses Cyclopts with `INPUT_OUTPUT` support and still accepts
+   `--output`.

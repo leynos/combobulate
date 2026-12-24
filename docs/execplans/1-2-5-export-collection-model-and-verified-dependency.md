@@ -989,9 +989,71 @@ certified proof and the previous repairs. Disposition:
    the code total as the measurement rule requires; the prior 8,529/58 figure
    had included the ExecPlan.
 
+## Review round 6 (formal review 6498614952 at head 0628a66)
+
+The formal CodeRabbit review and the Codex finding at `0628a66` added nine
+inline findings, one outside-diff documentation finding, one ExecPlan revision
+note and the Developer Documentation pre-merge warning. Disposition:
+
+1. **Ordinary graph package names.** `scripts/verus_identity_ordinary.py`
+   checks the parsed package-name set against `combobulate-identity` and
+   `identity-consumer`, never whole `cargo tree` rows, so a checkout path
+   containing `verus`, `kani`, `polars` or `vstd` no longer fails the ordinary
+   step. `scripts/tests/test_verus_identity.py` pins a checkout path with every
+   forbidden word.
+2. **Standard error traits.** `VectorLimit` implements `Display` and
+   `core::error::Error` in `crates/combobulate-identity/src/i64_vector.rs`,
+   without a new dependency; the producer stays `#![no_std]` and the ordinary
+   graph keeps its two packages. `cases.rs` pins formatting and propagation as
+   `Box<dyn Error>`.
+3. **Feature and cfg documentation.** Crate docs, the Cargo feature comment,
+   the users' guide, the developers' guide and the ADR amendment now state that
+   `--features verus` enables optional `vstd` while contracts compile only when
+   the pinned Verus build also supplies `cfg(verus_keep_ghost)`.
+4. **Value-oracle wording.** `properties.rs` describes the reversal test as a
+   local value oracle and keeps the separate `wrong-cells` mutation control
+   distinct.
+5. **Missing Kani executable.** `scripts/check_kani_identity.py` catches the
+   startup `OSError`, retains a `tool-error` status with exit 127 and the
+   configured executable plus `make install-kani` remediation, and continues
+   the harness summary. New cases pin the retention and exit status.
+6. **Kani CLI.** The checker now uses Cyclopts with the `INPUT_` environment
+   binding, keeps `--output`, and declares Cyclopts in its PEP 723 metadata.
+   The new tests exercise `INPUT_OUTPUT` and `--output`.
+7. **Build target.** `CARGO_BUILD_TARGET` is cleared for Verus runs in
+   `INHERITED_VARIABLES`, `_version_output` and `VERUS_CLEAN_ENV`, so the
+   manifest's compiler host and the built target agree.
+8. **Selected-tool version.** `scripts/verus_identity_artefacts.py` reads the
+   selected installation's `version.json`, records that `verus` version, and
+   rejects the evidence build when it differs from `tools/verus/VERSION`.
+   `scripts/tests/test_verus_identity_provenance.py` pins the match, mismatch
+   and missing-metadata cases.
+9. **Retained rebuild evidence.** `scripts/verus_identity_rebuild.py` retains
+   the positive setup build and the changed-producer build beside the final
+   invocation, writes each available stage with its exit status, and writes the
+   log before every early return. Provenance tests pin the stage markers and
+   all four early-return paths.
+10. **Upload directories and contracts.** `tests/formal_workflow_contract.rs`
+    now stores the expected retained directory in each case, requires exact
+    equality with the upload path, and swaps the two directories to require
+    rejection. `docs/contents.md` links the 1.2.5 ExecPlan, and the developers'
+    guide records the four-crate workspace membership, the identity row and the
+    `CARGO_VERUS`/`VERUS_Z3_PATH` requirements.
+11. **Evidence refresh.** The producer source digests changed with the
+    `VectorLimit` error traits. The committed positive and control logs were
+    regenerated with the pinned Verus and portable-path normalization, and the
+    manifest, `EV-0003` and `spec/evidence-bindings.json` now bind the new
+    logs, producer digests and build-requirement wording. `EV-0003` records the
+    refresh date.
+
 [di]: ../reliable-testing-in-rust-via-dependency-injection.md
 [adr]: ../adrs/adr-0012-minimal-value-and-expression-representation.md
 
 ## Revision note
 
 Initial draft for 1.2.5 after the 1.2.4 merge. Implementation awaits approval.
+
+Approved on 2026-12-16. The additive checked constructor and the rank-one I64
+view were approved with the plan.
+
+Implemented on 2026-12-18. Post-closure review repairs are recorded above.

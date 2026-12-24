@@ -41,8 +41,9 @@ from verus_identity_scratch import (
 
 
 class PositiveSetup(NamedTuple):
-    """A positive scratch build's producer artefacts for a control to consume."""
+    """A positive scratch build's run and producer artefacts."""
 
+    run: Run
     library: Path | None
     metadata: Path | None
 
@@ -73,8 +74,34 @@ class PositiveSetup(NamedTuple):
         return paths
 
 
+class ChangedMetadata(NamedTuple):
+    """The weakened-producer build run and the metadata bytes it emitted."""
+
+    run: Run | None
+    metadata: bytes | None
+
+
+def _write_log(
+    log: Path,
+    *,
+    setup: Run | None = None,
+    changed: Run | None = None,
+    final: Run | None = None,
+) -> None:
+    """Write every available build stage and final invocation to ``log``."""
+    sections = []
+    for title, run in (
+        ("changed producer build", changed),
+        ("positive setup build", setup),
+        ("final invocation", final),
+    ):
+        if run is not None:
+            sections.append(f"=== {title} (exit {run.exit_code}) ===\n{run.output}")
+    log.write_text("\n".join(sections), encoding="utf-8")
+
+
 def _positive(scratch, environment: dict[str, str], cargo: str) -> PositiveSetup:
-    """Build the positive consumer once and return its producer artefacts."""
+    """Build the positive consumer once and return its run and producer artefacts."""
     run = verify_manifest_verbose(
         cargo,
         scratch.consumer_manifest,
@@ -82,7 +109,7 @@ def _positive(scratch, environment: dict[str, str], cargo: str) -> PositiveSetup
         refresh_source=scratch.producer_source,
     )
     library, metadata = producer_artifacts(run.output)
-    return PositiveSetup(library, metadata)
+    return PositiveSetup(run, library, metadata)
 
 
 def missing_metadata(
@@ -93,6 +120,7 @@ def missing_metadata(
         setup = _positive(scratch, environment, cargo)
         paths = setup.ready_paths()
         if paths is None:
+            _write_log(log, setup=setup.run)
             return False, "the positive setup produced no identifiable metadata file"
         _, metadata = paths
         metadata.unlink()
@@ -100,7 +128,7 @@ def missing_metadata(
         run = verify_manifest(
             cargo, scratch.consumer_manifest, environment, refresh_source=None
         )
-    log.write_text(run.output, encoding="utf-8")
+    _write_log(log, setup=setup.run, final=run)
     refused = (
         run.exit_code != 0
         and "could not find .vir file for 'combobulate_identity'" in run.output
@@ -117,14 +145,16 @@ def missing_library(
         setup = _positive(scratch, environment, cargo)
         paths = setup.library_paths()
         if paths is None:
+            _write_log(log, setup=setup.run)
             return False, "the positive setup produced no identifiable library file"
         library, metadata = paths
         if not metadata.exists():
+            _write_log(log, setup=setup.run)
             return False, "the positive setup produced no identifiable metadata file"
         expected = ArtefactBinding.from_paths(library, metadata)
         library.unlink()
         run = verify_bound_manifest(environment, cargo, scratch, expected)
-    log.write_text(run.output, encoding="utf-8")
+    _write_log(log, setup=setup.run, final=run)
     refused = (
         run.exit_code == 2
         and "missing producer library" in run.output
@@ -135,11 +165,11 @@ def missing_library(
 
 def _changed_metadata(
     scratch, environment: dict[str, str], cargo: str
-) -> bytes | None:
-    """Build the weakened producer and return the metadata bytes it emitted."""
+) -> ChangedMetadata:
+    """Build the weakened producer and retain its run and metadata bytes."""
     original = scratch.producer_source.read_text(encoding="utf-8")
     if not replace_once(scratch.producer_source, IDENTITY_CONTRACT, WEAKENED_CONTRACT):
-        return None
+        return ChangedMetadata(None, None)
     changed = verify_manifest_verbose(
         cargo,
         scratch.consumer_manifest,
@@ -150,10 +180,10 @@ def _changed_metadata(
     if changed_metadata is None:
         changed_metadata = producer_running_vir(changed.output)
     if changed_metadata is None or not changed_metadata.exists():
-        return None
+        return ChangedMetadata(changed, None)
     changed_bytes = changed_metadata.read_bytes()
     scratch.producer_source.write_text(original, encoding="utf-8")
-    return changed_bytes
+    return ChangedMetadata(changed, changed_bytes)
 
 
 def swapped_metadata(
@@ -170,20 +200,23 @@ def swapped_metadata(
     consumer is verified.
     """
     with disposable_tree() as scratch:
-        changed_bytes = _changed_metadata(scratch, environment, cargo)
-        if changed_bytes is None:
+        changed = _changed_metadata(scratch, environment, cargo)
+        if changed.metadata is None:
+            _write_log(log, changed=changed.run)
             return False, "the changed producer emitted no metadata"
         setup = _positive(scratch, environment, cargo)
         paths = setup.ready_paths()
         if paths is None:
+            _write_log(log, changed=changed.run, setup=setup.run)
             return False, "the positive setup produced no identifiable metadata file"
         library, metadata = paths
         if not library.exists():
+            _write_log(log, changed=changed.run, setup=setup.run)
             return False, "the positive setup produced no identifiable library file"
         expected = ArtefactBinding.from_paths(library, metadata)
-        metadata.write_bytes(changed_bytes)
+        metadata.write_bytes(changed.metadata)
         run = verify_bound_manifest(environment, cargo, scratch, expected)
-    log.write_text(run.output, encoding="utf-8")
+    _write_log(log, changed=changed.run, setup=setup.run, final=run)
     refused = (
         run.exit_code == 2
         and "metadata digest changed" in run.output
@@ -229,11 +262,14 @@ def failed_rebuild(
         setup = _positive(scratch, environment, cargo)
         paths = setup.library_paths()
         if paths is None:
+            _write_log(log, setup=setup.run)
             return False, "the positive setup produced no identifiable library file"
         library, metadata = paths
         if not (library.exists() and metadata.exists()):
+            _write_log(log, setup=setup.run)
             return False, "the positive setup did not leave both old producer artefacts"
         if not _seed_failed_rebuild(scratch):
+            _write_log(log, setup=setup.run)
             return False, "the failed-rebuild substitution did not apply"
         run = verify_manifest(
             cargo, scratch.consumer_manifest, environment, refresh_source=None
@@ -241,7 +277,7 @@ def failed_rebuild(
         matched = _broken_producer_diagnostic(scratch, run)
         old_removed = not library.exists()
         ok = _failed_rebuild_ok(run, matched, old_removed)
-    log.write_text(run.output, encoding="utf-8")
+    _write_log(log, setup=setup.run, final=run)
     found = summaries(run.output)
     return ok, (
         f"exit {run.exit_code}, summaries {found}, paired diagnostic: {matched}, "

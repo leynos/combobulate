@@ -219,10 +219,12 @@ assert_eq!(
 
 Admission is exactly `len <= limit`: an empty view is admitted at a zero limit,
 a singleton is admitted at one, and a longer view is refused with
-[`VectorLimit::ExceedsLimit`] before any handle is published. The limit is the
-rank-one form of the [shape cardinality](#shape-cardinality) rule — a
-one-extent shape is its own product — and a test checks the two rules agree on
-every generated length.
+[`VectorLimit::ExceedsLimit`] before any handle is published. `VectorLimit`
+implements `Display` and `core::error::Error`, so callers can format it or
+propagate it with `?` without a local conversion. The limit is the rank-one
+form of the [shape cardinality](#shape-cardinality) rule — a one-extent shape
+is its own product — and a test checks the two rules agree on every generated
+length.
 
 A refused request publishes nothing: the caller receives the failure, not a
 truncated view. Nothing in this view claims to be a general array: it does not
@@ -232,10 +234,11 @@ flatten a matrix, treat a scalar as a singleton, or convert between dtypes.
 
 The crate's executable bodies and their Verus specifications are one source.
 The specifications are gated behind `cfg(verus_keep_ghost)`, so an ordinary
-build compiles plain Rust and needs no verifier, while the `verus` feature
-compiles the same bodies with their contracts. A consumer that depends on the
-crate with that feature can prove, in its own crate and using only the exported
-names:
+build compiles plain Rust and needs no verifier. Compiling the contracts needs
+both the `verus` feature, which enables the optional `vstd` dependency, and the
+`verus_keep_ghost` cfg supplied by the pinned Verus build; enabling the feature
+alone compiles none of the contract material. A consumer verified by the pinned
+Verus build can prove, in its own crate and using only the exported names:
 
 - `checked_i64_vector(values, limit)` succeeds exactly when the cell count fits
   the limit, and its view then holds the caller's cells;

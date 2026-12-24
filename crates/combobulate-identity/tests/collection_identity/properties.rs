@@ -1,4 +1,4 @@
-//! Generated inputs over the certified view, and the seeded route-mutation control.
+//! Generated inputs over the certified view, and the local value-oracle check.
 //!
 //! The properties compare against the untouched input rather than against any
 //! production helper, so an operation that returned a rearranged view would
@@ -6,11 +6,10 @@
 //! arbitrary I64 cells, and the explicit repeated-value case is chosen so a
 //! de-duplicating route cannot hide among random draws.
 //!
-//! The mutation control at the end of the file is the local wrong-route check
-//! the plan asks for: it reverses a non-palindromic input and requires the
-//! value comparison to fail before it restores the input. It deliberately
-//! mutates a *test-local* copy of the route, not the shipped body, so the
-//! control cannot leave the crate changed if the test is interrupted.
+//! The final test is a value oracle over a test-local reversed copy: the
+//! preserved cells differ from a reversed non-palindromic sequence. The
+//! separate `wrong-cells` control in `scripts/verus_identity.py` is the
+//! mutation control.
 
 use combobulate_identity::{checked_i64_vector, identity_i64, total_i64_vector};
 use proptest::prelude::*;
@@ -104,13 +103,10 @@ fn repeated_cells_survive_intact() {
 
 /// The value oracle distinguishes a reordered sequence from the preserved one.
 ///
-/// This proves the comparison the properties above use can reject a wrong
-/// answer: a reversed non-palindromic input differs from the preserved cells at
-/// index one, so a route returning reversed cells would fail. It is a value
-/// oracle over a test-local copy, not a mutation of the shipped route; the
-/// route mutation itself is the `wrong-cells` control in
-/// `scripts/verus_identity.py`, which substitutes a producer body that returns
-/// different cells and requires the consumer's preservation proof to fail.
+/// A reversed non-palindromic copy differs from the preserved cells at index
+/// one, so the comparison rejects a reversed sequence. The test reads the
+/// shipped route and checks its preserved cells against both sequences; the
+/// separate `wrong-cells` control is the mutation control.
 #[test]
 fn a_reversed_sequence_fails_the_value_comparison() {
     let cells = [7_i64, -3, 7, 0];

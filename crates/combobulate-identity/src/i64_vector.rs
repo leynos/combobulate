@@ -49,6 +49,16 @@ pub enum VectorLimit {
     ExceedsLimit,
 }
 
+impl core::fmt::Display for VectorLimit {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::ExceedsLimit => formatter.write_str("the vector is longer than its limit"),
+        }
+    }
+}
+
+impl core::error::Error for VectorLimit {}
+
 /// An immutable rank-one view over typed I64 cells.
 ///
 /// A view borrows the cells it describes and never copies them. Its length is

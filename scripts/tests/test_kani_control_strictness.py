@@ -9,11 +9,15 @@ uses its disposition.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -207,6 +211,97 @@ class IdentityControlDispositionTests(unittest.TestCase):
             "the control disposition must be retained",
         )
         self.assertEqual(status["problems"], ["a problem"], "the checker problems must be retained")
+
+
+class KaniCliTests(unittest.TestCase):
+    """Require graceful startup failure and the environment-first CLI."""
+
+    def test_a_missing_kani_exe_retains_tool_error_and_reports_remediation(self) -> None:
+        """A missing executable must not escape as a traceback."""
+        missing = "/nonexistent/kani"
+        entry = {"name": "h::k", "role": "claim", "covers": []}
+        with tempfile.TemporaryDirectory() as directory:
+            log_dir = Path(directory)
+            with (
+                patch.object(check_kani_identity, "kani_executable", return_value=missing),
+                patch.object(
+                    check_kani_identity,
+                    "run_harness",
+                    side_effect=FileNotFoundError(2, "No such file or directory", missing),
+                ),
+            ):
+                problems = check_kani_identity.check(entry, log_dir)
+            status = json.loads((log_dir / "k.status.json").read_text(encoding="utf-8"))
+            log = (log_dir / "k.log").read_text(encoding="utf-8")
+        self.assertEqual(len(problems), 1, "a startup failure must produce one problem")
+        self.assertIn(missing, problems[0], "the problem must name the configured executable")
+        self.assertIn("make install-kani", problems[0], "the problem must name the remediation")
+        self.assertEqual(status["outcome"], "tool-error", "the retained status must be a tool error")
+        self.assertEqual(status["exit_code"], 127, "the synthetic exit must identify startup failure")
+        self.assertIn(missing, log, "the raw log must retain the configured executable and reason")
+
+    def test_the_checker_continues_to_its_summary_after_a_startup_failure(self) -> None:
+        """A missing Kani must still print every harness outcome and final count."""
+        with tempfile.TemporaryDirectory() as directory:
+            log_dir = Path(directory)
+            output = io.StringIO()
+            with (
+                patch.object(
+                    check_kani_identity,
+                    "run_harness",
+                    side_effect=FileNotFoundError(2, "No such file or directory", "kani"),
+                ),
+                contextlib.redirect_stdout(output),
+            ):
+                status = check_kani_identity.main(output=log_dir)
+            statuses = sorted(log_dir.glob("*.status.json"))
+        self.assertEqual(status, 1, "a startup failure must fail the checker")
+        self.assertEqual(len(statuses), 4, "every harness must retain a status record")
+        self.assertIn("0 harnesses matched, 4 did not", output.getvalue(), "the summary must still print")
+
+    def test_input_output_from_the_environment_selects_the_log_directory(self) -> None:
+        """The CI INPUT_OUTPUT variable must choose where logs are retained."""
+        with tempfile.TemporaryDirectory() as directory:
+            log_dir = Path(directory) / "from-env"
+            output = io.StringIO()
+            with (
+                patch.dict(os.environ, {"INPUT_OUTPUT": str(log_dir)}, clear=False),
+                patch.object(
+                    check_kani_identity,
+                    "run_harness",
+                    side_effect=FileNotFoundError(2, "No such file or directory", "kani"),
+                ),
+                contextlib.redirect_stdout(output),
+            ):
+                status = check_kani_identity.app([], result_action="return_value")
+            self.assertEqual(status, 1, "the app must return the checker's failure status")
+            self.assertTrue(
+                (log_dir / "h.status.json").exists()
+                or any(log_dir.glob("*.status.json")),
+                "INPUT_OUTPUT must direct retained status files into the configured directory",
+            )
+
+    def test_the_output_flag_still_selects_the_log_directory(self) -> None:
+        """The documented --output option must keep working alongside INPUT_OUTPUT."""
+        with tempfile.TemporaryDirectory() as directory:
+            log_dir = Path(directory) / "from-cli"
+            output = io.StringIO()
+            with (
+                patch.object(
+                    check_kani_identity,
+                    "run_harness",
+                    side_effect=FileNotFoundError(2, "No such file or directory", "kani"),
+                ),
+                contextlib.redirect_stdout(output),
+            ):
+                status = check_kani_identity.app(
+                    ["--output", str(log_dir)], result_action="return_value"
+                )
+            self.assertEqual(status, 1, "the CLI invocation must return the failure status")
+            self.assertTrue(
+                any(log_dir.glob("*.status.json")),
+                "--output must direct retained status files into the requested directory",
+            )
 
 
 if __name__ == "__main__":

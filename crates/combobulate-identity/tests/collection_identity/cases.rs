@@ -8,6 +8,8 @@
 //! reversal, sorting, de-duplication and reading the first cell twice are all
 //! rejected.
 
+use std::error::Error;
+
 use combobulate_identity::{VectorLimit, checked_i64_vector, identity_i64, total_i64_vector};
 use pretty_assertions::assert_eq;
 use rstest::rstest;
@@ -169,5 +171,26 @@ fn a_request_longer_than_its_limit_is_refused(#[case] cells: &[i64], #[case] lim
         refused.err(),
         Some(VectorLimit::ExceedsLimit),
         "the refusal must carry its own variant, not merely some error"
+    );
+}
+
+/// The refusal behaves as a standard error for ordinary callers.
+///
+/// Callers can format it with `Display`, propagate it with `?`, and box it as
+/// `dyn Error` without a local conversion or a new dependency.
+#[test]
+fn vector_limit_formats_and_propagates_as_a_standard_error() {
+    let refused =
+        checked_i64_vector(&FOUR_CELLS, 3).expect_err("four cells exceed a limit of three");
+    assert_eq!(
+        refused.to_string(),
+        "the vector is longer than its limit",
+        "Display must state the single refusal plainly"
+    );
+    let boxed: Box<dyn Error> = Box::new(refused);
+    assert_eq!(
+        boxed.to_string(),
+        "the vector is longer than its limit",
+        "the refusal must be usable through the standard Error object"
     );
 }

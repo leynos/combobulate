@@ -41,9 +41,15 @@ SEEDED_REPLACEMENT = "assert(read == Some(7i64));"
 SUMMARY = re.compile(
     r"verification results:: (?P<verified>\d+) verified, (?P<errors>\d+) errors"
 )
-# Variables Verus must not inherit: it sets its own toolchain and refuses to sit
-# behind a compiler wrapper such as sccache.
-INHERITED_VARIABLES = ("RUSTUP_TOOLCHAIN", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER")
+# Variables Verus must not inherit: it sets its own toolchain, refuses to sit
+# behind a compiler wrapper such as sccache, and must not let an inherited
+# build target disagree with the compiler host recorded in the manifest.
+INHERITED_VARIABLES = (
+    "RUSTUP_TOOLCHAIN",
+    "RUSTC_WRAPPER",
+    "RUSTC_WORKSPACE_WRAPPER",
+    "CARGO_BUILD_TARGET",
+)
 
 
 class Run(NamedTuple):

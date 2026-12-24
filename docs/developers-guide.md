@@ -756,53 +756,58 @@ than the mutated package's tests.
 
 ## Workspace layout and module ownership
 
-The workspace holds three shipped crates plus two test-only ones, and
-dependency edges among the shipped crates point one way. The facade
+The workspace holds four shipped/public crates — the facade `combobulate`,
+`combobulate-kernel`, `combobulate-macros` and `combobulate-identity` — plus
+two test-only crates, and dependency edges among them point one way. All six
+are unpublished while decision D05 stands (`publish = false`). The facade
 `combobulate` depends on both `combobulate-kernel` and `combobulate-macros`;
 neither depends on the facade or on the other, and no macro crate ever reaches
-the kernel. `combobulate-test-macros` and `combobulate-reference` are dev-only
-dependencies of the root package and are not on the facade's path.
-`tests/workspace_boundaries.rs` asserts the shipped shape against live
+the kernel. `combobulate-identity` is a shipped crate in its own right, a
+verified producer that depends on nothing in the workspace. The facade does not
+depend on it; it, `combobulate-test-macros` and `combobulate-reference` are
+dev-only dependencies of the root package and are not on the facade's path.
+`tests/workspace_boundaries.rs` asserts the workspace shape against live
 `cargo metadata` and `cargo tree` output, and
 `tests/workspace_reference_boundary.rs` checks the reference crate's
 independence rules, so a new edge fails a test rather than being noticed at
 review.
 
-| Path                                               | Role                                                          | Re-use boundary                                                     |
-| -------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `crates/combobulate-kernel/`                       | `#![no_std]` without `alloc`; owns `TargetFacts`              | Target facts only; see the first policy below                       |
-| `crates/combobulate-macros/`                       | `proc-macro` crate; exports nothing until task 2.3.1          | Expansion boundary only; must not build `TargetFacts`               |
-| `crates/combobulate-test-macros/`                  | Test-only attributes that suppress macro-expansion lints      | Test code only; not re-exported and never a shipped dependency      |
-| `crates/combobulate-reference/`                    | Test-only independent evaluator of the semantic contracts     | Dev-dependency of the root package only; never a shipped dependency |
-| `src/lib.rs`                                       | Facade crate root                                             | Re-exports behind features; owns nothing below the facade           |
-| `src/profile.rs`                                   | `BuildProfile`                                                | Reports features and target facts only                              |
-| `src/array.rs`                                     | `Array`, `Dtype`, and shared I64 storage                      | Values and their construction; no operation knowledge               |
-| `src/expr/`                                        | `AExpr`, `Unary`, `Binary`, `OperationId`, `identity`, `add`  | Graphs and their static facts; runs no kernel                       |
-| `src/plan/`                                        | `NativeExecutor`, `PreparedPlan`, the schedule walk           | Prepared execution; the only caller of the kernel dispatch          |
-| `src/error/`                                       | `Stage`, `Failure`, `ExpressionError`                         | Reporting a rejected expression; no recovery policy                 |
-| `src/polars_backend.rs`                            | Crate-private Polars module, `cfg(feature = "polars")`        | Wiring target for the pinned release; claims no capability          |
-| `crates/combobulate-kernel/src/elementwise_add.rs` | Verified I64 addition; one kernel per file                    | Called only through the facade's crate-private dispatch             |
-| `crates/combobulate-kernel/src/cardinality.rs`     | Verified bounded cardinality; one kernel per file             | Called only through the facade's `cardinality` wrapper              |
-| `src/cardinality.rs`                               | Public `combobulate::cardinality`, bounded by the I64 count   | Maps the kernel's refusal to `Failure::CountTooLarge { rank }`      |
-| `scripts/verus_kernel.py`                          | Pipeline that runs the kernel proof and its mutants           | Runs Verus; verdict rules live in its sibling module                |
-| `scripts/verus_kernel_verdicts.py`                 | Decides a proof verdict from one log                          | Reads a log and nothing else                                        |
-| `scripts/verus_kernel_table.py`                    | The kernel proof inventory and its mutant clauses             | Names kernels and the clauses their mutants must fail               |
-| `scripts/verus_kernel_body.py`                     | Derives the body-tier wrapping mutation and its root          | Builds the whole-root mutant; runs no solver                        |
-| `scripts/verus_kernel_diagnostic.py`               | Pairs an `error:` diagnostic with the `-->` location it names | Read by the rule modules; computes no verdict of its own            |
-| `scripts/verus_kernel_record.py`                   | Writes a kernel's provenance record and source digests        | Publishes the record; runs no verifier and reads no log             |
-| `scripts/verus_kernel_identity.py`                 | The DL-14 executable identity tuple                           | States what a proof record is about; reads no file                  |
-| `scripts/kernel_record.py`                         | Structural and exact digests a record is bound by             | Shared digest round trip; the only source of `ast-sha256:` values   |
-| `scripts/measure_command.py`                       | Wall, memory and timeout wrapper for one measured command     | Streams the log, confirms process-group cleanup, writes one record  |
-| `scripts/measurement_model.py`                     | Acceptance-record shapes and authoritative manifest reads     | Shared by both transcribers; no process or verifier I/O             |
-| `scripts/measurement_verus.py`                     | AC-08 transcription from the wrapper and Verus log            | Reads the record and log only                                       |
-| `scripts/measurement_kani.py`                      | AC-02 transcription from the wrapper, Kani logs and manifest  | Reads the records, logs and manifest only                           |
-| `scripts/formal_measurement.py`                    | CLI that validates and writes both acceptance records         | Orchestrates the transcribers; performs no measurement              |
-| `scripts/kani_mutation.py`                         | Derives the Kani mutation body and shipped harness            | Writes the fixture's generated files only                           |
-| `scripts/docs_validation/trust_audit/`             | Trusted-item scanner behind the evidence gate                 | The gate and the design check only                                  |
-| `scripts/docs_validation/kani_log/`                | Kani log parser behind the evidence gate                      | The gate's I/O shell only; the decision function is pure            |
-| `scripts/docs_validation/verus_log/`               | Verus log and result-manifest parser behind the evidence gate | The gate's I/O shell only; the decision function is pure            |
-| `scripts/docs_validation/toolchain_profiles.py`    | Pin checker for `spec/toolchain-profiles.json`                | Derives pins; other checks read the record instead of the pin       |
-| `scripts/docs_validation/candidate_deferral.py`    | Guard against a tick outrunning a deferred candidate          | Reads the roadmap export and D07's dispositions only                |
+| Path                                               | Role                                                          | Re-use boundary                                                                               |
+| -------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `crates/combobulate-kernel/`                       | `#![no_std]` without `alloc`; owns `TargetFacts`              | Target facts only; see the first policy below                                                 |
+| `crates/combobulate-macros/`                       | `proc-macro` crate; exports nothing until task 2.3.1          | Expansion boundary only; must not build `TargetFacts`                                         |
+| `crates/combobulate-identity/`                     | Verified rank-one I64 producer (`#![no_std]`)                 | Dev-only dependency of the root package; path-only for consumers; never in the facade closure |
+| `crates/combobulate-test-macros/`                  | Test-only attributes that suppress macro-expansion lints      | Test code only; not re-exported and never a shipped dependency                                |
+| `crates/combobulate-reference/`                    | Test-only independent evaluator of the semantic contracts     | Dev-dependency of the root package only; never a shipped dependency                           |
+| `src/lib.rs`                                       | Facade crate root                                             | Re-exports behind features; owns nothing below the facade                                     |
+| `src/profile.rs`                                   | `BuildProfile`                                                | Reports features and target facts only                                                        |
+| `src/array.rs`                                     | `Array`, `Dtype`, and shared I64 storage                      | Values and their construction; no operation knowledge                                         |
+| `src/expr/`                                        | `AExpr`, `Unary`, `Binary`, `OperationId`, `identity`, `add`  | Graphs and their static facts; runs no kernel                                                 |
+| `src/plan/`                                        | `NativeExecutor`, `PreparedPlan`, the schedule walk           | Prepared execution; the only caller of the kernel dispatch                                    |
+| `src/error/`                                       | `Stage`, `Failure`, `ExpressionError`                         | Reporting a rejected expression; no recovery policy                                           |
+| `src/polars_backend.rs`                            | Crate-private Polars module, `cfg(feature = "polars")`        | Wiring target for the pinned release; claims no capability                                    |
+| `crates/combobulate-kernel/src/elementwise_add.rs` | Verified I64 addition; one kernel per file                    | Called only through the facade's crate-private dispatch                                       |
+| `crates/combobulate-kernel/src/cardinality.rs`     | Verified bounded cardinality; one kernel per file             | Called only through the facade's `cardinality` wrapper                                        |
+| `src/cardinality.rs`                               | Public `combobulate::cardinality`, bounded by the I64 count   | Maps the kernel's refusal to `Failure::CountTooLarge { rank }`                                |
+| `scripts/verus_kernel.py`                          | Pipeline that runs the kernel proof and its mutants           | Runs Verus; verdict rules live in its sibling module                                          |
+| `scripts/verus_kernel_verdicts.py`                 | Decides a proof verdict from one log                          | Reads a log and nothing else                                                                  |
+| `scripts/verus_kernel_table.py`                    | The kernel proof inventory and its mutant clauses             | Names kernels and the clauses their mutants must fail                                         |
+| `scripts/verus_kernel_body.py`                     | Derives the body-tier wrapping mutation and its root          | Builds the whole-root mutant; runs no solver                                                  |
+| `scripts/verus_kernel_diagnostic.py`               | Pairs an `error:` diagnostic with the `-->` location it names | Read by the rule modules; computes no verdict of its own                                      |
+| `scripts/verus_kernel_record.py`                   | Writes a kernel's provenance record and source digests        | Publishes the record; runs no verifier and reads no log                                       |
+| `scripts/verus_kernel_identity.py`                 | The DL-14 executable identity tuple                           | States what a proof record is about; reads no file                                            |
+| `scripts/kernel_record.py`                         | Structural and exact digests a record is bound by             | Shared digest round trip; the only source of `ast-sha256:` values                             |
+| `scripts/measure_command.py`                       | Wall, memory and timeout wrapper for one measured command     | Streams the log, confirms process-group cleanup, writes one record                            |
+| `scripts/measurement_model.py`                     | Acceptance-record shapes and authoritative manifest reads     | Shared by both transcribers; no process or verifier I/O                                       |
+| `scripts/measurement_verus.py`                     | AC-08 transcription from the wrapper and Verus log            | Reads the record and log only                                                                 |
+| `scripts/measurement_kani.py`                      | AC-02 transcription from the wrapper, Kani logs and manifest  | Reads the records, logs and manifest only                                                     |
+| `scripts/formal_measurement.py`                    | CLI that validates and writes both acceptance records         | Orchestrates the transcribers; performs no measurement                                        |
+| `scripts/kani_mutation.py`                         | Derives the Kani mutation body and shipped harness            | Writes the fixture's generated files only                                                     |
+| `scripts/docs_validation/trust_audit/`             | Trusted-item scanner behind the evidence gate                 | The gate and the design check only                                                            |
+| `scripts/docs_validation/kani_log/`                | Kani log parser behind the evidence gate                      | The gate's I/O shell only; the decision function is pure                                      |
+| `scripts/docs_validation/verus_log/`               | Verus log and result-manifest parser behind the evidence gate | The gate's I/O shell only; the decision function is pure                                      |
+| `scripts/docs_validation/toolchain_profiles.py`    | Pin checker for `spec/toolchain-profiles.json`                | Derives pins; other checks read the record instead of the pin                                 |
+| `scripts/docs_validation/candidate_deferral.py`    | Guard against a tick outrunning a deferred candidate          | Reads the roadmap export and D07's dispositions only                                          |
 
 *Table 1: Workspace modules, roles, and re-use boundaries.*
 
@@ -1882,9 +1887,18 @@ probe's, the native-workspace fixture's and the kernel subject's harnesses.
 `crates/combobulate-identity` is a verified cargo package rather than a proof
 root included by `#[path]`. It sets `[package.metadata.verus] verify = true`
 and gates its `vstd` dependency and specification material behind a `verus`
-feature, so an ordinary build compiles plain Rust and `cargo-verus` with
-`--features verus` compiles the same bodies with their contracts. The split
-between the two is the attribute on a function, never a second body.
+feature. An ordinary build compiles plain Rust; compiling the contracts
+requires both `--features verus` and the `cfg(verus_keep_ghost)` supplied by
+the pinned Verus build, so enabling the feature alone compiles none of the
+specification material. The split between the two is the attribute on a
+function, never a second body.
+
+The identity targets need the pinned Verus release and solver. The Makefile sets
+`CARGO_VERUS` to `.verus/$(cat tools/verus/VERSION)/verus/cargo-verus` by
+default, and exports `VERUS_Z3_PATH` as `$(VERUS_Z3_DIR)/z3`; the driver
+refuses to run without both `CARGO_VERUS` and `VERUS_Z3_PATH` (or `--z3`).
+Install them with `make install-verus`, or pass a different `CARGO_VERUS` and
+`VERUS_Z3_PATH` for a pre-installed release.
 
 Three targets cover it, and none is part of `make test`:
 

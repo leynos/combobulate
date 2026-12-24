@@ -14,9 +14,12 @@
 //!
 //! The executable bodies and their Verus specifications are one source. The
 //! specifications are gated behind `cfg(verus_keep_ghost)`, so an ordinary
-//! build compiles plain Rust and carries no verifier, while the `verus` feature
-//! compiles the same bodies with their contracts. `crates/combobulate-identity`
-//! is therefore both the ordinary library and the verified package.
+//! build compiles plain Rust and carries no verifier. Compiling the contracts
+//! requires both the `verus` feature, which enables the optional `vstd`
+//! dependency, and the `verus_keep_ghost` cfg supplied by the pinned Verus
+//! build; enabling the feature alone compiles none of the specification
+//! material. `crates/combobulate-identity` is therefore both the ordinary
+//! library and the verified package.
 //!
 //! The module split follows the body/contract split the kernel uses: the
 //! definitions and their contracts sit together in [`i64_vector`], and the
@@ -42,10 +45,10 @@ pub use i64_vector::{
     read_i64,
     total_i64_vector,
 };
-// The exported proof interface. These names exist only when the `verus` feature
-// compiles the crate's specification material, so an ordinary build has no
-// `vstd` to name them with. A consumer crate's proof imports them from here
-// rather than from the private module, which is what makes them part of the
-// public contract the plan asks for.
+// The exported proof interface. These names exist only when the pinned Verus
+// build supplies `verus_keep_ghost` alongside the `verus` feature, so an
+// ordinary build has no `vstd` to name them with. A consumer crate's proof
+// imports them from here rather than from the private module, which is what
+// makes them part of the public contract the plan asks for.
 #[cfg(verus_keep_ghost)]
 pub use i64_vector_contract::{lemma_shape, shape_of};

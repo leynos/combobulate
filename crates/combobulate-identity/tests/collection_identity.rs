@@ -8,8 +8,8 @@
 //! kernel's cardinality answer for a rank-one shape.
 //!
 //! `cases` holds the handwritten rows, the pointer-sharing witness and the
-//! refusal cases; `properties` runs the generated inputs and the seeded
-//! route-mutation control; `conformance` binds this crate's limit rule to the
+//! refusal cases; `properties` runs the generated inputs and the local
+//! value-oracle check; `conformance` binds this crate's limit rule to the
 //! shipped cardinality kernel's.
 
 #[path = "collection_identity/cases.rs"]

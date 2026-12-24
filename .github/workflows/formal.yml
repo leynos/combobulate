@@ -46,6 +46,7 @@ name: Formal verification
       - 'scripts/check_kani_identity.py'
       - 'scripts/tests/test_verus_identity.py'
       - 'scripts/tests/test_verus_identity_evidence.py'
+      - 'scripts/tests/test_verus_identity_provenance.py'
       - 'scripts/tests/test_kani_control_strictness.py'
       - 'scripts/kernel_record.py'
       - 'scripts/tests/test_verus_kernel.py'

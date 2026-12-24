@@ -92,22 +92,36 @@ def _field(lines: list[str], name: str) -> str:
     )
 
 
-def _verus_toolchain(cargo: str) -> str:
-    """Return the first toolchain token named by Verus's release metadata."""
+def _release_metadata(cargo: str) -> dict[str, object]:
+    """Return the selected Verus installation's ``verus`` metadata object."""
     try:
         document = json.loads(
             (Path(cargo).resolve().parent / "version.json").read_text(encoding="utf-8")
         )
     except (OSError, ValueError):
-        return ""
+        return {}
     verus = document.get("verus")
-    if not isinstance(verus, dict):
-        return ""
-    toolchain = verus.get("toolchain")
+    return verus if isinstance(verus, dict) else {}
+
+
+def _verus_toolchain(cargo: str) -> str:
+    """Return the first toolchain token named by Verus's release metadata."""
+    toolchain = _release_metadata(cargo).get("toolchain")
     if not isinstance(toolchain, str):
         return ""
     tokens = toolchain.split()
     return tokens[0] if tokens else ""
+
+
+def _verus_version(cargo: str) -> str:
+    """Return the Verus version reported by the selected installation."""
+    version = _release_metadata(cargo).get("version")
+    return version if isinstance(version, str) else ""
+
+
+def _verus_pin() -> str:
+    """Return the repository's pinned Verus release version."""
+    return (ROOT / "tools/verus/VERSION").read_text(encoding="utf-8").strip()
 
 
 class _VersionFacts(NamedTuple):
@@ -149,6 +163,8 @@ def _tool_evidence(environment: dict[str, str], cargo: str) -> _ToolEvidence:
     records the compiler that checked the proof.
     """
     toolchain = _verus_toolchain(cargo)
+    verus_version = _verus_version(cargo)
+    pin = _verus_pin()
     rustc_lines = (
         _version_lines(["rustup", "run", toolchain, "rustc", "-vV"], environment)
         if toolchain
@@ -169,7 +185,7 @@ def _tool_evidence(environment: dict[str, str], cargo: str) -> _ToolEvidence:
         "revision": revision,
         "target": {"triple": facts.host, "profile": "dev"},
         "tool_versions": {
-            "verus": (ROOT / "tools/verus/VERSION").read_text(encoding="utf-8").strip(),
+            "verus": verus_version,
             "rustc": facts.rustc or facts.rustc_release,
             "rustc_release": facts.rustc_release,
             "rustc_toolchain": toolchain,
@@ -185,7 +201,15 @@ def _tool_evidence(environment: dict[str, str], cargo: str) -> _ToolEvidence:
             "features": ["verus"],
         },
     }
-    ok = bool(toolchain and facts.rustc and facts.rustc_release and facts.host and facts.cargo)
+    ok = bool(
+        toolchain
+        and verus_version
+        and verus_version == pin
+        and facts.rustc
+        and facts.rustc_release
+        and facts.host
+        and facts.cargo
+    )
     return _ToolEvidence(record=record, ok=ok)
 
 

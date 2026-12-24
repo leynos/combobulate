@@ -22,6 +22,7 @@ from verus_identity_scratch import CONSUMER, ROOT
 # leaked into the ordinary profile. The producer's `default-features = false`
 # and the consumer's optional `vstd` keep them out.
 FORBIDDEN_PACKAGES = ("vstd", "verus", "polars", "kani")
+ALLOWED_PACKAGES = ("combobulate-identity", "identity-consumer")
 
 
 def ordinary_environment(environment: dict[str, str]) -> dict[str, str]:
@@ -109,6 +110,20 @@ def ordinary_output(result: CapturedResult) -> list[str]:
     ]
 
 
+def _ordinary_graph_ok(exit_code: int, packages: list[str]) -> bool:
+    """Report whether the ordinary graph names only the permitted packages.
+
+    The check reads parsed package names, never the whole ``cargo tree`` row:
+    a checkout path may contain ``verus``, ``polars`` or another forbidden word
+    without putting that package in the graph.
+    """
+    return (
+        exit_code == 0
+        and packages == sorted(ALLOWED_PACKAGES)
+        and not any(name in FORBIDDEN_PACKAGES for name in packages)
+    )
+
+
 def _ordinary_run_ok(result: CapturedResult) -> bool:
     """Report whether the consumer exited zero and printed exactly ``-3``."""
     lines = ordinary_output(result)
@@ -145,11 +160,7 @@ def ordinary_check(
         encoding="utf-8",
     )
     packages = _tree_packages(graph.output)
-    graph_clean = (
-        graph.exit_code == 0
-        and packages == ["combobulate-identity", "identity-consumer"]
-        and not any(name in line for line in graph_lines for name in FORBIDDEN_PACKAGES)
-    )
+    graph_clean = _ordinary_graph_ok(graph.exit_code, packages)
     run_ok = _ordinary_run_ok(run)
     ok = graph_clean and run_ok
     if ok:

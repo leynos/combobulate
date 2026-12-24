@@ -10,8 +10,10 @@ publish = false
 repository.workspace = true
 
 [features]
-# The Verus profile. It brings `vstd` into scope so the `verus!` material is
-# compiled; an ordinary build selects nothing here and carries no verifier.
+# The Verus profile enables the optional `vstd` dependency. The contracts
+# compile only when the pinned Verus build also supplies `cfg(verus_keep_ghost)`;
+# enabling this feature in an ordinary build compiles none of the contract
+# material. An ordinary build selects nothing here and carries no verifier.
 verus = ["dep:vstd"]
 
 [dependencies]

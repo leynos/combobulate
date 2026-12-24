@@ -4,8 +4,8 @@
    Compiling verus_prettyplease v0.0.0-2026-09-06-0133
    Compiling hashbrown v0.17.2
    Compiling equivalent v1.0.3
-   Compiling vstd v0.0.0-2026-09-06-0133
    Compiling convert_case v0.4.0
+   Compiling vstd v0.0.0-2026-09-06-0133
     Checking verus_builtin v0.0.0-2026-09-06-0133
    Compiling indexmap v2.15.0
    Compiling verus_syn v0.0.0-2026-09-06-0133
@@ -19,51 +19,7 @@ verification results:: 12 verified, 0 errors
     Checking identity-consumer v0.1.0 (<repo>/tools/verifier-fixtures/identity-consumer)
 {
   "func-details": {
-    "vstd::seq::lemma_seq_index_decreases": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::slice::axiom_spec_len": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "identity_consumer::proof::reads_second": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::array::impl&%0::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::lemma_seq_new_len": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::slice::impl&%2::spec_index": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::raw_ptr::impl&%2::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::Seq::push": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::function::axiom_fn_mut_call_ensures": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::lemma_seq_push_index_same": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%2::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::lemma_seq_empty": {
+    "vstd::array::impl&%2::spec_index": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
@@ -71,55 +27,11 @@ verification results:: 12 verified, 0 errors
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "combobulate_identity::i64_vector_contract::shape_of": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::lemma_seq_ext_equal": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::View::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "identity_consumer::proof::refuses": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::string::axiom_str_literal_len": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::Seq::empty": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%18::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::Seq::new": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
     "vstd::view::impl&%6::view": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "combobulate_identity::i64_vector::checked_i64_vector": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::array::impl&%2::spec_index": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "identity_consumer::proof::WITNESS": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "identity_consumer::proof::admits": {
+    "identity_consumer::proof::the_witness_is_rank_one": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
@@ -127,7 +39,191 @@ verification results:: 12 verified, 0 errors
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
+    "combobulate_identity::i64_vector::identity_i64": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::array_len_matches_n": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::axiom_spec_array_as_slice": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%4::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
     "combobulate_identity::i64_vector::read_i64": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::lemma_slice_index_decreases": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_push_len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::SliceAdditionalSpecFns::spec_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "identity_consumer::proof::refuses": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::raw_ptr::view_reverse_for_eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::array_view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_new_len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::View::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%2::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::len%returns_clause_autospec": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::view::impl&%32::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::axiom_slice_decreases_to_seq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::push": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::raw_ptr::ptrs_mut_eq": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_ext_equal": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::raw_ptr::impl&%2::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::spec_array_as_slice": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::result::impl&%0::arrow_Err_0": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::axiom_array_has_resolved": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "core::panicking::panic": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::empty": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::raw_ptr::view_reverse_for_eq_sized": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::string::axiom_str_literal_get_char": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_index_decreases": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::axiom_slice_has_resolved": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::lemma_seq_push_index_same": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::impl&%0::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::result::ResultAdditionalSpecFns::arrow_Ok_0": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::function::axiom_fn_mut_call_ensures": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::len": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::Seq::new": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::seq::impl&%2::spec_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::ArrayAdditionalSpecFns::spec_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::result::ResultAdditionalSpecFns::arrow_Err_0": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::std_specs::result::impl&%0::arrow_Ok_0": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::axiom_array_ext_equal": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::lemma_array_index": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::slice::impl&%0::view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "identity_consumer::proof::identity_preserves_every_admitted_view": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "identity_consumer::proof::admits": {
+      "obligation_proof_notes": [],
+      "failed_proof_notes": []
+    },
+    "vstd::array::array_as_slice": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
@@ -139,31 +235,27 @@ verification results:: 12 verified, 0 errors
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "combobulate_identity::i64_vector::impl&%12::view": {
+    "combobulate_identity::i64_vector::impl&%14::view": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::view::impl&%32::view": {
+    "identity_consumer::proof::reads_second": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::raw_ptr::ptrs_mut_eq": {
+    "vstd::view::impl&%18::view": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::seq::Seq::index": {
+    "identity_consumer::proof::WITNESS": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::slice::axiom_slice_decreases_to_seq": {
+    "combobulate_identity::i64_vector_contract::shape_of": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::array::lemma_array_index_decreases": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "identity_consumer::proof::the_witness_is_rank_one": {
+    "vstd::slice::axiom_spec_len": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
@@ -171,83 +263,11 @@ verification results:: 12 verified, 0 errors
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::slice::axiom_slice_ext_equal": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::slice::impl&%0::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::Seq::len": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
     "vstd::string::impl&%0::view": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "core::panicking::panic": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::slice::axiom_slice_has_resolved": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::array::array_as_slice": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "combobulate_identity::i64_vector::identity_i64": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::array::axiom_array_has_resolved": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::slice::len%returns_clause_autospec": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::function::axiom_fn_mut_call_requires": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::array::ArrayAdditionalSpecFns::spec_index": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::array::axiom_array_decreases_to_seq": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::lemma_seq_push_len": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::slice::lemma_slice_index_decreases": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%26::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%4::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::array::axiom_spec_array_as_slice": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::view::impl&%0::view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::seq::impl&%2::spec_index": {
+    "vstd::string::axiom_str_literal_len": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
@@ -255,59 +275,39 @@ verification results:: 12 verified, 0 errors
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::string::axiom_str_literal_get_char": {
+    "vstd::array::lemma_array_index_decreases": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::raw_ptr::view_reverse_for_eq": {
+    "vstd::seq::lemma_seq_empty": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::array::spec_array_as_slice": {
+    "vstd::function::axiom_fn_mut_call_requires": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::array::axiom_array_ext_equal": {
+    "combobulate_identity::i64_vector::checked_i64_vector": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::array::array_len_matches_n": {
+    "vstd::slice::axiom_slice_ext_equal": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "identity_consumer::proof::identity_preserves_every_admitted_view": {
+    "vstd::slice::impl&%2::spec_index": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::array::lemma_array_index": {
+    "vstd::view::impl&%26::view": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::std_specs::result::ResultAdditionalSpecFns::arrow_Ok_0": {
+    "vstd::array::axiom_array_decreases_to_seq": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     },
-    "vstd::slice::SliceAdditionalSpecFns::spec_index": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::result::impl&%0::arrow_Err_0": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::result::impl&%0::arrow_Ok_0": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::array::array_view": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::std_specs::result::ResultAdditionalSpecFns::arrow_Err_0": {
-      "obligation_proof_notes": [],
-      "failed_proof_notes": []
-    },
-    "vstd::raw_ptr::view_reverse_for_eq_sized": {
+    "vstd::view::impl&%0::view": {
       "obligation_proof_notes": [],
       "failed_proof_notes": []
     }
@@ -326,106 +326,106 @@ verification results:: 12 verified, 0 errors
       "version": "0.2026.09.06.8dea4a2"
     },
     "num-threads": 1,
-    "total": 897,
-    "estimated-cpu-time": 897,
+    "total": 714,
+    "estimated-cpu-time": 714,
     "rust": {
-      "total": 270,
-      "init-and-types": 31,
-      "trait-conflicts": 65,
-      "compile": 174
+      "total": 96,
+      "init-and-types": 27,
+      "trait-conflicts": 45,
+      "compile": 23
     },
     "verification": {
-      "total": 600,
+      "total": 607,
       "vir": {
-        "total": 467,
-        "hir": 9,
-        "import": 343,
-        "rust-to-vir": 36
+        "total": 530,
+        "hir": 26,
+        "import": 361,
+        "rust-to-vir": 83
       }
     },
-    "total-verify": 115,
+    "total-verify": 66,
     "total-verify-module-times": [
       {
         "module": "proof",
-        "time": 115
+        "time": 66
       }
     ],
     "air": {
-      "total": 65,
+      "total": 36,
       "module-times": [
         {
           "module": "proof",
-          "time": 65
+          "time": 36
         }
       ]
     },
     "smt": {
-      "total": 21,
+      "total": 8,
       "smt-init": 0,
       "rlimit-init": 360,
       "smt-init-module-times": [
         {
           "module": "proof",
           "time": 0,
-          "time-micros": 403,
+          "time-micros": 169,
           "rlimit": 360
         }
       ],
-      "smt-run": 21,
+      "smt-run": 8,
       "rlimit-run": 23167,
       "smt-run-module-times": [
         {
           "module": "proof",
-          "time": 21,
-          "time-micros": 21519,
+          "time": 8,
+          "time-micros": 8715,
           "rlimit": 23167,
           "function-breakdown": [
             {
-              "function": "identity_consumer::proof::WITNESS",
-              "mode:": "spec",
+              "function": "identity_consumer::proof::admits",
+              "mode:": "exec",
               "time": 0,
-              "time-micros": 841,
-              "rlimit": 241,
+              "time-micros": 207,
+              "rlimit": 564,
               "success": true
             },
             {
               "function": "identity_consumer::proof::identity_preserves_every_admitted_view",
               "mode:": "exec",
               "time": 0,
-              "time-micros": 243,
+              "time-micros": 157,
               "rlimit": 338,
-              "success": true
-            },
-            {
-              "function": "identity_consumer::proof::reads_second",
-              "mode:": "exec",
-              "time": 14,
-              "time-micros": 14951,
-              "rlimit": 14296,
-              "success": true
-            },
-            {
-              "function": "identity_consumer::proof::the_witness_is_rank_one",
-              "mode:": "proof",
-              "time": 4,
-              "time-micros": 4725,
-              "rlimit": 6823,
-              "success": true
-            },
-            {
-              "function": "identity_consumer::proof::admits",
-              "mode:": "exec",
-              "time": 0,
-              "time-micros": 340,
-              "rlimit": 564,
               "success": true
             },
             {
               "function": "identity_consumer::proof::refuses",
               "mode:": "exec",
               "time": 0,
-              "time-micros": 416,
+              "time-micros": 267,
               "rlimit": 905,
+              "success": true
+            },
+            {
+              "function": "identity_consumer::proof::WITNESS",
+              "mode:": "spec",
+              "time": 0,
+              "time-micros": 244,
+              "rlimit": 241,
+              "success": true
+            },
+            {
+              "function": "identity_consumer::proof::the_witness_is_rank_one",
+              "mode:": "proof",
+              "time": 2,
+              "time-micros": 2795,
+              "rlimit": 6823,
+              "success": true
+            },
+            {
+              "function": "identity_consumer::proof::reads_second",
+              "mode:": "exec",
+              "time": 5,
+              "time-micros": 5042,
+              "rlimit": 14296,
               "success": true
             }
           ]
@@ -444,4 +444,4 @@ verification results:: 12 verified, 0 errors
     "commit": "8dea4a2196ebf99449fe2f141a2fb30acae3f17c"
   }
 }
-    Finished `dev` profile [unoptimized] target(s) in 1m 02s
+    Finished `dev` profile [unoptimized] target(s) in 50.25s

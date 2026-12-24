@@ -3,7 +3,7 @@
   "description": "The external identity consumer proof: positive consumer root over the producer contracts and four seeded contract mutants.",
   "positive": {
     "path": "tools/verifier-fixtures/identity-consumer/verus/positive.log",
-    "sha256": "be4fa6bcb263942cd4056fa8851c8083f9d94fd733779d118ca327a07a0192c7"
+    "sha256": "30e55ff98c625a0831c588ec609ab494fb9335a88cf53cd622ba6967740e0c09"
   },
   "witnesses": [
     {
@@ -32,7 +32,7 @@
       "function": "mutant_identity_returns_empty",
       "log": {
         "path": "tools/verifier-fixtures/identity-consumer/verus/control-identity_returns_empty.log",
-        "sha256": "e6e43477d414023b9118f60a190d4a9ef17e020c6ea9961642569e409b424c73"
+        "sha256": "10ff3082da75179a9c72362ff6659f481534b40baa77d9629e03909f020c50eb"
       },
       "description": "the identity mutant returns an empty view and is rejected at the preservation clause",
       "expected_failure": "r@ == view@"
@@ -41,7 +41,7 @@
       "function": "mutant_read_returns_zero",
       "log": {
         "path": "tools/verifier-fixtures/identity-consumer/verus/control-read_returns_zero.log",
-        "sha256": "8bb501ed11c711ad529bd12569526b7567147a3febd338389db1f069e10605c3"
+        "sha256": "dbdb7b0c8ce94b58a293763bb77fb0ba5c65890819975ff2ea9ec34056ce29d4"
       },
       "description": "the read mutant returns zero for every index and is rejected at the in-range clause",
       "expected_failure": "(index as int) < view@.len() ==> r == Some(view@[index as int])"
@@ -50,7 +50,7 @@
       "function": "mutant_admits_everything",
       "log": {
         "path": "tools/verifier-fixtures/identity-consumer/verus/control-admits_everything.log",
-        "sha256": "7822c498a6fce58fa3aaa297334d879a5a1113f9dbdf0f292a563a3b9efb07dd"
+        "sha256": "977b21383f088aa51a28ccd11c6d50a5ea20df193f68b66bb86482539c420e81"
       },
       "description": "the admission mutant accepts every length and is rejected at the admission equivalence",
       "expected_failure": "(values@.len() <= limit as int) <==> r is Ok"
@@ -59,7 +59,7 @@
       "function": "mutant_consumer_reads_seventh",
       "log": {
         "path": "tools/verifier-fixtures/identity-consumer/verus/control-consumer_reads_seventh.log",
-        "sha256": "fe2d66da4d875f1ea0e8558ae20854f7fee7c7bd0d2a99f2f6744615e6c16992"
+        "sha256": "fdbef0bb1592cb73ddfc8d724f1835a43d47308c2fb59c6030449f9f8bd994b6"
       },
       "description": "the consumer mutant claims the second cell is 7 and is rejected at its postcondition",
       "expected_failure": "r == Some(7i64)"
@@ -68,15 +68,15 @@
   "sources": [
     {
       "path": "crates/combobulate-identity/Cargo.toml",
-      "sha256": "f177b9dcf50a592ddf5393bb0dc30e91e336a107e310641e508c4433a633b274"
+      "sha256": "695d686878bc03a5d2b5372f32787526ddb6e6cd02cc9e529188dbd0116dabea"
     },
     {
       "path": "crates/combobulate-identity/src/lib.rs",
-      "sha256": "93396b9154ef2ffae6396926b01aaaedab15ded5b62a5991a96820d4205d259c"
+      "sha256": "421afa440f0f5d9743f6355f3c0c15eaa07b44d77242b92ae5b63b8a9711b580"
     },
     {
       "path": "crates/combobulate-identity/src/i64_vector.rs",
-      "sha256": "d8783a315690b1a1ca8a8a77465369247260283e18d1dcc74dbfec1f3ebacc7c"
+      "sha256": "8bc9bb0a9b984a1218e97d89630033427b78f09efc3fbc5f6a02cc24e6ec5943"
     },
     {
       "path": "crates/combobulate-identity/src/i64_vector_contract.rs",
