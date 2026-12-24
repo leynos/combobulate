@@ -1,0 +1,98 @@
+{
+  "revision": "0.2",
+  "description": "The external identity consumer proof: positive consumer root over the producer contracts and four seeded contract mutants.",
+  "positive": {
+    "path": "tools/verifier-fixtures/identity-consumer/verus/positive.log",
+    "sha256": "30e55ff98c625a0831c588ec609ab494fb9335a88cf53cd622ba6967740e0c09"
+  },
+  "witnesses": [
+    {
+      "function": "identity_consumer::proof::reads_second",
+      "description": "the consumer admits the witness, applies identity and reads Some(-3) at index one"
+    },
+    {
+      "function": "identity_consumer::proof::identity_preserves_every_admitted_view",
+      "description": "identity preserves every admitted view through the exported contract"
+    },
+    {
+      "function": "identity_consumer::proof::the_witness_is_rank_one",
+      "description": "the witness shape is [4] through shape_of"
+    },
+    {
+      "function": "identity_consumer::proof::admits",
+      "description": "admission holds at the inclusive limit"
+    },
+    {
+      "function": "identity_consumer::proof::refuses",
+      "description": "refusal names VectorLimit::ExceedsLimit above the limit"
+    }
+  ],
+  "controls": [
+    {
+      "function": "mutant_identity_returns_empty",
+      "log": {
+        "path": "tools/verifier-fixtures/identity-consumer/verus/control-identity_returns_empty.log",
+        "sha256": "10ff3082da75179a9c72362ff6659f481534b40baa77d9629e03909f020c50eb"
+      },
+      "description": "the identity mutant returns an empty view and is rejected at the preservation clause",
+      "expected_failure": "r@ == view@"
+    },
+    {
+      "function": "mutant_read_returns_zero",
+      "log": {
+        "path": "tools/verifier-fixtures/identity-consumer/verus/control-read_returns_zero.log",
+        "sha256": "dbdb7b0c8ce94b58a293763bb77fb0ba5c65890819975ff2ea9ec34056ce29d4"
+      },
+      "description": "the read mutant returns zero for every index and is rejected at the in-range clause",
+      "expected_failure": "(index as int) < view@.len() ==> r == Some(view@[index as int])"
+    },
+    {
+      "function": "mutant_admits_everything",
+      "log": {
+        "path": "tools/verifier-fixtures/identity-consumer/verus/control-admits_everything.log",
+        "sha256": "977b21383f088aa51a28ccd11c6d50a5ea20df193f68b66bb86482539c420e81"
+      },
+      "description": "the admission mutant accepts every length and is rejected at the admission equivalence",
+      "expected_failure": "(values@.len() <= limit as int) <==> r is Ok"
+    },
+    {
+      "function": "mutant_consumer_reads_seventh",
+      "log": {
+        "path": "tools/verifier-fixtures/identity-consumer/verus/control-consumer_reads_seventh.log",
+        "sha256": "fdbef0bb1592cb73ddfc8d724f1835a43d47308c2fb59c6030449f9f8bd994b6"
+      },
+      "description": "the consumer mutant claims the second cell is 7 and is rejected at its postcondition",
+      "expected_failure": "r == Some(7i64)"
+    }
+  ],
+  "sources": [
+    {
+      "path": "crates/combobulate-identity/Cargo.toml",
+      "sha256": "695d686878bc03a5d2b5372f32787526ddb6e6cd02cc9e529188dbd0116dabea"
+    },
+    {
+      "path": "crates/combobulate-identity/src/lib.rs",
+      "sha256": "421afa440f0f5d9743f6355f3c0c15eaa07b44d77242b92ae5b63b8a9711b580"
+    },
+    {
+      "path": "crates/combobulate-identity/src/i64_vector.rs",
+      "sha256": "8bc9bb0a9b984a1218e97d89630033427b78f09efc3fbc5f6a02cc24e6ec5943"
+    },
+    {
+      "path": "crates/combobulate-identity/src/i64_vector_contract.rs",
+      "sha256": "8909d1495500e404c57f222da488ad92cf9865dc499e598a0088388592fd431d"
+    },
+    {
+      "path": "tools/verifier-fixtures/identity-consumer/Cargo.toml",
+      "sha256": "2112e227b8cf98cb17add6c83888d842d414dd8a54e9b7b779c2d9d29aa78ba9"
+    },
+    {
+      "path": "tools/verifier-fixtures/identity-consumer/src/main.rs",
+      "sha256": "0091f40336b38d47b3130c94cc332e4c5fb429fb25a9ed80a80a78b5f6332b6b"
+    },
+    {
+      "path": "tools/verifier-fixtures/identity-consumer/verus/controls.rs",
+      "sha256": "4a49b0fed158fe7cbd545f69df9057f77dec4e9345e244e85576530aee7cf65c"
+    }
+  ]
+}

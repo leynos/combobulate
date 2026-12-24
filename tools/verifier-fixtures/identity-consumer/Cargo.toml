@@ -1,0 +1,32 @@
+# nested-cargo-allow: manifest a verified consumer fixture: `tests/identity_consumer.rs`
+# and `make verus-identity` build it from the root suite, and it must stay its own
+# workspace so the fixture's dependency graph is the consumer's, not the
+# repository's. The producer arrives by path, which is what makes the consumer an
+# external crate rather than a module of the producer.
+[package]
+name = "identity-consumer"
+version = "0.1.0"
+edition = "2024"
+license = "ISC"
+publish = false
+
+[workspace]
+
+# The producer is a verified package: its exported specifications are what this
+# crate's proof is allowed to rely on. `default-features = false` keeps the
+# ordinary build verifier-free. The `verus` feature is the proof profile: it
+# turns on the producer's `verus!` material and this crate's own `vstd`
+# dependency, pinned exactly as the producer pins it, so an ordinary build has
+# neither in its graph.
+[features]
+verus = ["combobulate-identity/verus", "dep:vstd"]
+
+[dependencies]
+combobulate-identity = { path = "../../../crates/combobulate-identity", version = "0.1.0", default-features = false }
+vstd = { version = "=0.0.0-2026-09-06-0133", default-features = false, optional = true }
+
+[package.metadata.verus]
+verify = true
+
+[lints.rust]
+unexpected_cfgs = { level = "deny", check-cfg = ["cfg(verus_keep_ghost)"] }

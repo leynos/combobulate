@@ -48,7 +48,8 @@ VERUS_Z3_PATH ?= $(VERUS_Z3_DIR)/z3
 export VERUS_Z3_PATH
 VERUS_PROOF_FILES ?= tools/calibration/cardinality-probe/verus/cardinality.rs
 
-.PHONY: install-kani install-verus kani kani-corpus kani-full verus verus-kernel
+.PHONY: install-kani install-verus kani kani-corpus kani-full kani-identity verus verus-kernel \
+	verus-identity-producer verus-identity
 
 install-kani: ## Install the pinned Kani release
 	$(PROVER_TOOLS) kani install --repo-root .
@@ -98,6 +99,44 @@ verus: ## Run the Verus proofs and the wiring candidates on an installed Verus
 verus-kernel: ## Verify the shipped kernel against SC-12 and reject its mutants
 	@PROVER_TOOLS='$(PROVER_TOOLS)' VERUS_Z3_PATH='$(VERUS_Z3_PATH)' \
 		$(UV) run --script scripts/verus_kernel.py
+
+# The identity crate is a verified package, so `cargo-verus` verifies the bodies
+# it exports. This target proves the producer alone: it is the M1 step, and it
+# must pass before a consumer's proof can mean anything.
+IDENTITY_CRATE := crates/combobulate-identity
+IDENTITY_CONSUMER := tools/verifier-fixtures/identity-consumer
+CARGO_VERUS ?= $(CURDIR)/.verus/$(shell cat tools/verus/VERSION)/verus/cargo-verus
+# A proof run builds into its own directory under `target/`. The plan requires a
+# fresh directory per candidate, and a dedicated one also keeps a proof run from
+# queueing behind an editor's `cargo check`, which holds the shared build lock.
+IDENTITY_TARGET := $(CURDIR)/target/verus-identity
+VERUS_IDENTITY_LOG_DIR ?= target/identity-proof-logs
+KANI_IDENTITY_LOG_DIR ?= target/kani-identity-logs
+# Verus sets its own toolchain and refuses to sit behind a compiler wrapper, so
+# every proof run clears the variables this repository's build standard adds.
+# `cargo-verus` finds its sibling `verus` binary on PATH, and a hosted runner
+# does not have the release directory on PATH, so it is put first here.
+IDENTITY_VERUS_DIR := $(dir $(CARGO_VERUS))
+VERUS_CLEAN_ENV := env -u RUSTUP_TOOLCHAIN -u RUSTC_WRAPPER -u RUSTC_WORKSPACE_WRAPPER \
+	-u CARGO_BUILD_TARGET VERUS_Z3_PATH='$(VERUS_Z3_PATH)' CARGO_TARGET_DIR='$(IDENTITY_TARGET)' \
+	PATH='$(IDENTITY_VERUS_DIR):$(PATH)'
+
+verus-identity-producer: ## Verify the identity crate's exported bodies and witnesses
+	@$(VERUS_CLEAN_ENV) '$(CARGO_VERUS)' verus verify \
+		--manifest-path $(IDENTITY_CRATE)/Cargo.toml --features verus
+
+# Producer, consumer, artefact binding, ordinary profile and every mutation and
+# rebuild control in one run. `scripts/verus_identity.py` owns the order and
+# refuses to let a stale metadata file stand in for a rebuilt producer.
+verus-identity: ## Prove the producer and its external consumer, then challenge the binding
+	@PROVER_TOOLS='$(PROVER_TOOLS)' VERUS_Z3_PATH='$(VERUS_Z3_PATH)' \
+		CARGO_VERUS='$(CARGO_VERUS)' \
+		$(UV) run --script scripts/verus_identity.py \
+		--output '$(VERUS_IDENTITY_LOG_DIR)'
+
+kani-identity: ## Run the identity proof subject's Kani harnesses and decide each
+	KANI='$(KANI)' $(UV) run --script scripts/check_kani_identity.py \
+		--output '$(KANI_IDENTITY_LOG_DIR)'
 
 TARGET ?= libcombobulate.rlib
 
@@ -175,6 +214,11 @@ TEST_CMD := $(if $(shell $(CARGO) nextest --version 2>/dev/null),nextest run,tes
 # directory. `make prepare-dependencies` fetches it; the preparation and direct
 # routes below share one script that records the built binary and runs it. The
 # root suite reaches the same record through `tests/cardinality_probe_ui.rs`.
+#
+# The identity consumer is also its own workspace. Its proof profile pins `vstd`
+# and its verifier dependencies, and Cargo resolves the whole lockfile even for
+# the ordinary `--frozen` test build, so `make prepare-dependencies` fetches
+# that workspace too before the offline fixture builds start.
 UI_GATE_MANIFEST ?= tools/gates/cardinality-ui/Cargo.toml
 UI_GATE_SCRIPT ?= scripts/cardinality_ui_gate.py
 # The script composes RUSTFLAGS from these flags, so they are passed by value.
@@ -298,6 +342,14 @@ prepare-dependencies: check-build-tools ## Acquire locked dependencies before an
 			"make prepare-dependencies could not acquire $(UI_GATE_MANIFEST)." \
 			"Run it directly to read the full error. That package is its own workspace," \
 			"so the workspace fetch above does not cover it." >&2; \
+		exit 1; \
+	fi
+	@if ! $(BUILD_STANDARD_ENV) $(CARGO) fetch --locked --manifest-path '$(IDENTITY_CONSUMER)/Cargo.toml'; then \
+		printf '\n%s\n\n' \
+			"make prepare-dependencies could not acquire $(IDENTITY_CONSUMER)/Cargo.toml." \
+			"Run it directly to read the full error. That package is its own workspace," \
+			"and its proof profile's locked registry packages must be present for the" \
+			"offline ordinary fixture build, so the root fetch does not cover it." >&2; \
 		exit 1; \
 	fi
 

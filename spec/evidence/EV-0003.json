@@ -1,0 +1,111 @@
+{
+  "schema_version": 2,
+  "id": "EV-0003",
+  "component": "PF12.proof@1.2.5",
+  "claim": "A separate consumer crate proves, through the producer's exported contracts alone, that identity preserves every admitted rank-one I64 view and that a concrete second cell is read as -3; seeded producer and consumer mutations are rejected at the obligation each breaks.",
+  "recorded_on": "2026-12-24",
+  "evidence_kind": "deductive",
+  "outcome": "verified",
+  "outcome_detail": "Six consumer proof functions verified with 0 errors under the pinned Verus; four seeded controls each failed exactly one targeted obligation (identity preservation, in-range read, admission equivalence, and the consumer's second-cell postcondition) as intended. The external consumer also builds and runs as ordinary Rust without the verus feature in tests/identity_consumer.rs; the bounded Kani identity subject is supporting evidence in tools/verifier-fixtures/kani-identity/harness-manifest.json.",
+  "bounds": {
+    "kind": "not-applicable",
+    "statement": "Deductive over all admitted slice lengths and index values on the bound 64-bit target; no bounded encoding."
+  },
+  "binding": {
+    "executable_digest": "8bc9bb0a9b984a1218e97d89630033427b78f09efc3fbc5f6a02cc24e6ec5943",
+    "specification_digest": "8909d1495500e404c57f222da488ad92cf9865dc499e598a0088388592fd431d",
+    "source_revision": "07d97f6cc49c43202fd6535fcf4f191f22b4d66a",
+    "target": "x86_64-unknown-linux-gnu",
+    "features": [
+      "verus"
+    ],
+    "semantic_policy": "checked-rank-one-i64-identity-view",
+    "backend_profile": null,
+    "implementation_relation": "The external consumer depends on combobulate-identity by path and verifies through the exported View, shape_of, checked_i64_vector, identity_i64 and read_i64 contracts; the producer's ordinary bodies are the same source with ghost specifications compiled under the verus feature and the verus_keep_ghost cfg supplied by the pinned Verus build. The facade bridge is separate runtime agreement and does not inherit this proof."
+  },
+  "method": {
+    "tool": "verus",
+    "version": "0.2026.09.06.8dea4a2",
+    "solver": "z3",
+    "solver_version": "4.16.0",
+    "command": "cargo-verus verus verify --manifest-path tools/verifier-fixtures/identity-consumer/Cargo.toml --features verus --locked --fwd-verus-args-to roots -- --output-json --time-expanded",
+    "run_mode": "full-profile"
+  },
+  "declared_assumptions": [
+    "A1: vstd's assumed specifications of slice views and Option match the standard library.",
+    "A2: Verus treats usize as 64 bits wide on the bound x86_64 target; no 32-bit build or proof exists.",
+    "A3: the pinned Verus and Z3 releases are sound for the constructs used, and the compiler erases ghost code as specified.",
+    "A4: the consumer's path dependency resolves to the producer source digests named in the manifest; no alternate implementation is substituted."
+  ],
+  "trust_audit": {
+    "status": "audited",
+    "items": []
+  },
+  "success_witnesses": [
+    {
+      "id": "W1",
+      "description": "the consumer admits the witness, applies identity and reads Some(-3) at index one",
+      "status": "satisfied"
+    },
+    {
+      "id": "W2",
+      "description": "identity preserves every admitted view through the exported contract",
+      "status": "satisfied"
+    },
+    {
+      "id": "W3",
+      "description": "the witness shape is [4] through shape_of",
+      "status": "satisfied"
+    },
+    {
+      "id": "W4",
+      "description": "admission holds at the inclusive limit",
+      "status": "satisfied"
+    },
+    {
+      "id": "W5",
+      "description": "refusal names VectorLimit::ExceedsLimit above the limit",
+      "status": "satisfied"
+    }
+  ],
+  "negative_controls": [
+    {
+      "id": "M1",
+      "required": true,
+      "expected_failure": "r@ == view@",
+      "observed": "rejected-as-intended"
+    },
+    {
+      "id": "M2",
+      "required": true,
+      "expected_failure": "(index as int) < view@.len() ==> r == Some(view@[index as int])",
+      "observed": "rejected-as-intended"
+    },
+    {
+      "id": "M3",
+      "required": true,
+      "expected_failure": "(values@.len() <= limit as int) <==> r is Ok",
+      "observed": "rejected-as-intended"
+    },
+    {
+      "id": "M4",
+      "required": true,
+      "expected_failure": "r == Some(7i64)",
+      "observed": "rejected-as-intended"
+    }
+  ],
+  "verdict_source": {
+    "kind": "log-parser",
+    "log": {
+      "path": "tools/verifier-fixtures/identity-consumer/verus/positive.log",
+      "sha256": "30e55ff98c625a0831c588ec609ab494fb9335a88cf53cd622ba6967740e0c09"
+    }
+  },
+  "exception": null,
+  "result_artefacts": [
+    {
+      "path": "tools/verifier-fixtures/identity-consumer/verus/manifest.json",
+      "sha256": "3a71a4c08653a85f84bbbbc08bdb977974f06ccc32b5be780373de5efb179325"
+    }
+  ]
+}

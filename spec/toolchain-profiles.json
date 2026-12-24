@@ -127,12 +127,14 @@
         "spec/measurements/ac-02-kani-2026-12-12.json",
         "spec/calibration/verus-hosted-direct.json",
         "spec/measurements/ac-08-verus-2026-12-12.json",
-        "spec/evidence/EV-0002.json"
+        "spec/evidence/EV-0002.json",
+        "spec/evidence/EV-0003.json"
       ]
     },
     "verus_rust": {
       "value": "1.98.0",
       "sites": [
+        "scripts/tests/test_verus_identity_evidence.py",
         "spec/calibration/builds.json",
         "spec/calibration/shared-workloads-local.json",
         "spec/calibration/verifier-probe.json"
@@ -156,7 +158,8 @@
         "spec/measurements/ac-02-kani-2026-12-12.json",
         "spec/calibration/verus-hosted-direct.json",
         "spec/measurements/ac-08-verus-2026-12-12.json",
-        "spec/evidence/EV-0002.json"
+        "spec/evidence/EV-0002.json",
+        "spec/evidence/EV-0003.json"
       ]
     },
     "verus_vstd": {
@@ -167,7 +170,10 @@
         "tools/verifier-fixtures/verus-wiring-probe/companion/Cargo.toml",
         "tools/verifier-fixtures/verus-wiring-probe/Cargo.lock",
         "tests/fixtures/cargo/facade-reaches-vstd.tree",
-        "scripts/tests/test_toolchain_profiles.py"
+        "scripts/tests/test_toolchain_profiles.py",
+        "crates/combobulate-identity/Cargo.toml",
+        "tools/verifier-fixtures/identity-consumer/Cargo.toml",
+        "tools/verifier-fixtures/identity-consumer/Cargo.lock"
       ]
     },
     "polars_release": {

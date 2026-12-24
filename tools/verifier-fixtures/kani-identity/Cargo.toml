@@ -1,0 +1,20 @@
+# nested-cargo-allow: manifest a Kani proof subject: `make kani-identity` runs it
+# from the root Makefile, and it must stay its own workspace so the `kani` crate
+# joins the proof subject's closure rather than the shipped library's.
+[package]
+name = "kani-identity"
+version = "0.1.0"
+edition = "2024"
+license = "ISC"
+publish = false
+
+[workspace]
+
+# The identity crate arrives by path and with default features off, so this
+# subject calls the same public bodies an ordinary consumer links and carries no
+# verifier into the producer's own build.
+[dependencies]
+combobulate-identity = { path = "../../../crates/combobulate-identity", version = "0.1.0", default-features = false }
+
+[lints.rust]
+unexpected_cfgs = { level = "deny", check-cfg = ["cfg(kani)"] }

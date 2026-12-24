@@ -70,7 +70,70 @@ fn coverage_step_problem(step: &Value) -> Option<&'static str> {
     {
         return Some("coverage must name the native-only profile explicitly");
     }
+    // The action's cargo cache restore runs after `make lint` (or
+    // `make prepare-ui-gate`) fetched the locked workspaces. A restore-key
+    // fallback from an older lockfile would replace the fresh sparse index
+    // with stale metadata, so the job's `setup-rust` cache stays the sole
+    // cargo-state owner and the action leaves its own caches off.
+    if string(step, &["with", "cache-provider"]) != Some("external") {
+        return Some("coverage must disable the action's cargo cache");
+    }
     None
+}
+
+/// Returns the measured coverage step in the named job, if there is one.
+fn coverage_step<'a>(document: &'a Value, job: &str) -> Option<&'a Value> {
+    path(document, &["jobs", job, "steps"])
+        .and_then(Value::as_sequence)
+        .and_then(|steps| steps.iter().find(|step| is_coverage_step(step)))
+}
+
+/// Returns a copy of `step` with its `cache-provider` input set or removed.
+fn with_cache_provider(step: &Value, provider: Option<&str>) -> Value {
+    let mut mutated = step.clone();
+    let Some(inputs) = mutated.get_mut("with").and_then(Value::as_mapping_mut) else {
+        panic!("coverage step must declare inputs");
+    };
+    match provider {
+        Some(value) => {
+            inputs.insert(
+                Value::String("cache-provider".to_owned()),
+                Value::String(value.to_owned()),
+            );
+        }
+        None => {
+            inputs.remove("cache-provider");
+        }
+    }
+    mutated
+}
+
+/// The action's own cargo cache must stay off so it cannot overwrite the
+/// registry prepared by `make lint` or `make prepare-ui-gate`.
+#[test]
+fn hosted_coverage_rejects_an_action_owned_cargo_cache() {
+    for (file, job, source) in [
+        ("ci.yml", "build-test", CI),
+        ("coverage-main.yml", "coverage-upload", MAIN),
+    ] {
+        let document = parse_workflow(source).expect("parse the hosted coverage workflow");
+        let Some(coverage) = coverage_step(&document, job) else {
+            panic!("{file} must contain a coverage step");
+        };
+        assert_eq!(
+            coverage_step_problem(coverage),
+            None,
+            "{file} coverage step must satisfy the backend contract"
+        );
+        for replacement in [Some("github"), None] {
+            let mutated = with_cache_provider(coverage, replacement);
+            assert_eq!(
+                coverage_step_problem(&mutated),
+                Some("coverage must disable the action's cargo cache"),
+                "{file} must reject an action-owned cargo cache: {replacement:?}"
+            );
+        }
+    }
 }
 
 /// A job either measures coverage once or not at all, and ordinary tests keep the default backend.

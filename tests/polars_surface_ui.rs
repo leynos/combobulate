@@ -25,9 +25,10 @@
 //! path-dependency fixture inherits only what an ordinary consumer would, and
 //! its build failure is the same evidence at a fraction of the cost.
 //!
-//! It also needs no Makefile preparation, unlike the cardinality gate. That
-//! gate needs `prepare-ui-gate-dependencies` because its `trybuild` fixture
-//! resolves registry crates; this fixture's lockfile holds three path packages
+//! It also needs no Makefile preparation, unlike the cardinality gate and the
+//! identity consumer fixture. The gate needs `prepare-ui-gate-dependencies`
+//! because its `trybuild` fixture resolves registry crates; this fixture's
+//! lockfile holds three path packages
 //! and nothing from a registry, so `--locked --offline` resolves from the
 //! checkout alone. It is wired the same way as
 //! `tools/fixtures/native-consumer`, the other consumer fixture the suite

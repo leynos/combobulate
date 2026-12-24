@@ -180,6 +180,40 @@
         "docs/users-guide.md#shape-cardinality",
         "docs/developers-guide.md#product-verus-proofs"
       ]
+    },
+    {
+      "task": "1.2.5",
+      "decisions": [
+        "D06",
+        "D10",
+        "D11",
+        "D16"
+      ],
+      "artefacts": [
+        "docs/adrs/adr-0015-a-verified-producer-crate-for-the-identity-consumer.md",
+        "crates/combobulate-identity/src/i64_vector.rs",
+        "crates/combobulate-identity/src/i64_vector_contract.rs",
+        "crates/combobulate-identity/src/lib.rs",
+        "crates/combobulate-identity/tests/collection_identity.rs",
+        "crates/combobulate-identity/tests/collection_identity/cases.rs",
+        "crates/combobulate-identity/tests/collection_identity/conformance.rs",
+        "crates/combobulate-identity/tests/collection_identity/properties.rs",
+        "tools/verifier-fixtures/identity-consumer/src/main.rs",
+        "tools/verifier-fixtures/identity-consumer/verus/manifest.json",
+        "tools/verifier-fixtures/identity-consumer/verus/controls.rs",
+        "tools/verifier-fixtures/identity-consumer/verus/positive.log",
+        "tools/verifier-fixtures/kani-identity/harness-manifest.json",
+        "tests/identity_array_bridge.rs",
+        "tests/identity_consumer.rs",
+        "tests/non_exhaustive_contract.rs",
+        "tools/fixtures/non-exhaustive-contract/src/bin/covered.rs",
+        "scripts/verus_identity.py",
+        "scripts/check_kani_identity.py",
+        "spec/evidence/EV-0003.json",
+        "docs/users-guide.md#the-certified-rank-one-i64-view",
+        "docs/users-guide.md#proving-through-the-exported-contract",
+        "docs/developers-guide.md#the-identity-proof-subject"
+      ]
     }
   ]
 }

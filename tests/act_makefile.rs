@@ -33,20 +33,21 @@ const ACT_TOKEN: &str = "controlled-act-token";
 const RUNNER_IMAGE: &str = "controlled/ubuntu:act-test";
 /// Commands recorded before the first test-bearing Cargo call.
 ///
-/// The parse-time Nextest probe, the preflight, both fetches, the gate build,
-/// and the test recipe's own success-gated fetch. Fixed by the Make route, so a
-/// failure case that shifts it should fail here rather than silently loosen the
-/// count.
-const PREPARATION_INVOCATIONS: usize = 6;
+/// The parse-time Nextest probe, the preflight, the three preparation fetches,
+/// the gate build, and the test recipe's own success-gated fetch. Fixed by the
+/// Make route, so a failure case that shifts it should fail here rather than
+/// silently loosen the count.
+const PREPARATION_INVOCATIONS: usize = 7;
 
 /// The executor sequence a successful `make test` records without Act.
 ///
-/// The probe and the five preparation commands, then one Nextest run and one
+/// The probe and the six preparation commands, then one Nextest run and one
 /// doctest run for each gate profile. Under DL-18 the two profiles are separate
 /// Cargo invocations, so the test phase is four commands rather than two.
 const OUTER_EXECUTORS: &[&str] = &[
     "cargo",
     "check-build-tools",
+    "cargo",
     "cargo",
     "cargo",
     "python",
@@ -89,7 +90,7 @@ fn with_act_disabled_runs_only_outer_cargo_commands() {
     ));
     assert_gate_preparation_invocation(invocation_at(
         &invocations,
-        4,
+        5,
         "the gate preparation must be recorded",
     ));
     assert_outer_invocations_are_ordered(
@@ -121,14 +122,14 @@ fn with_act_enabled_runs_outer_tests_then_configured_act() {
     assert!(output.status.success(), "make test WITH_ACT=1 must succeed");
     assert_eq!(
         invocations.len(),
-        12,
+        13,
         "recursive Make must replay preparation, the gate build, the test recipe's fetch, both \
          profile routes, and the probe before invoking Act"
     );
     assert_preparation_invocations(
         invocations
-            .get(2..4)
-            .expect("both dependency preparation calls must be recorded"),
+            .get(2..5)
+            .expect("all dependency preparation calls must be recorded"),
     );
     assert_preflight_invocation(invocation_at(
         &invocations,
@@ -136,18 +137,18 @@ fn with_act_enabled_runs_outer_tests_then_configured_act() {
         "build preflight must be recorded",
     ));
     assert_outer_invocations_are_ordered(
-        invocations.get(2..10).expect(
+        invocations.get(2..11).expect(
             "preparation, the gate build, and both profiles' test commands must be recorded",
         ),
     );
     assert_invocations_use_repository_directory(&invocations);
     assert_cargo_probe(invocation_at(
         &invocations,
-        10,
+        11,
         "recursive Make must repeat the Cargo probe",
     ));
     assert_act_invocation_matches(
-        invocation_at(&invocations, 11, "Act invocation must be recorded"),
+        invocation_at(&invocations, 12, "Act invocation must be recorded"),
         &expected_common_directory,
     );
     assertions::assert_forwarded_environment(&invocations);

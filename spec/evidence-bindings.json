@@ -8,5 +8,17 @@
     "semantic_policy": "checked-cardinality-i64-bound",
     "backend_profile": null,
     "implementation_relation": "The positive Verus root includes the shipped kernel file by #[path]; the facade maps the same refusal to Failure::CountTooLarge."
+  },
+  "PF12.proof@1.2.5": {
+    "executable_digest": "8bc9bb0a9b984a1218e97d89630033427b78f09efc3fbc5f6a02cc24e6ec5943",
+    "specification_digest": "8909d1495500e404c57f222da488ad92cf9865dc499e598a0088388592fd431d",
+    "source_revision": "07d97f6cc49c43202fd6535fcf4f191f22b4d66a",
+    "target": "x86_64-unknown-linux-gnu",
+    "features": [
+      "verus"
+    ],
+    "semantic_policy": "checked-rank-one-i64-identity-view",
+    "backend_profile": null,
+    "implementation_relation": "The external consumer depends on combobulate-identity by path and verifies through the exported View, shape_of, checked_i64_vector, identity_i64 and read_i64 contracts; the producer's ordinary bodies are the same source with ghost specifications compiled under the verus feature and the verus_keep_ghost cfg supplied by the pinned Verus build. The facade bridge is separate runtime agreement and does not inherit this proof."
   }
 }

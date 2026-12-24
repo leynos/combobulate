@@ -34,6 +34,15 @@ specification digests, source revision, target, features, semantic policy,
 backend profile, and implementation relation. A change to any field makes the
 record stale until the registered binding is updated.
 
+Admission also re-binds a parsed record to the checked-out source bytes. The
+adapter re-reads every manifest source that Git tracks and compares its digest
+with the manifest, so a later commit that changes a proved producer source
+refuses the record, falls back to `self-reported` and `unaudited`, and reopens
+its component. `source_revision` records the revision the proof ran at for
+provenance; closure protection rests on those content digests, not on equality
+with the closing commit, so a later commit that changes only tests or
+documentation keeps the proof admitted.
+
 The schema enforces the validity predicate: executed evidence must have an
 outcome other than `not-run`; `none` and trust declarations must have
 `not-run`, and only bounded evidence may carry bounds. Fields such as `claim`,

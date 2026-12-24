@@ -16,7 +16,9 @@ publish = false
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(nonexhaustive_contract)'] }
 
-# The fixture is a downstream caller of the facade, so it takes it exactly as one
-# would: by path, default features off.
+# The fixture is a downstream caller of the facade and the certified identity
+# producer, so it takes each exactly as one would: by path, default features
+# off.
 [dependencies]
 combobulate = { path = "../../..", version = "0.1.0", default-features = false }
+combobulate-identity = { path = "../../../crates/combobulate-identity", version = "0.1.0", default-features = false }
