@@ -20,7 +20,7 @@ verus = ["dep:vstd"]
 # Exact pin, not a range: Verus rejects a `vstd` that does not match the pinned
 # verifier build (tools/verus/VERSION), so a caret requirement cannot express
 # it. It is optional so the ordinary profiles' closures stay verifier-free.
-vstd = { version = "=0.0.0-2026-09-06-0133", default-features = false, optional = true }
+vstd = { version = "=0.0.0-2026-12-20-0236", default-features = false, optional = true }
 
 [dev-dependencies]
 pretty_assertions = "1.4.1"
