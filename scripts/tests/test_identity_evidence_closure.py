@@ -24,7 +24,12 @@ from docs_validation.evidence_binding import (
     checked_inputs,
     log_result,
 )
-from docs_validation.evidence_gate import AdmissionContext, Level, admit_evidence
+from docs_validation.evidence_gate import (
+    Admission,
+    AdmissionContext,
+    Level,
+    admit_evidence,
+)
 from docs_validation.evidence_records import closure_evidence
 from docs_validation.roadmap_status import component_failure
 from git_fixtures import run_git
@@ -74,7 +79,7 @@ class BoundSourceClosureTests(unittest.TestCase):
         """Return the identity evidence record parsed from the repository."""
         return json.loads(IDENTITY_RECORD.read_text(encoding="utf-8"))
 
-    def _admission(self):
+    def _admission(self) -> tuple[dict, Admission]:
         """Admit the committed identity record through its real binding seam."""
         record = self._record()
         logs, audits = checked_inputs(self.root, [record], IDENTITY_PARSERS).pair()
@@ -88,7 +93,7 @@ class BoundSourceClosureTests(unittest.TestCase):
         )
         return record, admit_evidence(record, context)
 
-    def _closure_failure(self, record: dict, admission) -> str | None:
+    def _closure_failure(self, record: dict, admission: Admission) -> str | None:
         """Return why the PF12 component is unsatisfied, or None when satisfied."""
         facts = closure_evidence(record, admission)
         component_id = str(IDENTITY_COMPONENT["id"])

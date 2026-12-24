@@ -1087,6 +1087,17 @@ evidence binding and one minor finding on the users' guide. Disposition:
    implement `From<VectorLimit>`, and that `Box<dyn Error>` needs no local
    conversion because the standard library provides it.
 
+## Review round 8 (formal review 6501148300 at head 808fb3d)
+
+The formal CodeRabbit review at `808fb3d` raised one minor maintainability
+finding: `_admission` lacked a return annotation and `_closure_failure`'s
+`admission` parameter was untyped. Both helpers in
+`scripts/tests/test_identity_evidence_closure.py` now annotate the concrete
+`Admission` type from `docs_validation.evidence_gate`; `_admission` returns
+`tuple[dict, Admission]` and `_closure_failure` accepts `Admission`. No
+behaviour changed; the closure tests still pass and the full design-check gate
+was rerun on the repair.
+
 [di]: ../reliable-testing-in-rust-via-dependency-injection.md
 [adr]: ../adrs/adr-0012-minimal-value-and-expression-representation.md
 
