@@ -1044,7 +1044,20 @@ note and the Developer Documentation pre-merge warning. Disposition:
     regenerated with the pinned Verus and portable-path normalization, and the
     manifest, `EV-0003` and `spec/evidence-bindings.json` now bind the new
     logs, producer digests and build-requirement wording. `EV-0003` records the
-    refresh date.
+    refresh date and points its `source_revision` at the repair commit
+    `07d97f6`.
+
+The repair candidate passed `make check-fmt`, `make markdownlint` (0 issues,
+spelling gate passing), `make lint` (rustdoc, both Clippy profiles, both
+Whitaker profiles, `interrogate`, `yamllint`, `actionlint`), `make test`
+(native-only 1,044/1,044 and polars-enabled 1,050/1,050, with doctests),
+`make design-check` (1,367 unittest cases and 1,481 pytest tests with 2,614
+subtests), `make kani-identity` (`4 harnesses matched, 0 did not`), and
+`make verus-identity` (`14 steps matched, 0 did not`). The Kani identity gate
+was run against the installed pinned 0.67.0 driver under `~/.kani/kani-0.67.0`,
+because the host `cargo-kani` on `PATH` is 0.68.0 while the repository pin and
+log parser read 0.67.0; the gate itself reported every proof successful and
+every control rejected as intended under the pinned driver.
 
 [di]: ../reliable-testing-in-rust-via-dependency-injection.md
 [adr]: ../adrs/adr-0012-minimal-value-and-expression-representation.md
