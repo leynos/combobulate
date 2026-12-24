@@ -174,6 +174,12 @@ fn a_request_longer_than_its_limit_is_refused(#[case] cells: &[i64], #[case] lim
     );
 }
 
+/// Admitting a vector and propagating its refusal through `?`.
+fn admit_or_propagate(cells: &[i64], limit: usize) -> Result<usize, Box<dyn Error>> {
+    let view = checked_i64_vector(cells, limit)?;
+    Ok(view.len())
+}
+
 /// The refusal behaves as a standard error for ordinary callers.
 ///
 /// Callers can format it with `Display`, propagate it with `?`, and box it as
@@ -192,5 +198,12 @@ fn vector_limit_formats_and_propagates_as_a_standard_error() {
         boxed.to_string(),
         "the vector is longer than its limit",
         "the refusal must be usable through the standard Error object"
+    );
+    let propagated =
+        admit_or_propagate(&FOUR_CELLS, 3).expect_err("four cells exceed a limit of three");
+    assert_eq!(
+        propagated.to_string(),
+        "the vector is longer than its limit",
+        "the `?` operator must convert the refusal to a boxed standard error"
     );
 }

@@ -192,8 +192,8 @@ class OrdinaryProfileTests(unittest.TestCase):
     def test_a_checkout_path_containing_a_forbidden_word_is_accepted(self) -> None:
         """The graph check reads package names, not the path in each row."""
         tree = (
-            'identity-consumer v0.1.0 (/work/verus/polars/vstd/identity-consumer)\n'
-            'combobulate-identity v0.1.0 (/work/verus/polars/vstd/crates/combobulate-identity)\n'
+            'identity-consumer v0.1.0 (/work/verus/polars/vstd/kani/identity-consumer)\n'
+            'combobulate-identity v0.1.0 (/work/verus/polars/vstd/kani/crates/combobulate-identity)\n'
         )
         packages = _tree_packages(tree)
         self.assertEqual(
