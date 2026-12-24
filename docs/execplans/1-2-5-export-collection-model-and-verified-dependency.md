@@ -1059,6 +1059,34 @@ because the host `cargo-kani` on `PATH` is 0.68.0 while the repository pin and
 log parser read 0.67.0; the gate itself reported every proof successful and
 every control rejected as intended under the pinned driver.
 
+## Review round 7 (formal review 6500710335 at head 639768a)
+
+The formal CodeRabbit review at `639768a` added one major finding on the
+evidence binding and one minor finding on the users' guide. Disposition:
+
+1. **Evidence binding to the closing producer.** The finding asked to rebind
+   `EV-0003` to the closing commit and to make the gate compare the bound
+   `source_revision` with the checked-out commit. The proof ran at `07d97f6`,
+   and no producer source changed after it; `639768a` changed only `cases.rs`,
+   an unbound test file, so `07d97f6` remains the proved revision and the proof
+   was not rerun. The premise that the gate cannot detect a changed producer
+   source is not correct: `bound_sources` and `_source_texts` re-read every
+   manifest source from the Git-tracked checkout and compare its digest with
+   the manifest. A later change to `i64_vector.rs` produces a `Refusal` naming
+   the source, the admission falls to `rejected` with `trust-unaudited` and
+   `verdict-self-reported`, and PF12 reopens. Requiring `source_revision` to
+   equal the closing commit would instead make every branch-advancing commit
+   that touches tests or docs stale, so the content digest binding was kept and
+   documented in `docs/evidence-and-decision-records.md` and
+   `docs/developers-guide.md`.
+   `scripts/tests/test_identity_evidence_closure.py` pins admission at proof,
+   refusal and PF12 reopening after a bound producer edit, and proof survival
+   after a test-only edit.
+2. **Qualified `?` propagation.** `docs/users-guide.md` and the `cases.rs`
+   test documentation now state that `?` requires the caller's error type to
+   implement `From<VectorLimit>`, and that `Box<dyn Error>` needs no local
+   conversion because the standard library provides it.
+
 [di]: ../reliable-testing-in-rust-via-dependency-injection.md
 [adr]: ../adrs/adr-0012-minimal-value-and-expression-representation.md
 

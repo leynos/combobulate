@@ -220,11 +220,13 @@ assert_eq!(
 Admission is exactly `len <= limit`: an empty view is admitted at a zero limit,
 a singleton is admitted at one, and a longer view is refused with
 [`VectorLimit::ExceedsLimit`] before any handle is published. `VectorLimit`
-implements `Display` and `core::error::Error`, so callers can format it or
-propagate it with `?` without a local conversion. The limit is the rank-one
-form of the [shape cardinality](#shape-cardinality) rule — a one-extent shape
-is its own product — and a test checks the two rules agree on every generated
-length.
+implements `Display` and `core::error::Error`, so callers can format it.
+Propagating it with `?` requires the caller's error type to implement
+`From<VectorLimit>`; a `Box<dyn Error>` return type needs no local conversion,
+because the standard library provides that conversion. The limit is the
+rank-one form of the [shape cardinality](#shape-cardinality) rule — a
+one-extent shape is its own product — and a test checks the two rules agree on
+every generated length.
 
 A refused request publishes nothing: the caller receives the failure, not a
 truncated view. Nothing in this view claims to be a general array: it does not

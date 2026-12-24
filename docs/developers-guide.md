@@ -1368,12 +1368,16 @@ manifest identity as well as the log's, because a verdict is decided against a
 manifest: a result is matched to a record only when the tool, the log path and
 digest, and the manifest path and digest all agree, so two records citing one
 capture against different manifests are two verdicts and neither can answer for
-the other. A record whose log, manifest, or audit an adapter cannot bind falls
-back to `self-reported` and is rejected. `abstract_record(record, context)`
-maps a schema-valid record to the ten-field model; `admit` applies the pure
-MS-0 to MS-2 rules and returns an admission level with reason codes. Neither
-function reads files, the clock, the environment, or the network. Add producers
-at the adapter boundary and pass explicit inputs into the gate.
+the other. Every manifest source is re-read from the Git-tracked checkout and
+checked against its digest, so a later commit that changes a bound source
+refuses the record and reopens its component, while an unbound test or
+documentation commit leaves the proof admitted. A record whose log, manifest,
+or audit an adapter cannot bind falls back to `self-reported` and is rejected.
+`abstract_record(record, context)` maps a schema-valid record to the ten-field
+model; `admit` applies the pure MS-0 to MS-2 rules and returns an admission
+level with reason codes. Neither function reads files, the clock, the
+environment, or the network. Add producers at the adapter boundary and pass
+explicit inputs into the gate.
 
 The `scripts/check_docs.py` composition root resolves the checked-out source
 revision through the Git adapter and places it in

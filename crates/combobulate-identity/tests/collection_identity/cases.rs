@@ -182,8 +182,9 @@ fn admit_or_propagate(cells: &[i64], limit: usize) -> Result<usize, Box<dyn Erro
 
 /// The refusal behaves as a standard error for ordinary callers.
 ///
-/// Callers can format it with `Display`, propagate it with `?`, and box it as
-/// `dyn Error` without a local conversion or a new dependency.
+/// Callers can format it with `Display`, propagate it with `?` when their error
+/// type implements `From<VectorLimit>`, and box it as `dyn Error` without a
+/// local conversion or a new dependency.
 #[test]
 fn vector_limit_formats_and_propagates_as_a_standard_error() {
     let refused =
