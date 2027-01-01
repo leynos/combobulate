@@ -150,7 +150,7 @@ jobs:
           uv run --with PyYAML==6.0.3 python scripts/whitaker_probe.py
           --workflow .github/workflows/ci.yml
       - name: Install Whitaker
-        uses: leynos/shared-actions/.github/actions/install-whitaker@0eabb6bc07148981de5da395e30cd78d83f5c7c2 # shared-actions 0eabb6bc (whitaker-installer 0.2.12)
+        uses: leynos/shared-actions/.github/actions/install-whitaker@66f936f1cafbddc24cb19587aebdc7f4c8dbd555 # shared-actions 66f936f1 (whitaker-installer 0.4.1)
         with:
           cranelift: 'true'
       - name: Audit dependencies
@@ -268,7 +268,7 @@ jobs:
           uv run --with PyYAML==6.0.3 python scripts/whitaker_probe.py
           --workflow .github/workflows/ci.yml
       - name: Install Whitaker
-        uses: leynos/shared-actions/.github/actions/install-whitaker@0eabb6bc07148981de5da395e30cd78d83f5c7c2 # shared-actions 0eabb6bc (whitaker-installer 0.2.12)
+        uses: leynos/shared-actions/.github/actions/install-whitaker@66f936f1cafbddc24cb19587aebdc7f4c8dbd555 # shared-actions 66f936f1 (whitaker-installer 0.4.1)
         with:
           cranelift: 'true'
       - name: Install the YAML lint tools
