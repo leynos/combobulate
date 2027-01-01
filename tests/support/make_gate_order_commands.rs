@@ -221,11 +221,11 @@ pub(super) fn assert_interrogate_command(
     let python_sources = python_sources_from_git()?;
     let expected_arguments = [
         "tool",
-        "run",
         "--python",
         "3.14",
         "--from",
         "interrogate==1.7.0",
+        "--",
         "interrogate",
         "--fail-under",
         "100",

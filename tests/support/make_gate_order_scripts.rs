@@ -107,9 +107,9 @@ case "$stage" in unexpected-*) exit 64 ;; esac
 /// Interrogate fixture validates the pinned tool invocation and injects failure.
 pub(super) const INTERROGATE_SCRIPT: &str = r#"
 stage=interrogate
-if [ "$#" -lt 10 ] || [ "$1" != tool ] || [ "$2" != run ] ||
-   [ "$3" != --python ] || [ "$4" != 3.14 ] || [ "$5" != --from ] ||
-   [ "$6" != interrogate==1.7.0 ] || [ "$7" != interrogate ] ||
+if [ "$#" -lt 10 ] || [ "$1" != tool ] || [ "$2" != --python ] ||
+   [ "$3" != 3.14 ] || [ "$4" != --from ] ||
+   [ "$5" != interrogate==1.7.0 ] || [ "$6" != -- ] || [ "$7" != interrogate ] ||
    [ "$8" != --fail-under ] || [ "$9" != 100 ]; then
   stage=unexpected-interrogate
 fi

@@ -30,6 +30,9 @@ endif
 # and `install-verus` are the local equivalents. The package revision comes from
 # the REF file and the releases from tools/kani/VERSION and tools/verus/VERSION.
 PROVER_TOOLS ?= $(UV_GATE) tool --from git+https://github.com/leynos/rust-prover-tools@$(PROVER_TOOLS_REF) -- prover-tools
+# The probe runs the prover tools from fixture directories, so the command it
+# is handed names the helper absolutely.
+PROVER_TOOLS_FROM_ANYWHERE = $(subst scripts/uv_gate.py,$(CURDIR)/scripts/uv_gate.py,$(PROVER_TOOLS))
 # Kani drives `rustc` through its own bundled toolchain, so the repository's
 # nightly flags and linker do not apply to it. Naming the front-end directly
 # keeps `rustup` from installing the repository's own toolchain first.
@@ -90,13 +93,13 @@ kani-full: kani kani-corpus ## Run every Kani proof route
 
 verus: ## Run the Verus proofs and the wiring candidates on an installed Verus
 	$(PROVER_TOOLS) verus run --repo-root . $(foreach file,$(VERUS_PROOF_FILES),--proof-file $(file)) --extra-arg=--crate-type=lib
-	PROVER_TOOLS='$(PROVER_TOOLS)' $(UV_GATE) script -- scripts/verus_probe.py
+	PROVER_TOOLS='$(PROVER_TOOLS_FROM_ANYWHERE)' $(UV_GATE) script -- scripts/verus_probe.py
 
 # The kernel's own proof root and its seeded mutants. `verus` above keeps the
 # wiring candidates warm; this target is the one that decides whether the
 # shipped `add_i64_into` still satisfies SC-12, so formal.yml runs it too.
 verus-kernel: ## Verify the shipped kernel against SC-12 and reject its mutants
-	@PROVER_TOOLS='$(PROVER_TOOLS)' VERUS_Z3_PATH='$(VERUS_Z3_PATH)' \
+	@PROVER_TOOLS='$(PROVER_TOOLS_FROM_ANYWHERE)' VERUS_Z3_PATH='$(VERUS_Z3_PATH)' \
 		$(UV_GATE) script -- scripts/verus_kernel.py
 
 # The identity crate is a verified package, so `cargo-verus` verifies the bodies
@@ -128,7 +131,7 @@ verus-identity-producer: ## Verify the identity crate's exported bodies and witn
 # rebuild control in one run. `scripts/verus_identity.py` owns the order and
 # refuses to let a stale metadata file stand in for a rebuilt producer.
 verus-identity: ## Prove the producer and its external consumer, then challenge the binding
-	@PROVER_TOOLS='$(PROVER_TOOLS)' VERUS_Z3_PATH='$(VERUS_Z3_PATH)' \
+	@PROVER_TOOLS='$(PROVER_TOOLS_FROM_ANYWHERE)' VERUS_Z3_PATH='$(VERUS_Z3_PATH)' \
 		CARGO_VERUS='$(CARGO_VERUS)' \
 		$(UV_GATE) script -- scripts/verus_identity.py --output '$(VERUS_IDENTITY_LOG_DIR)'
 
