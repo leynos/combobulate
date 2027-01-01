@@ -13,6 +13,9 @@ Polonious = "Polonius"
 
 [patterns]
 ignore = [
+  # The vendored uv_gate.py names uv's colour variables; the file is
+  # byte-for-byte canonical, so exempt those two names.
+  '\b(NO|FORCE)_COLOR\b',
   # Polonius is the external compiler project name, not a common word.
   '\bPolonius\b',
   # These spellings are fixed by the external linker and its executable names.
