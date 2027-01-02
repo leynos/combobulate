@@ -29,7 +29,10 @@ endif
 # installs them through the shared install-prover-tools action; `install-kani`
 # and `install-verus` are the local equivalents. The package revision comes from
 # the REF file and the releases from tools/kani/VERSION and tools/verus/VERSION.
-PROVER_TOOLS ?= uv tool run --from git+https://github.com/leynos/rust-prover-tools@$(PROVER_TOOLS_REF) prover-tools
+PROVER_TOOLS ?= $(UV_GATE) tool --from git+https://github.com/leynos/rust-prover-tools@$(PROVER_TOOLS_REF) -- prover-tools
+# The probe runs the prover tools from fixture directories, so the command it
+# is handed names the helper absolutely.
+PROVER_TOOLS_FROM_ANYWHERE = $(subst scripts/uv_gate.py,$(CURDIR)/scripts/uv_gate.py,$(PROVER_TOOLS))
 # Kani drives `rustc` through its own bundled toolchain, so the repository's
 # nightly flags and linker do not apply to it. Naming the front-end directly
 # keeps `rustup` from installing the repository's own toolchain first.
@@ -65,8 +68,7 @@ kani: ## Run the cardinality probe's, native-workspace, kernel and mutation-cont
 	cd $(KANI_PROBE_DIR) && $(KANI) kani $(KANI_FLAGS)
 	cd $(KANI_WORKSPACE_DIR)/facade && $(KANI) kani $(KANI_FLAGS)
 	cd $(KANI_KERNEL_DIR) && $(KANI) kani $(KANI_FLAGS)
-	@$(UV) run --script scripts/kani_mutation.py --output $(KANI_MUTATION_DIR)/src/cardinality_mutated.rs \
-		--harness-output $(KANI_MUTATION_DIR)/src/overflow_witnesses.rs
+	@$(UV_GATE) script -- scripts/kani_mutation.py --output $(KANI_MUTATION_DIR)/src/cardinality_mutated.rs --harness-output $(KANI_MUTATION_DIR)/src/overflow_witnesses.rs
 	@cd $(KANI_MUTATION_DIR) && \
 		out=$$(mktemp) && \
 		status=0; \
@@ -85,20 +87,20 @@ kani: ## Run the cardinality probe's, native-workspace, kernel and mutation-cont
 # Each run's decision, by the Kani log parser, must equal the one recorded for
 # it; most of these harnesses fail on purpose, so an exit status says little.
 kani-corpus: ## Run the Kani log corpus and check each run's recorded decision
-	KANI='$(KANI)' $(UV) run --script scripts/check_kani_corpus.py
+	KANI='$(KANI)' $(UV_GATE) script -- scripts/check_kani_corpus.py
 
 kani-full: kani kani-corpus ## Run every Kani proof route
 
 verus: ## Run the Verus proofs and the wiring candidates on an installed Verus
 	$(PROVER_TOOLS) verus run --repo-root . $(foreach file,$(VERUS_PROOF_FILES),--proof-file $(file)) --extra-arg=--crate-type=lib
-	PROVER_TOOLS='$(PROVER_TOOLS)' $(UV) run --script scripts/verus_probe.py
+	PROVER_TOOLS='$(PROVER_TOOLS_FROM_ANYWHERE)' $(UV_GATE) script -- scripts/verus_probe.py
 
 # The kernel's own proof root and its seeded mutants. `verus` above keeps the
 # wiring candidates warm; this target is the one that decides whether the
 # shipped `add_i64_into` still satisfies SC-12, so formal.yml runs it too.
 verus-kernel: ## Verify the shipped kernel against SC-12 and reject its mutants
-	@PROVER_TOOLS='$(PROVER_TOOLS)' VERUS_Z3_PATH='$(VERUS_Z3_PATH)' \
-		$(UV) run --script scripts/verus_kernel.py
+	@PROVER_TOOLS='$(PROVER_TOOLS_FROM_ANYWHERE)' VERUS_Z3_PATH='$(VERUS_Z3_PATH)' \
+		$(UV_GATE) script -- scripts/verus_kernel.py
 
 # The identity crate is a verified package, so `cargo-verus` verifies the bodies
 # it exports. This target proves the producer alone: it is the M1 step, and it
@@ -129,14 +131,12 @@ verus-identity-producer: ## Verify the identity crate's exported bodies and witn
 # rebuild control in one run. `scripts/verus_identity.py` owns the order and
 # refuses to let a stale metadata file stand in for a rebuilt producer.
 verus-identity: ## Prove the producer and its external consumer, then challenge the binding
-	@PROVER_TOOLS='$(PROVER_TOOLS)' VERUS_Z3_PATH='$(VERUS_Z3_PATH)' \
+	@PROVER_TOOLS='$(PROVER_TOOLS_FROM_ANYWHERE)' VERUS_Z3_PATH='$(VERUS_Z3_PATH)' \
 		CARGO_VERUS='$(CARGO_VERUS)' \
-		$(UV) run --script scripts/verus_identity.py \
-		--output '$(VERUS_IDENTITY_LOG_DIR)'
+		$(UV_GATE) script -- scripts/verus_identity.py --output '$(VERUS_IDENTITY_LOG_DIR)'
 
 kani-identity: ## Run the identity proof subject's Kani harnesses and decide each
-	KANI='$(KANI)' $(UV) run --script scripts/check_kani_identity.py \
-		--output '$(KANI_IDENTITY_LOG_DIR)'
+	KANI='$(KANI)' $(UV_GATE) script -- scripts/check_kani_identity.py --output '$(KANI_IDENTITY_LOG_DIR)'
 
 TARGET ?= libcombobulate.rlib
 
@@ -490,7 +490,16 @@ lint-clippy: check-build-tools ## Run rustdoc, then Clippy for every gate profil
 PYTHON_TARGETS_FROM_GIT := $(if $(filter undefined,$(origin PYTHON_TARGETS)),1,0)
 PYTHON_TARGETS ?=
 INTERROGATE_VERSION ?= 1.7.0
+# Every uv call goes through the vendored helper, which cleans the environment,
+# uses the global uv cache, runs offline first and goes online at most once. See
+# https://github.com/leynos/shared-actions/tree/main/uv_gate for the contract.
+# Called directly: typos-config-builder at a release tag, which the spelling
+# baseline requires.
+UV_GATE ?= python3 scripts/uv_gate.py
 UV ?= uv
+# The helper finds uv on PATH, so a caller's UV=/path/to/uv is honoured by putting
+# that uv's directory first on PATH for every recipe.
+export PATH := $(if $(findstring /,$(UV)),$(patsubst %/,%,$(dir $(UV))):)$(PATH)
 ifeq ($(PYTHON_TARGETS_FROM_GIT),1)
 check-python-sources:
 	$(eval PYTHON_TARGETS := $(shell git ls-files --cached --others --exclude-standard '*.py' '*.pyi'))
@@ -507,7 +516,7 @@ lint-python: ## Require complete Interrogate coverage for all Python sources
 	+$(MAKE) docstring-coverage
 
 docstring-coverage: check-python-sources ## Check docstrings in tracked and untracked Python files
-	$(UV) tool run --python 3.14 --from interrogate==$(INTERROGATE_VERSION) interrogate --fail-under 100 $(PYTHON_TARGETS)
+	$(UV_GATE) tool --python 3.14 --from interrogate==$(INTERROGATE_VERSION) -- interrogate --fail-under 100 $(PYTHON_TARGETS)
 
 
 WHITAKER_CLEAN_ENV = env -u RUSTFLAGS -u CARGO_ENCODED_RUSTFLAGS \

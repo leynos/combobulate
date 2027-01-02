@@ -139,7 +139,7 @@ impl GateProbe {
     fn configure_executors(&self, command: &mut Command) {
         for (variable, executable) in [
             ("CARGO", "probe-cargo"),
-            ("UV", "probe-uv"),
+            ("UV_GATE", "probe-uv"),
             ("PYTHON", "probe-python"),
             ("CHECK_BUILD_TOOLS", "probe-check"),
             ("WHITAKER", "probe-whitaker"),
