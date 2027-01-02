@@ -131,6 +131,10 @@ impl Fixture {
             "uv",
             concat!(
                 "#!/bin/sh\n",
+                // The gate helper asks for the cache directory first.
+                "if [ \"$*\" = \"--no-config cache dir\" ]; then\n",
+                "  printf '%s\\n' \"$(dirname \"$0\")/cache\"; exit 0\n",
+                "fi\n",
                 "for argument in \"$@\"; do\n",
                 "  case \"$argument\" in\n",
                 "    --output) next=output ;;\n",

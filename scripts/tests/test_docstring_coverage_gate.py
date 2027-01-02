@@ -40,7 +40,7 @@ class DocstringCoverageGateTests(unittest.TestCase):
                     '-f',
                     str(MAKEFILE),
                     'docstring-coverage',
-                    f'UV={uv}',
+                    f'UV_GATE={uv}',
                 ],
                 cwd=root,
                 env=environment,
@@ -51,9 +51,9 @@ class DocstringCoverageGateTests(unittest.TestCase):
 
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             arguments = invocation_log.read_text().splitlines()
-            self.assertEqual(arguments[:7], [
-                'tool', 'run', '--python', '3.14', '--from',
-                'interrogate==1.7.0', 'interrogate',
+            self.assertEqual(arguments[:8], [
+                'tool', '--python', '3.14', '--from',
+                'interrogate==1.7.0', '--', 'interrogate', '--fail-under',
             ])
             self.assertIn('--fail-under', arguments)
             self.assertIn('100', arguments)
@@ -144,7 +144,7 @@ class DocstringCoverageGateTests(unittest.TestCase):
             '-f',
             str(MAKEFILE),
             'docstring-coverage',
-            f'UV={uv}',
+            f'UV_GATE={uv}',
         ]
         if override is not None:
             command.append(override)
