@@ -93,6 +93,11 @@ jobs:
           persist-credentials: false
       # The corpus checker is a `uv run --script` file that declares its own
       # Python and dependencies.
+      # The Kani scripts need Python 3.14, which the gate helper's offline-first
+      # `uv sync` does not download.
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: '3.14'
       - uses: astral-sh/setup-uv@12d13f90bc3a5a1971bebad4beb09a4dfa962e91
       - name: Install Kani
         uses: leynos/shared-actions/.github/actions/install-prover-tools@88ac795de687eda016db24983f87a25d6db49fdb
